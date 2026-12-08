@@ -1075,7 +1075,7 @@ async function clientToolTurn(run, emp, ct, context, { label = 'client tools', s
 }
 const toolStepIndex = (steps) => { const i = steps.findIndex(s => s && s.useClientTools); return i >= 0 ? i : steps.length - 1; };
 
-// ----- Live Notion report via n8n (workflow y87fg4SDPFyAf1Yd) -----
+// ----- Live Notion report via n8n -----
 // GET <NOTION_PROJECT_URL>?name=<project>  (header auth: .env N8N_AUTOMATION_HEADER / N8N_AUTOMATION_TOKEN). Off unless both are set.
 // Any failure (no token, 401/403/404, timeout) is silent: the request continues normally.
 const NOTION_URL = ENV.NOTION_PROJECT_URL || '';
@@ -1163,7 +1163,7 @@ async function fetchNotionReport(name, { force = false } = {}) {
 // ----- Per-project Notion cache (local cache first) -----
 // A project's Notion report is cached in TWO places that are always written together:
 //   panel storage  data/notion-cache/<slug>.json
-//   project repo   docs/notion_cache.json  ({ projects: { "<Name>": {...} } }; the employees' workspace, ~/ai-team)
+//   project repo   docs/notion_cache.json  ({ projects: { "<Name>": {...} } }; the employees' workspace, ~/crew-proxy)
 //                  + <dir>/docs/notion_cache.json for repos mapped in .env: NOTION_REPO_DIRS=Name=/path;Other=/path2
 // With a cache, Notion is NOT queried. "Sync Notion" / "Update Notion" re-fetches and overwrites both copies.
 // First time (no cache): fetched once, used for that request, summarized, and saved only after the user confirms
@@ -1505,6 +1505,8 @@ async function oaiChat(req, res) {
 
 // ---------- HTTP ----------
 function httpErr(status, message) { const e = new Error(message); e.status = status; return e; }
+// decodeURIComponent for request paths: malformed %-encoding is a 400, not an uncaught URIError (500)
+function decodePath(s) { try { return decodeURIComponent(s); } catch { throw httpErr(400, 'Bad Request: malformed URL encoding'); } }
 function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -1770,8 +1772,8 @@ const server = http.createServer(async (req, res) => {
       if (M !== 'GET' && !okOrigin) throw httpErr(403, 'Cross-origin request refused');
     }
     if (M === 'GET' && (p === '/' || p === '/index.html')) return serveFile(res, PUBLIC_DIR, 'index.html');
-    if (M === 'GET' && p.startsWith('/output/')) return serveFile(res, OUTPUT_DIR, decodeURIComponent(p.slice(8)));
-    if (M === 'GET' && p.startsWith('/storyboards/')) return serveFile(res, STORY_DIR, decodeURIComponent(p.slice(13)));
+    if (M === 'GET' && p.startsWith('/output/')) return serveFile(res, OUTPUT_DIR, decodePath(p.slice(8)));
+    if (M === 'GET' && p.startsWith('/storyboards/')) return serveFile(res, STORY_DIR, decodePath(p.slice(13)));
     { const mz = M === 'GET' && p.match(/^\/api\/msg-zip\/([\w-]+)\.zip$/); // ZIP of exactly one message's (unique) images
       if (mz) {
         let msg = null; const runs = allRuns(); for (let i = runs.length - 1; i >= 0 && !msg; i--) msg = runs[i].messages.find(x => x.id === mz[1]) || null;
@@ -1779,7 +1781,8 @@ const server = http.createServer(async (req, res) => {
         const files = [], hs = new Set(), names = new Set();
         for (const u of msg.images) {
           const w = String(u).match(/^\/(storyboards|output)\/(.+)$/); if (!w) continue;
-          const base = w[1] === 'output' ? OUTPUT_DIR : STORY_DIR, f = path.normalize(path.join(base, decodeURIComponent(w[2])));
+          let rel; try { rel = decodeURIComponent(w[2]); } catch { continue; }
+          const base = w[1] === 'output' ? OUTPUT_DIR : STORY_DIR, f = path.normalize(path.join(base, rel));
           if (!f.startsWith(base + path.sep)) continue;
           let data; try { data = fs.readFileSync(f); } catch { continue; }
           const h = sha256(data); if (hs.has(h)) continue; hs.add(h);
