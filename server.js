@@ -1,5 +1,6 @@
 'use strict';
-// CrewProxy — local multi-AI team panel. Zero external dependencies (Node >= 20).
+// CrewProxy — local multi-AI team panel (Node >= 20). Built on Node's standard library only; the one npm
+// dependency, mammoth, is optional and used just to extract text from attached .docx files.
 const http = require('http');
 const fs = require('fs');
 const os = require('os');

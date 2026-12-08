@@ -1,5 +1,5 @@
 {
-  "name": "ai-team",
+  "name": "crew-proxy",
   "version": "1.0.0",
   "description": "CrewProxy — local multi-AI team panel",
   "main": "server.js",

@@ -65,7 +65,7 @@ flowchart LR
 **Requirements:** Node.js ≥ 20. Optional: any of [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli) (installed and logged in), [Ollama](https://ollama.com), or an API key for NVIDIA NIM / another OpenAI-compatible provider.
 
 ```bash
-git clone <your-repo-url> my-team && cd my-team
+git clone https://github.com/masoud-naji/crew-proxy.git crew-proxy && cd crew-proxy
 npm install
 cp .env.example .env        # optional — every setting has a safe default
 npm start
@@ -148,7 +148,7 @@ The panel speaks the OpenAI Chat Completions API at `http://<panel>:3131/v1`:
 
 | Model id | What runs |
 |---|---|
-| `my-ai-team-manager` | The manager plans the task and delegates to employees |
+| `crew-proxy-manager` | The manager plans the task and delegates to employees (the old id `my-ai-team-manager` still works as an alias) |
 | `chain:<workflow name>` | That saved workflow, e.g. `chain:Feature Builder` |
 
 Copy [`examples/continue-config.yaml`](examples/continue-config.yaml) to `~/.continue/config.yaml` and replace `YOUR-PANEL-HOST` and `YOUR_API_KEY` — or let the setup wizard generate it (Settings → *Open setup guide*).
@@ -159,7 +159,7 @@ Copy [`examples/continue-config.yaml`](examples/continue-config.yaml) to `~/.con
 
 ```bash
 npm i -g @continuedev/cli
-cn --config ~/.continue/config.yaml          # pick "My Team (manager)" or a ⛓ workflow
+cn --config ~/.continue/config.yaml          # pick "CrewProxy · manager" or a ⛓ workflow
 ```
 
 ---
@@ -206,10 +206,43 @@ Import [`examples/n8n-webhook-sample.json`](examples/n8n-webhook-sample.json) in
 
 ---
 
+## Docker Quickstart
+
+The image (`node:20-slim`) runs as the non-root `node` user and keeps everything it writes in `/app/data`, mounted from `./data`.
+
+```bash
+git clone https://github.com/masoud-naji/crew-proxy.git crew-proxy && cd crew-proxy
+mkdir -p data                  # create it yourself so it is owned by you, not root
+cp .env.example .env           # optional: keys, LOCAL_API_KEY, ADMIN_PASSWORD, …
+docker compose up -d --build
+docker compose logs crew-proxy | grep -A1 "password generated"   # first boot only
+```
+
+Open `http://<host>:3131`, sign in, and the setup wizard starts.
+
+**With a local Ollama container** (the override file is layered on top of the main one, so name both):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml exec ollama ollama pull qwen2.5-coder:7b
+```
+
+Fresh installs then use `http://ollama:11434/v1`; an existing `data/` keeps its saved Ollama address (change it in **Settings → Providers**). Ollama on the host is reachable as `http://host.docker.internal:11434/v1`.
+
+| Topic | Details |
+|---|---|
+| Port | Published as `3131:3131`, i.e. on every host interface, LAN included — pages need the login and the API needs `LOCAL_API_KEY`. For this machine only, use `"127.0.0.1:3131:3131"`. Docker-published ports bypass `ufw`/`firewalld`. Set `PUBLIC_URL=http://<lan-ip>:3131` so the API tab and webhooks show the right address. |
+| Data & secrets | `.env` is optional. Values the app generates (password, API key, encryption secret) go to `data/secrets.json` (mode 600). When moving an existing install, copy `data/` **and** `.env` (it holds `PROVIDER_KEY_SECRET` for the encrypted provider keys). |
+| File ownership | Runs as uid/gid `1000:1000`; set `CREWPROXY_UID` / `CREWPROXY_GID` in `.env` if yours differ (`id -u`, `id -g`). |
+| Agent CLIs | Not in the image by default (use Provider/API and Ollama employees). To add them: `docker compose build --build-arg AGENT_CLIS="@openai/codex @google/gemini-cli"`; they still need their own login inside the container. |
+| Upgrade | `git pull && docker compose up -d --build` — migrations run on start and keep a `state.json.bak-v<N>` backup. |
+
+---
+
 ## Run as a service (systemd)
 
 ```bash
-git clone <your-repo-url> ~/crew-proxy && cd ~/crew-proxy && npm install
+git clone https://github.com/masoud-naji/crew-proxy.git ~/crew-proxy && cd ~/crew-proxy && npm install
 cp .env.example .env && $EDITOR .env                   # e.g. HOST=0.0.0.0 for LAN access
 mkdir -p ~/.config/systemd/user
 cp examples/crew-proxy.service ~/.config/systemd/user/
@@ -230,6 +263,7 @@ Adjust `WorkingDirectory`, `ExecStart` and `PATH` in the unit if you installed e
 - Agent CLIs run with their normal approval / sandbox modes (Codex: `workspace-write`); nothing that disables approvals is used. They work in the project's workspace folder (`AGENT_WORKDIR`, or `DATA_DIR/workspace/projects/<id>`); only that project's output folders are added as writable. `/`, the home folder itself and system folders are refused as a workspace.
 - Files served by the panel (`/output/…`, `/storyboards/…`) are resolved with symlinks followed and must stay inside their folder — `../` or a symlink pointing elsewhere gets 403.
 - Provider keys are encrypted at rest; outbound webhooks can be HMAC-signed.
+- Docker: the container runs as a non-root user with all capabilities dropped and `no-new-privileges`; `.env`, `data/` and `.git` are kept out of the image.
 - Local Ollama models are **not** used as automatic fallback unless you enable it in Settings.
 - The repo structure scanner refuses network shares and system folders and never reads `.env`, keys or credential files.
 
