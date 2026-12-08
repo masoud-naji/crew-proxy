@@ -3,7 +3,7 @@
 #   docker compose exec ollama ollama pull qwen2.5-coder:7b
 #
 # Fresh installs use http://ollama:11434/v1 automatically. If your data folder already has an
-# Ollama address saved, change it in Settings → Providers → Ollama server.
+# Ollama address saved, change it in Settings -> Providers -> Ollama server.
 #
 # NVIDIA GPU: install the NVIDIA Container Toolkit and uncomment the "deploy" block below.
 services:

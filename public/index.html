@@ -1286,7 +1286,7 @@ async function startRun(body) {
   try { body.useMemory = $('#useMem').checked; await api('/api/run', { method:'POST', body }); setTimeout(saveUiSoon, 50); return true; } catch (e) { toast(e.message); return false; }
 }
 // ---------- active chat files (Single + Workflow) ----------
-// Attach once → the file stays in the chat memory and is sent with every later message
+// Attach once -> the file stays in the chat memory and is sent with every later message
 // (until "clear chat" or ✕). The server keeps them; this bar mirrors S.sessionFiles + uploads in progress.
 const ATT_EXT = ['.docx', '.txt', '.md', '.json', '.png', '.jpg', '.jpeg', '.webp'], ATT_MAX = 20 * 1024 * 1024;
 let uploading = [];
@@ -1640,7 +1640,7 @@ function orderEditor(box, ids, { selfId, onChange } = {}) {
   draw(); return { get: () => list.slice() };
 }
 
-// ---------- providers (Settings → Providers) ----------
+// ---------- providers (Settings -> Providers) ----------
 let pvEditing = null, pvAfter = null;
 const presetOf = (id) => (S.providerCatalog || []).find(p => p.id === id) || {};
 const capsText = (c = {}) => [c.tools ? 'tools' : '', c.vision ? 'vision' : '', c.stream ? 'stream' : ''].filter(Boolean).join(' · ');
@@ -1862,7 +1862,6 @@ function renderApi() {
   card(g3, t('emp_ids'), pre([...S.employees.map(e=>`employee  ${e.id}  ${e.name}  (${e.type}${e.model?' '+e.model:''})`), ...S.chains.map(c=>`chain     ${c.id}  ${c.name}`)].join('\n') || '—')).classList.add('wide');
 }
 
-// ---------- boot ----------
 // ---------- projects / workspaces ----------
 // Chat history, active files, memory and the composer's inputs (incl. last workflow) belong to the active project.
 let loadedPid = null, uiReady = false, uiTimer = null;

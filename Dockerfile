@@ -1,6 +1,6 @@
 # CrewProxy: local multi-AI team panel
-#   docker compose up -d          → http://<host>:3131
-# Everything the app writes (state, history, memory, secrets, outputs, workspace) lives in /app/data → mount it.
+#   docker compose up -d          -> http://<host>:3131
+# Everything the app writes (state, history, memory, secrets, outputs, workspace) lives in /app/data -> mount it.
 FROM node:20-slim
 
 ENV NODE_ENV=production \

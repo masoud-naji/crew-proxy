@@ -1,5 +1,5 @@
 'use strict';
-// CrewProxy — local multi-AI team panel (Node >= 20). Built on Node's standard library only; the one npm
+// CrewProxy - local multi-AI team panel (Node >= 20). Built on Node's standard library only; the one npm
 // dependency, mammoth, is optional and used just to extract text from attached .docx files.
 const http = require('http');
 const fs = require('fs');
@@ -15,7 +15,7 @@ const workspace = require('./lib/workspace');
 const imagegen = require('./lib/imagegen');
 const migrations = require('./lib/migrations');
 const templates = require('./lib/templates');
-// Image Generator (Gemini): a panel-side employee type (Gemini API, not the CLI) — runs are handled by runImageStep.
+// Image Generator (Gemini): a panel-side employee type (Gemini API, not the CLI) - runs are handled by runImageStep.
 CONNECTORS['gemini-image'] = {
   type: 'gemini-image', label: 'Image Generator (Gemini)', defaultModel: 'gemini-2.5-flash-image',
   staticModels: () => imagegen.MODELS, async listModels() { return imagegen.MODELS; },
@@ -40,13 +40,13 @@ for (const d of [DATA_DIR, OUTPUT_DIR, WORKDIR]) fs.mkdirSync(d, { recursive: tr
 const insideWorkdir = (d) => d === WORKDIR || d.startsWith(WORKDIR + path.sep);
 workspace.assertAgentDir(WORKDIR); // never "/", the home folder itself or a system folder
 // Agents of a project work in its own folder: WORKDIR for the default project (and for every project when AGENT_WORKDIR
-// is set explicitly — then that one folder is the workspace), WORKDIR/projects/<id> otherwise.
+// is set explicitly - then that one folder is the workspace), WORKDIR/projects/<id> otherwise.
 function agentDir(pid) {
   if (ENV.AGENT_WORKDIR || !pid || pid === 'default') return WORKDIR;
   const d = path.join(WORKDIR, 'projects', String(pid).replace(/[^\w-]/g, ''));
   fs.mkdirSync(d, { recursive: true }); return d;
 }
-// One-time move: <repo>/MEMORY.md → DATA_DIR/MEMORY.md; a symlink keeps the old path working for tools that read it.
+// One-time move: <repo>/MEMORY.md -> DATA_DIR/MEMORY.md; a symlink keeps the old path working for tools that read it.
 (function migrateMemory() {
   const legacy = path.join(ROOT, 'MEMORY.md');
   let st; try { st = fs.lstatSync(legacy); } catch { return; }
@@ -57,11 +57,11 @@ function agentDir(pid) {
   console.log(`[migrate] MEMORY.md moved to ${MEMORY_FILE}`);
 })();
 if (!ENV.LOCAL_API_KEY) setVar('LOCAL_API_KEY', crypto.randomBytes(24).toString('hex'));
-const CLI_STEP_MS = STEP_TIMEOUT_MS; // STEP_TIMEOUT_MIN (default 30) — read in lib/connectors.js from the same config
+const CLI_STEP_MS = STEP_TIMEOUT_MS; // STEP_TIMEOUT_MIN (default 30) - read in lib/connectors.js from the same config
 const PORT = num('PORT', 3131);
 const HOST = ENV.HOST || '127.0.0.1'; // LAN access: HOST=0.0.0.0
 const LOCAL_ONLY = /^(127\.|localhost$|::1$)/.test(HOST);
-let API_KEY = ENV.LOCAL_API_KEY; // API key for /v1/* (Continue) and /api/n8n/* — rotatable from the n8n / API tab
+let API_KEY = ENV.LOCAL_API_KEY; // API key for /v1/* (Continue) and /api/n8n/* - rotatable from the n8n / API tab
 // Web UI login password: ADMIN_PASSWORD in .env (generated on first boot and printed once to the server log)
 const ADMIN_GENERATED = !ENV.ADMIN_PASSWORD;
 const ADMIN_WHERE = ADMIN_GENERATED ? setVar('ADMIN_PASSWORD', crypto.randomBytes(12).toString('base64url')) : '';
@@ -82,7 +82,7 @@ function readJson(f, def) { try { return JSON.parse(fs.readFileSync(f, 'utf8'));
 function writeJson(f, v) { const tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(v, null, 2), 'utf8'); fs.renameSync(tmp, f); }
 const STATE_EXISTED = fs.existsSync(STATE_FILE);
 const state = readJson(STATE_FILE, { employees: [], chains: [], settings: {} });
-// schema migrations (idempotent; only add missing fields — never drop or overwrite employees, workflows or settings)
+// schema migrations (idempotent; only add missing fields - never drop or overwrite employees, workflows or settings)
 migrations.migrate(state, { file: STATE_EXISTED ? STATE_FILE : null, log: (m) => console.log('[migrate] ' + m) });
 state.settings = { ...DEFAULT_SETTINGS, ...state.settings, summarizer: { ...DEFAULT_SETTINGS.summarizer, ...(state.settings || {}).summarizer } };
 state.settings.bins = detectBins();
@@ -99,7 +99,7 @@ if (!state.firstRunCompleted && !state.employees.length) {
   console.log(`[first run] starter team: ${SEEDED.employees.map(e => e.name).join(', ')} · workflows: ${SEEDED.chains.map(c => c.name).join(', ')} · role models via ${SEEDED.endpoint}`);
 }
 state.firstRunCompleted = true;
-// ---------- provider connections (Settings → Providers) ----------
+// ---------- provider connections (Settings -> Providers) ----------
 // Records live in state.json (no keys); keys are encrypted in DATA_DIR/provider-keys.json (lib/providers/store.js).
 if (!ENV.PROVIDER_KEY_SECRET) setVar('PROVIDER_KEY_SECRET', crypto.randomBytes(32).toString('hex'));
 const provKeys = createKeyStore(path.join(DATA_DIR, 'provider-keys.json'), ENV.PROVIDER_KEY_SECRET);
@@ -169,8 +169,8 @@ saveState();
 // ---------- projects / workspaces ----------
 // Each project has its own chat history, active chat files, MEMORY.md, saved composer inputs and output folders.
 // Employees, workflows (chains) and settings stay global. The "default" project IS the pre-existing data, used in
-// place (data/history.json, data/session-files.json, MEMORY.md, output/, public/storyboards/) — nothing was moved.
-// Other projects: data/projects/<id>/…, output/projects/<id>/, public/storyboards/projects/<id>/.
+// place (data/history.json, data/session-files.json, MEMORY.md, output/, public/storyboards/) - nothing was moved.
+// Other projects: data/projects/<id>/..., output/projects/<id>/, public/storyboards/projects/<id>/.
 const PROJECTS_FILE = path.join(DATA_DIR, 'projects.json');
 const PROJ_DIR = path.join(DATA_DIR, 'projects');
 const DEFAULT_PID = 'default';
@@ -252,7 +252,7 @@ function setEmpStatus(emp, status, note = '', noteKey = '') {
 }
 
 // ---------- webhook ----------
-// Events: run.completed · run.failed · memory.updated (+ "test"), filtered by Settings → webhookEvents.
+// Events: run.completed, run.failed, memory.updated (+ "test"), filtered by Settings -> webhookEvents.
 // Signing (optional, WEBHOOK_SECRET): X-Webhook-Timestamp: <unix s>, X-Webhook-Signature: sha256=HMAC_SHA256(secret, "<timestamp>.<raw body>").
 // webhookLegacyFailed (installs from before v3): failed runs keep the event name "run.completed" (status: "error" / "stopped").
 const WEBHOOK_EVENTS = ['run.completed', 'run.failed', 'memory.updated'];
@@ -314,13 +314,13 @@ function fallbackKind(e) {
   if (CONN_RE.test(msg)) return 'conn';
   return '';
 }
-// Backup order (by type of the employee that failed); local Ollama only with Settings → localFallback ON:
-//   gemini        → Claude → Codex → local coder / remote Ollama (→ local Ollama)
-//   claude        → Gemini → Codex → remote Ollama (→ local)
-//   codex         → Gemini → Claude → remote Ollama (→ local)
-//   remote Ollama (NVIDIA…) → Codex → Claude (→ local); also on an empty / cut-off / blocked answer
-// Configurable: employee → "Backups" (Automatic / custom order / none), or Settings → global fallback order.
-// Local models (local Ollama, LM Studio, vLLM, llama.cpp providers) only with Settings → localFallback ON.
+// Backup order (by type of the employee that failed); local Ollama only with Settings -> localFallback ON:
+//   gemini        -> Claude -> Codex -> local coder / remote Ollama (-> local Ollama)
+//   claude        -> Gemini -> Codex -> remote Ollama (-> local)
+//   codex         -> Gemini -> Claude -> remote Ollama (-> local)
+//   remote Ollama (NVIDIA...) -> Codex -> Claude (-> local); also on an empty / cut-off / blocked answer
+// Configurable: employee -> "Backups" (Automatic / custom order / none), or Settings -> global fallback order.
+// Local models (local Ollama, LM Studio, vLLM, llama.cpp providers) only with Settings -> localFallback ON.
 // Empty lists = the automatic order below.
 function fallbackPlan(emp) {
   const usable = (e) => e && e.id !== emp.id && e.type !== 'gemini-image' && (state.settings.localFallback || !isLocalEmp(e));
@@ -337,19 +337,19 @@ function autoFallback(emp) {
   const first = (type) => E.filter(e => e.type === type).slice(0, 1); // one per subscription is enough
   const wc = localCoder();
   const remote = [wc, ...E.filter(e => e.type === 'ollama' && e.baseUrl), ...E.filter(e => e.type === 'provider' && isCloudApiEmp(e))].filter(e => e && e.id !== emp.id && isApiEmp(e));
-  // other local Ollama employees only when Settings → "Allow fallback to local models" is ON (default OFF: cloud errors surface)
+  // other local Ollama employees only when Settings -> "Allow fallback to local models" is ON (default OFF: cloud errors surface)
   const local = state.settings.localFallback ? E.filter(e => isLocalEmp(e)) : [];
   let list = [];
   if (emp.type === 'gemini') list = [...first('claude'), ...first('codex'), ...remote, ...local];
   else if (emp.type === 'claude') list = [...first('gemini'), ...first('codex'), ...remote, ...local];
   else if (emp.type === 'codex') list = [...first('gemini'), ...first('claude'), ...remote, ...local];
-  else if (isCloudApiEmp(emp)) list = [...first('codex'), ...first('claude'), ...local]; // NVIDIA → Codex → Claude (cloud)
+  else if (isCloudApiEmp(emp)) list = [...first('codex'), ...first('claude'), ...local]; // NVIDIA -> Codex -> Claude (cloud)
   const seen = new Set(); return list.filter(e => !seen.has(e.id) && seen.add(e.id));
 }
 // ---------- images mentioned in an employee's text answer ----------
-// Any employee (Codex, Claude, Gemini CLI, Ollama…) may write a path to an image it produced. Paths that resolve
+// Any employee (Codex, Claude, Gemini CLI, Ollama...) may write a path to an image it produced. Paths that resolve
 // to a real PNG/JPEG/WebP inside an allowed folder are copied into the step's run folder (see imageSink) and shown in the bubble.
-// Allowed: the project folder + ~/.codex/generated_images (+ IMAGE_PATH_ROOTS in .env, comma-separated) — so a
+// Allowed: the project folder + ~/.codex/generated_images (+ IMAGE_PATH_ROOTS in .env, comma-separated) - so a
 // model can never publish arbitrary private pictures from the disk to the LAN.
 const IMG_RE_EXT = '(?:png|jpe?g|webp)';
 const IMAGE_ROOTS = [ROOT, DATA_DIR, WORKDIR, path.join(WORKDIR, 'projects'), OUTPUT_DIR, STORY_DIR, path.join(os.homedir(), '.codex', 'generated_images'),
@@ -369,7 +369,7 @@ function imagePathCandidates(text) {
   return [...new Set(out)];
 }
 // One image "sink" per chat bubble: every image of that step lives in ONE folder, public/storyboards/runs/<runId>/<msgId>/,
-// and is deduplicated by SHA-256 of its bytes — the same picture is never stored or shown twice in a message.
+// and is deduplicated by SHA-256 of its bytes - the same picture is never stored or shown twice in a message.
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 function imageSink(run, m, since = Date.now()) {
   const dir = path.join(proj(run.projectId).paths.story, 'runs', run.id, m.id);
@@ -383,7 +383,7 @@ function imageSink(run, m, since = Date.now()) {
       const h = sha256(buf); if (hashes.has(h)) { try { fs.unlinkSync(abs); } catch {} return false; }
       hashes.add(h); urls.push(webOf(abs)); return true;
     },
-    // new bytes → <dir>/<prefix>_NN.ext (null when a byte-identical image is already in this message)
+    // new bytes -> <dir>/<prefix>_NN.ext (null when a byte-identical image is already in this message)
     addBuffer(buf, ext, prefix = 'image') {
       const h = sha256(buf); if (hashes.has(h)) return null;
       fs.mkdirSync(dir, { recursive: true }); const dest = freeName(prefix, ext); fs.writeFileSync(dest, buf);
@@ -391,14 +391,14 @@ function imageSink(run, m, since = Date.now()) {
     },
   };
 }
-// Image paths written in an answer → copied into the step's sink, only if the file was made during this step
-// (mtime ≥ step start) and is not byte-identical to an image the message already has.
+// Image paths written in an answer -> copied into the step's sink, only if the file was made during this step
+// (mtime >= step start) and is not byte-identical to an image the message already has.
 function collectImages(text, sink) {
   const added = [];
   for (const cand of imagePathCandidates(text).slice(0, 60)) {
     if (sink.urls.length >= 40) break;
     let abs;
-    const web = cand.match(/^\/(storyboards|output)\/(.+)$/); // a panel URL (/storyboards/… or /output/…)
+    const web = cand.match(/^\/(storyboards|output)\/(.+)$/); // a panel URL (/storyboards/... or /output/...)
     if (web) { const base = web[1] === 'output' ? OUTPUT_DIR : STORY_DIR; abs = path.normalize(path.join(base, web[2])); if (!abs.startsWith(base + path.sep)) continue; }
     else abs = cand.startsWith('~/') ? path.join(os.homedir(), cand.slice(2)) : path.isAbsolute(cand) ? cand : path.join(sink.cwd || WORKDIR, cand);
     let real; try { real = fs.realpathSync(abs); } catch { continue; }
@@ -416,7 +416,7 @@ function collectImages(text, sink) {
 // ---------- Image Generator (Gemini) step ----------
 // Extracts every "Image Prompt" from the source text (previous workflow step / user message), renders each as a
 // 16:9 frame (with the active chat's reference images for consistent characters), saves
-// public/storyboards/<folder>/scene_01.png … and shows them live in the chat bubble (+ ZIP download).
+// public/storyboards/<folder>/scene_01.png ... and shows them live in the chat bubble (+ ZIP download).
 const IMAGE_MAX_SCENES = Number(ENV.IMAGE_MAX_SCENES) || 40;
 async function runImageStep(run, emp, { source, fallback, label }) {
   const keys = parseKeys(emp.apiKey || ENV.GEMINI_API_KEYS || ENV.GEMINI_API_KEY);
@@ -500,14 +500,14 @@ async function runStep(run, emp, prompt, opts = {}) {
 }
 
 // Rule put at the very start of every Gemini CLI prompt: the user's code lives on Windows, not on this
-// Linux server — so Gemini must not loop over file tools looking for it.
+// Linux server - so Gemini must not loop over file tools looking for it.
 const GEMINI_NO_FILES_RULE = 'The project\'s code files live on the user\'s own machine, not on this server. ' +
   'Do NOT use file read or search tools (read_file, list_directory, glob, grep). Base your analysis and technical design only on ' +
   'the Notion report and the attached file contents in this prompt, and answer in one text reply.';
-// Reply language: always the language of the user's request — master prompts written in another language must not change it.
+// Reply language: always the language of the user's request - master prompts written in another language must not change it.
 const LANG_RULE = '<language_rule>Always respond in the same language as the user\'s input prompt unless explicitly asked otherwise. ' +
   'Instructions above may be written in another language; that does not change the language of your reply.</language_rule>';
-// Master prompts: Settings → Global Master Prompt (whole team) + employee → System / Master Prompt.
+// Master prompts: Settings -> Global Master Prompt (whole team) + employee -> System / Master Prompt.
 function masterPrompt(emp) {
   const g = String(state.settings.globalPrompt || '').trim(), e = String(emp.systemPrompt || '').trim();
   const parts = [];
@@ -520,7 +520,7 @@ function masterPrompt(emp) {
 // (for Gemini right after the Windows-files rule). Ollama gets them in the system message instead.
 const withEmployeeRules = (emp, p) => {
   const mp = masterPrompt(emp);
-  // Ollama: master prompts are in the system message AND repeated atop the user message —
+  // Ollama: master prompts are in the system message AND repeated atop the user message -
   // small local models follow them far more reliably that way (tested with qwen2.5-coder:7b).
   if (isApiEmp(emp)) return mp ? `Follow these master prompts strictly:\n${mp}\n\n---\n\n${p}` : p;
   return [emp.type === 'gemini' ? GEMINI_NO_FILES_RULE : '', mp, p].filter(Boolean).join('\n\n');
@@ -551,7 +551,7 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
   if (!conn) throw new Error('Unknown employee type: ' + emp.type);
   const m = addMsg(run, { kind: 'agent', employeeId: emp.id, name: emp.name, role: emp.role, type: emp.type, model: emp.model || '', label, prompt: prompt.slice(0, 4000) });
   setEmpStatus(emp, 'working');
-  // all images of this step: public/storyboards/runs/<runId>/<msgId>/ — Codex generated_images copied live by the
+  // all images of this step: public/storyboards/runs/<runId>/<msgId>/ - Codex generated_images copied live by the
   // connector (adopted here, deduped by content), then image paths written in the answer (same folder, same dedupe)
   const sink = imageSink(run, m);
   const pushLive = () => { m.images = sink.urls.slice(); broadcast('msg.images', { runId: run.id, msgId: m.id, images: m.images }); };
@@ -584,7 +584,7 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
       });
       if (String(again.text || '').trim()) res.text = again.text;
     }
-    // a cloud model (NVIDIA…) that ends empty, cut off or blocked → treated as a failure so a cloud backup takes over
+    // a cloud model (NVIDIA...) that ends empty, cut off or blocked -> treated as a failure so a cloud backup takes over
     if (isCloudApiEmp(emp)) {
       const tx = String(res.text || '').trim();
       const why = res.finish === 'content_filter' ? 'blocked by the provider (content_filter)' : res.finish === 'length' ? 'cut off (max tokens reached)'
@@ -641,11 +641,11 @@ function rolePrompt(emp, text) { return emp.role ? `Your role in the team: ${emp
 
 async function modeWorkflow(run, { steps, input, context, request, clientTools }) {
   if (!Array.isArray(steps) || !steps.length) throw new Error('Workflow has no steps');
-  const toolIdx = clientTools ? toolStepIndex(steps) : -1; // Continue sent tools → this step works with the client's tools
+  const toolIdx = clientTools ? toolStepIndex(steps) : -1; // Continue sent tools -> this step works with the client's tools
   // Every step sees: the ORIGINAL user request + the FULL output of the previous step, and its own
-  // instruction comes LAST (models — especially small local ones — follow what they read last).
+  // instruction comes LAST (models - especially small local ones - follow what they read last).
   // context (e.g. the live Notion report) and MEMORY.md go ONLY to step 1. Later steps get just the user's request
-  // (`request`, when the caller has a short one) + the previous step's output — keeps local CPU models fast.
+  // (`request`, when the caller has a short one) + the previous step's output - keeps local CPU models fast.
   const original = input ? String(input) : '';
   const laterOriginal = request ? String(request) : original;
   let prev = '', prevName = '';
@@ -751,7 +751,7 @@ function startRun(params, source = 'panel') {
     const ch = findChain(params.chain); if (!ch) throw httpErr(404, 'Chain not found');
     params.steps = ch.steps; params.title = params.title || ch.name;
   }
-  // attached files (/api/extract ids) → prepended to the input (single: sent to the employee;
+  // attached files (/api/extract ids) -> prepended to the input (single: sent to the employee;
   // workflow: part of the original request every step sees). The chat bubble only lists the file names.
   // panel chat (single / workflow): the active chat files ride along with every message
   const sess = source === 'panel' && ['single', 'workflow'].includes(mode) ? cur().sessionFiles : [];
@@ -761,7 +761,7 @@ function startRun(params, source = 'panel') {
   const attNote = att.files.map(f => `Attached: ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
   const title = params.title || params.input || (att.files[0] && att.files[0].name) || params.goal || params.topic || mode;
   const run = newRun({ mode, title, source, useMemory: params.useMemory });
-  // repo structure: the active project's own repo + any project named in the request → every step's prompt
+  // repo structure: the active project's own repo + any project named in the request -> every step's prompt
   const reqText = String(params.request || params.userMessage || params.input || params.goal || params.topic || '');
   const sNames = [...new Set([...workspaceRepoNames(run.projectId), ...(Array.isArray(params.projectNames) ? params.projectNames : projectNames(reqText))])];
   const sRefresh = params.refreshStructure ?? REFRESH_STRUCT_RE.test(reqText);
@@ -851,8 +851,8 @@ function continueRules() {
     `- The "final" answer goes straight back to a developer in VS Code: make it complete and ready to use (code blocks where relevant), in the user's language.`,
   ].join('\n');
 }
-// Continue may send several rounds: tool results arrive as role "tool" or — with system-message tools
-// (e.g. MCP servers such as Notion) — as role "user" right after an assistant tool call.
+// Continue may send several rounds: tool results arrive as role "tool" or - with system-message tools
+// (e.g. MCP servers such as Notion) - as role "user" right after an assistant tool call.
 // Classify every user/tool message so the user's real request is never mistaken for a tool result.
 const TOOL_CALL_TEXT_RE = /```tool\b|<tool_call>|<tool_use>|<function_calls>|"tool_calls"\s*:/i;
 const TOOL_RESULT_TEXT_RE = /^\s*(<tool_result|<function_results|tool (output|result)s?\b|Tool output for\b|Result of tool\b)/i;
@@ -882,7 +882,7 @@ function analyzeConversation(messages) {
   };
 }
 function lastUserText(messages) { return analyzeConversation(messages).current; }
-// "/chain:<name> rest…" → { chain, rest }. Longest saved chain name wins; "_" counts as a space.
+// "/chain:<name> rest..." -> { chain, rest }. Longest saved chain name wins; "_" counts as a space.
 function parseChainCommand(text) {
   const m = String(text).match(/^\s*\/chain:/i); if (!m) return null;
   const s = String(text).slice(m[0].length);
@@ -963,7 +963,7 @@ CONVERSATION SO FAR:
 ${agentTranscript(messages)}`;
   return { prompt, toolDefs };
 }
-// tool_calls from a JSON answer → OpenAI shape (unknown tool names dropped)
+// tool_calls from a JSON answer -> OpenAI shape (unknown tool names dropped)
 function toOaiCalls(list, toolDefs) {
   const names = new Set(toolDefs.map(t => t.name));
   return (Array.isArray(list) ? list : []).filter(c => c && names.has(c.name))
@@ -989,9 +989,9 @@ async function agentToolStep({ messages, tools, teamText, signal, model: forceMo
 // ----- Chain called from Continue WITH tools: the chain's tool step uses the client's tools itself -----
 // Steps before it are analysis-only (text); the tool step (the one flagged "useClientTools", default: the last one)
 // receives Continue's tools + tool_choice and the conversation; its tool_calls go back to Continue unchanged.
-// Follow-up rounds (role "tool" results) go straight to that same step — the chain is NOT re-run.
-//   Ollama / OpenAI-compatible (NVIDIA…) → native /v1/chat/completions with tools (real function calling)
-//   Claude → Claude Code CLI with a strict JSON schema; Codex / Gemini CLI → JSON answer parsed
+// Follow-up rounds (role "tool" results) go straight to that same step - the chain is NOT re-run.
+//   Ollama / OpenAI-compatible (NVIDIA...) -> native /v1/chat/completions with tools (real function calling)
+//   Claude -> Claude Code CLI with a strict JSON schema; Codex / Gemini CLI -> JSON answer parsed
 // If the tool step fails (rate limit, outage, empty / blocked answer) the Claude executor takes over the same turn.
 const CLIENT_TOOL_RULES = `You are the EXECUTION step of an AI team, connected to the Continue extension in the developer's VS Code.
 The project files live on the DEVELOPER'S machine (may be Windows) — NOT on the server you run on. Use ONLY the provided tools to read, search and edit files; the editor executes each call and returns the result in the next message.
@@ -999,7 +999,7 @@ The project files live on the DEVELOPER'S machine (may be Windows) — NOT on th
 - Read a file before editing it if you have not seen it; prefer targeted edit tools over rewriting whole files.
 - Emit only the calls needed for the next step (several independent calls at once are fine). Check earlier tool results: never repeat work that already succeeded; fix failures.
 - When everything is done (or no change is needed), answer without tool calls with a short summary in the user's language.`;
-const toolSessions = new Map(); // sha1(model + user request) → { empId, context, runId, chain, at }
+const toolSessions = new Map(); // sha1(model + user request) -> { empId, context, runId, chain, at }
 function saveToolSession(key, v) { toolSessions.set(key, { ...v, at: Date.now() }); for (const [k, x] of toolSessions) if (toolSessions.size > 50 || Date.now() - x.at > 6 * 3600e3) toolSessions.delete(k); }
 function oaiMessages(messages) {
   return (Array.isArray(messages) ? messages : []).filter(m => m && m.role && m.role !== 'system').map(m => {
@@ -1098,7 +1098,7 @@ const NAME_STOP = new Set([
 ]);
 const normName = (x) => String(x || '').toLowerCase().replace(/[‌]/g, ' ').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-// whole verb forms only (so names like «کنکور» or «میلاد» are not rejected): بکن، ببین، بخونی، میخوام، میشه، نمی‌کنم…
+// whole verb forms only (so names like «کنکور» or «میلاد» are not rejected): بکن، ببین، بخونی، میخوام، میشه، نمی‌کنم...
 const isVerbish = (w) => /^(ن?می[‌]?|ن?ب)?(کن|بین|خون|خوان|نویس|ساز|گو|ده|فرست)(م|ی|د|یم|ید|ند|ین)?$/.test(w) || /^ن?می[‌]?(خوا|خا|شه|شود|کن|تون|توان|گ|ده|بین|رس|دون|دان)\S*$/.test(w);
 // Clean a candidate; return '' if it contains a generic word / verb or is not a plausible name.
 function cleanProjectName(raw) {
@@ -1163,14 +1163,14 @@ async function fetchNotionReport(name, { force = false } = {}) {
 // ----- Per-project Notion cache (local cache first) -----
 // A project's Notion report is cached in TWO places that are always written together:
 //   panel storage  data/notion-cache/<slug>.json
-//   project repo   docs/notion_cache.json  ({ projects: { "<Name>": {…} } }; the employees' workspace, ~/ai-team)
+//   project repo   docs/notion_cache.json  ({ projects: { "<Name>": {...} } }; the employees' workspace, ~/ai-team)
 //                  + <dir>/docs/notion_cache.json for repos mapped in .env: NOTION_REPO_DIRS=Name=/path;Other=/path2
 // With a cache, Notion is NOT queried. "Sync Notion" / "Update Notion" re-fetches and overwrites both copies.
 // First time (no cache): fetched once, used for that request, summarized, and saved only after the user confirms
 // ("Save Notion cache" in the next message, or the Save button in the panel).
 const NOTION_CACHE_DIR = path.join(DATA_DIR, 'notion-cache');
 const REPO_NOTION_FILE = path.join(ROOT, 'docs', 'notion_cache.json');
-// project → repo path: NOTION_REPO_DIRS in .env (editable in Settings) — "Name=/abs/path;Other=/path2".
+// project -> repo path: NOTION_REPO_DIRS in .env (editable in Settings) - "Name=/abs/path;Other=/path2".
 // Built-in: SELF_REPO ("crew-proxy", or "ai-team" on older installs) = this panel's own folder. A name without a mapping that matches ~/<name>/ (a git or
 // package repo in the home folder) is used too.
 const parseRepoDirs = (v) => String(v || '').split(/[;\n]/).map(x => x.split('=')).filter(x => x.length >= 2 && x[0].trim())
@@ -1194,7 +1194,7 @@ const knownProjects = () => [...new Set([...KNOWN_PROJECTS, ...repoDirsList().ma
 const SYNC_NOTION_RE = /\b(?:sync|update|refresh)\s+notion\b|(?:همگام[\s‌]*سازی|به[\s‌]*روز[\s‌]*رسانی|آپدیت|بروزرسانی)\s*(?:ی\s*)?(?:کش\s*)?(?:نوشن|notion)/i;
 const SAVE_NOTION_RE = /\bsave\s+(?:the\s+)?notion\s+cache\b|ذخیره(?:\s*ی)?\s*(?:کش|کَش)\s*(?:نوشن|notion)|(?:کش|کَش)\s*(?:نوشن|notion)\s*(?:را|رو)?\s*ذخیره/i;
 const notionSlug = (n) => String(n).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'project';
-const notionPending = new Map(); // name(lower) -> { name, report, fetchedAt } — fetched, waiting for the user's OK
+const notionPending = new Map(); // name(lower) -> { name, report, fetchedAt } - fetched, waiting for the user's OK
 const repoNotionFiles = (name) => [REPO_NOTION_FILE, ...NOTION_REPO_DIRS.filter(([n]) => n === String(name).toLowerCase()).map(([, d]) => path.join(d, 'docs', 'notion_cache.json'))];
 const notionSummary = (report) => String(report || '').split('\n').map(l => l.replace(/^[#>*\-\s]+/, '').trim()).filter(Boolean).slice(0, 4).join(' · ').slice(0, 320);
 function readNotionCache(name) {
@@ -1255,9 +1255,9 @@ function deleteNotionCache(name) {
   notionPending.delete(String(name).toLowerCase()); broadcast('notion.cache', {});
 }
 const notionTag = (name, report, attrs) => `<live_notion_status project="${String(name).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c])}"${attrs}>\n${String(report).slice(0, 20000).trim()}\n</live_notion_status>\n\n`;
-// → { names, text, items: [{ name, status: cache|synced|saved|new|pending|sync_failed, summary, source, fetchedAt }] }
+// -> { names, text, items: [{ name, status: cache|synced|saved|new|pending|sync_failed, summary, source, fetchedAt }] }
 async function notionContext(msgs) {
-  if (state.settings.notionOff) return { text: '', names: [], items: [] }; // Settings → "Use Notion reports" unticked
+  if (state.settings.notionOff) return { text: '', names: [], items: [] }; // Settings -> "Use Notion reports" unticked
   const last = lastUserText(msgs);
   const sync = SYNC_NOTION_RE.test(last), save = SAVE_NOTION_RE.test(last);
   let names = projectNames(msgs);
@@ -1287,7 +1287,7 @@ async function notionContext(msgs) {
 // The snapshot (JSON) lives in the ACTIVE panel project's memory folder: data/projects/<id>/structure/<slug>.json
 // (+ a copy at <repo>/docs/project_structure.json). The scan runs lib/structure.js in a child Node process
 // (30 s timeout; secrets, node_modules, .git, build artifacts skipped; network shares / other mounts refused).
-// Every run: a cheap size/mtime check (no contents) → full re-scan only when files were added / changed / removed,
+// Every run: a cheap size/mtime check (no contents) -> full re-scan only when files were added / changed / removed,
 // or on "Refresh Structure" (message, Project Memory tab or Settings). After each run the check repeats, so
 // files the employees created are picked up. A compact version is prepended to EVERY step of the run.
 const REFRESH_STRUCT_RE = /\b(?:refresh|rescan|re-scan|update)\s+(?:the\s+)?(?:project\s+)?structure\b|(?:به[\s‌]*روز[\s‌]*رسانی|بروزرسانی|اسکن\s*مجدد|رفرش)\s*(?:ی\s*)?ساختار/i;
@@ -1322,7 +1322,7 @@ async function scanAndSaveStructure(name, pid = projReg.active) {
   broadcast('structure', { projectId: pid }); broadcast('notion.cache', {});
   return { data, written };
 }
-// → { data, status: scanned | refreshed | updated | cache, diff? }
+// -> { data, status: scanned | refreshed | updated | cache, diff? }
 async function ensureStructure(name, pid, { refresh = false } = {}) {
   const key = pid + '|' + name.toLowerCase();
   while (structLocks.has(key)) await structLocks.get(key).catch(() => {});
@@ -1350,7 +1350,7 @@ function deleteStructure(name, pid = projReg.active) {
 }
 const structTag = (name, data, status) => `<project_structure project="${String(name).replace(/[&"<>]/g, '')}" root="${data.root}" source="${status === 'cache' ? 'project-memory' : 'fresh-scan'}" scanned_at="${data.scannedAt}">\n` +
   `Use this map instead of exploratory ls/find commands (full snapshot: ${path.join(data.root, 'docs', 'project_structure.json')}).\n${structure.compactStructure(data)}\n</project_structure>\n\n`;
-// → [{ name, status, text, files, root, at, diff, error }]
+// -> [{ name, status, text, files, root, at, diff, error }]
 async function structureContext(names, pid, refresh) {
   const out = [];
   for (const name of names) {
@@ -1385,7 +1385,7 @@ function notionNote(items) {
 
 function teamParams(b, reqModel) {
   if (/^chain:/i.test(reqModel)) {
-    // 1) model "chain:<name>" → run that saved workflow
+    // 1) model "chain:<name>" -> run that saved workflow
     const name = reqModel.slice(6).trim();
     const ch = findChain(name);
     if (!ch) throw httpErr(404, `Chain not found: "${name}". Available: ${state.chains.map(c => c.name).join(', ') || '(none)'}`);
@@ -1394,11 +1394,11 @@ function teamParams(b, reqModel) {
   }
   const cmd = parseChainCommand(lastUserText(b.messages));
   if (cmd) {
-    // 2) message starts with "/chain:<name> …" → run that workflow with the rest of the message
+    // 2) message starts with "/chain:<name> ..." -> run that workflow with the rest of the message
     const { goal } = continueGoal(b.messages, cmd.rest);
     return { mode: 'workflow', chain: cmd.chain.id, input: goal, request: cmd.rest, title: `Continue ⛓ ${cmd.chain.name}: ${cmd.rest.slice(0, 100)}` };
   }
-  // 3) default → manager mode
+  // 3) default -> manager mode
   const mgr = continueManager(); if (!mgr) throw httpErr(503, 'No employees configured in the panel');
   const { last, goal } = continueGoal(b.messages);
   return { mode: 'manager', manager: mgr.id, goal, input: last, maxSteps: 6, rules: continueRules(), title: 'Continue: ' + last.slice(0, 120) };
@@ -1415,7 +1415,7 @@ async function oaiChat(req, res) {
   // Agent follow-up (last message is a tool result): skip the team, reuse its cached result.
   const followUp = agent && (lastRole !== 'user' || analyzeConversation(msgs).endsWithToolResult);
   let run = null, done = Promise.resolve(), notionNoteText = '', direct = null;
-  // a bare "Save Notion cache" (confirmation) is answered by the panel itself — no team run
+  // a bare "Save Notion cache" (confirmation) is answered by the panel itself - no team run
   const lastTxt = lastUserText(msgs);
   if (!followUp && SAVE_NOTION_RE.test(lastTxt) && lastTxt.replace(SAVE_NOTION_RE, '').replace(/[\s.!,،؛:]|please|plz|yes|ok|بله|آره|لطفا|لطفاً/gi, '').length < 4) {
     const notion = await notionContext(msgs);
@@ -1423,7 +1423,7 @@ async function oaiChat(req, res) {
   }
   if (!followUp && direct === null) {
     const params = teamParams(b, reqModel);
-    // live Notion report for any project named in the user's request → prepended to the team's context
+    // live Notion report for any project named in the user's request -> prepended to the team's context
     const notion = await notionContext(msgs);
     params.projectNames = projectNames(msgs); params.refreshStructure = REFRESH_STRUCT_RE.test(lastTxt);
         // workflow: Notion goes only to step 1 (see modeWorkflow); manager: prepended to the manager's goal
@@ -1440,7 +1440,7 @@ async function oaiChat(req, res) {
   const agentCtrl = new AbortController();
   const id = 'chatcmpl-' + crypto.randomBytes(12).toString('hex'); const created = Math.floor(Date.now() / 1000);
   let finished = false;
-  res.on('close', () => { if (!finished) { if (run) run.ctrl.abort(); agentCtrl.abort(); } }); // client cancelled → stop everything
+  res.on('close', () => { if (!finished) { if (run) run.ctrl.abort(); agentCtrl.abort(); } }); // client cancelled -> stop everything
   const alive = () => !res.destroyed && !res.writableEnded;
   let chunk = null, ka = null;
   if (b.stream) {
@@ -1460,7 +1460,7 @@ async function oaiChat(req, res) {
     if (run.toolSession) saveToolSession(sKey, { ...run.toolSession, runId: run.id });
   }
   else if (followUp && (toolSessions.has(sKey) || /^chain:/i.test(reqModel) || parseChainCommand(lastTxt))) {
-    // tool results came back → continue with the same tool step (no chain re-run)
+    // tool results came back -> continue with the same tool step (no chain re-run)
     let sess = toolSessions.get(sKey);
     if (!sess) { // e.g. after a restart: the chain's tool step, without the earlier analysis
       const ch = /^chain:/i.test(reqModel) ? findChain(reqModel.slice(6).trim()) : (parseChainCommand(lastTxt) || {}).chain;
@@ -1518,13 +1518,13 @@ function readBody(req) {
   });
 }
 // ---------- file attachments (.docx / .txt / .md / .json) ----------
-// POST /api/extract — raw file body (max 20 MB), file name in X-File-Name (URI-encoded).
+// POST /api/extract - raw file body (max 20 MB), file name in X-File-Name (URI-encoded).
 // The extracted text is kept in memory (2 h) and referenced by id from /api/run { attachments: [id] }.
 const ATTACH_MAX_BYTES = 20 * 1024 * 1024;
 const ATTACH_MAX_CHARS = Number(ENV.ATTACH_MAX_CHARS) || 200000; // per file, injected into the prompt
 const ATTACH_EXT = ['.docx', '.txt', '.md', '.json'];
 const IMAGE_EXT = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }; // reference images (Image Generator)
-const attachments = new Map(); // id → { name, size, chars, text, truncated, at }
+const attachments = new Map(); // id -> { name, size, chars, text, truncated, at }
 function readRaw(req, max) {
   return new Promise((resolve, reject) => {
     const tooBig = () => httpErr(413, `File is too large (max ${Math.round(max / 1048576)} MB)`);
@@ -1538,7 +1538,7 @@ function readRaw(req, max) {
 }
 const decodeEntities = (t) => t.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&');
-// mammoth HTML → plain text that keeps the heading structure (# … ######), lists and table rows
+// mammoth HTML -> plain text that keeps the heading structure (# ... ######), lists and table rows
 function docxHtmlToText(html) {
   return decodeEntities(String(html)
     .replace(/<img[^>]*>/gi, '')
@@ -1598,13 +1598,13 @@ function sessionChanged(P = cur()) { writeJson(P.paths.files, P.sessionFiles); b
 function addSessionFile(attId) {
   const a = attachments.get(String(attId)); if (!a) throw httpErr(410, 'Attached file expired — please attach it again');
   const P = cur();
-  P.sessionFiles = P.sessionFiles.filter(f => f.name !== a.name); // same name → newer version replaces it
+  P.sessionFiles = P.sessionFiles.filter(f => f.name !== a.name); // same name -> newer version replaces it
   P.sessionFiles.push({ id: String(attId), kind: a.kind || 'text', name: a.name, size: a.size, chars: a.chars, truncated: a.truncated, text: a.text, ...(a.kind === 'image' ? { mime: a.mime, data: a.data, url: a.url } : {}), at: Date.now() });
   sessionChanged(P);
 }
 // prepend attached files to the user's text (the format every employee sees)
 function attachBlock(ids, extra = []) {
-  const files = [...extra, ...(Array.isArray(ids) ? ids : []).map(id => attachments.get(String(id))).filter(Boolean)].filter(f => f.kind !== 'image'); // images → Image Generator only
+  const files = [...extra, ...(Array.isArray(ids) ? ids : []).map(id => attachments.get(String(id))).filter(Boolean)].filter(f => f.kind !== 'image'); // images -> Image Generator only
   if (!files.length) return { files, text: '' };
   const esc = (v) => String(v).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]);
   return { files, text: files.map(f => `<attached_file name="${esc(f.name)}">\n${f.text}\n</attached_file>`).join('\n\n') + '\n\n' };
@@ -1622,7 +1622,7 @@ function cookieOf(req, name) { for (const c of String(req.headers.cookie || '').
 function hasApiKey(req) { const h = req.headers['x-api-key'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, ''); return !!h && safeEq(h, API_KEY); }
 const authed = (req) => validSession(cookieOf(req, SESSION_COOKIE)) || hasApiKey(req);
 const sessionCookie = (tok, maxAge) => `${SESSION_COOKIE}=${tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
-// login throttle: 8 wrong passwords per IP → locked for 15 minutes
+// login throttle: 8 wrong passwords per IP -> locked for 15 minutes
 const loginFails = new Map();
 function loginBlocked(ip) { const f = loginFails.get(ip); if (f && Date.now() - f.at > 15 * 60e3) { loginFails.delete(ip); return false; } return !!f && f.n >= 8; }
 // CORS: same origin, plus CORS_ORIGINS=https://a.example,https://b.example in .env
@@ -1643,10 +1643,10 @@ function serveFile(res, dir, rel) {
   if (!p || p === workspace.realish(dir)) return send(res, 403, { error: 'forbidden' });
   fs.readFile(p, (err, data) => { if (err) return send(res, 404, { error: 'not found' }); send(res, 200, data, MIME[path.extname(p).toLowerCase()] || 'application/octet-stream'); });
 }
-// ---- provider API keys (Gemini / OpenAI-compatible e.g. NVIDIA): "k1, k2, …" → round-robin + 429 retry ----
-// Stored in data/state.json (gitignored); never sent back to the browser in full — only "••••abcd".
+// ---- provider API keys (Gemini / OpenAI-compatible e.g. NVIDIA): "k1, k2, ..." -> round-robin + 429 retry ----
+// Stored in data/state.json (gitignored); never sent back to the browser in full - only "••••abcd".
 const KEY_TYPES = ['gemini', 'ollama', 'gemini-image'];
-// NVIDIA NIM (integrate.api.nvidia.com …): employees with an empty "API Keys" field use NVIDIA_API_KEY from .env (editable in Settings)
+// NVIDIA NIM (integrate.api.nvidia.com ...): employees with an empty "API Keys" field use NVIDIA_API_KEY from .env (editable in Settings)
 const isNvidiaUrl = (u) => { try { return /(^|\.)nvidia\.com$/i.test(new URL(String(u || '')).hostname); } catch { return false; } };
 const empKeys = (emp) => emp.apiKey || (emp.type === 'gemini' ? ENV.GEMINI_API_KEYS || '' : '')
   || (emp.type === 'ollama' && isNvidiaUrl(emp.baseUrl) ? ENV.NVIDIA_API_KEY || '' : '');
@@ -1671,7 +1671,7 @@ async function testEmployee(emp) {
     if (emp.type === 'ollama') {
       const base = ollamaBase(state.settings, emp.baseUrl), host = (() => { try { return new URL(base).host; } catch { return base; } })();
       const key = parseKeys(empKeys(emp))[0];
-      if (key) { // cloud OpenAI-compatible (NVIDIA…): a 1-token request checks key, model and quota
+      if (key) { // cloud OpenAI-compatible (NVIDIA...): a 1-token request checks key, model and quota
         const r = await fetch(base + '/chat/completions', { method: 'POST', signal: AbortSignal.timeout(25000),
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
           body: JSON.stringify({ model: emp.model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1, stream: false }) });
@@ -1725,7 +1725,7 @@ function cleanEmp(b, old = {}) {
   const ak = KEY_TYPES.includes(type) && b.apiKey !== undefined ? mergeKeys(b.apiKey, old.apiKey) : (KEY_TYPES.includes(type) ? old.apiKey || '' : '');
   if (ak.length > 5000) throw httpErr(400, 'Too many API keys');
   if (ak) out.apiKey = ak; else delete out.apiKey;
-  // provider employees: a provider connection from Settings → Providers (its key lives with the provider)
+  // provider employees: a provider connection from Settings -> Providers (its key lives with the provider)
   if (type === 'provider') {
     const pid = String(b.providerId ?? old.providerId ?? ''); if (!findProvider(pid)) throw httpErr(400, 'Choose a provider');
     out.providerId = pid;
@@ -1909,7 +1909,7 @@ const server = http.createServer(async (req, res) => {
       saveState(); broadcast('state', {}); return send(res, 200, ch);
     }
     if (M === 'POST' && p === '/api/chains/import') {
-      // { name, steps: [{ employeeName | employee | employeeId, instruction }] } — same name replaces the existing chain
+      // { name, steps: [{ employeeName | employee | employeeId, instruction }] } - same name replaces the existing chain
       const b = await readBody(req);
       const name = String(b.name || '').trim(); if (!name) throw httpErr(400, 'JSON needs a "name"');
       if (!Array.isArray(b.steps) || !b.steps.length) throw httpErr(400, 'JSON needs a non-empty "steps" array');
@@ -1935,7 +1935,7 @@ const server = http.createServer(async (req, res) => {
       for (const k of ['useMemory', 'autoMemory', 'localFallback', 'webhookLegacyFailed', 'notionOff']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
       if (Array.isArray(b.webhookEvents)) state.settings.webhookEvents = WEBHOOK_EVENTS.filter(e => b.webhookEvents.includes(e));
       if (Array.isArray(b.fallbackOrder)) state.settings.fallbackOrder = [...new Set(b.fallbackOrder.map(String))].filter(id => state.employees.some(e => e.id === id)).slice(0, 20);
-      let newSecret; // signing secret: "generate" → new random secret (returned once), "" → signing off
+      let newSecret; // signing secret: "generate" -> new random secret (returned once), "" -> signing off
       if (typeof b.webhookSecret === 'string') {
         const v = b.webhookSecret === 'generate' ? (newSecret = crypto.randomBytes(24).toString('base64url')) : b.webhookSecret.trim();
         if (v && v.length < 16) throw httpErr(400, 'Signing secret: at least 16 characters');
@@ -1944,7 +1944,7 @@ const server = http.createServer(async (req, res) => {
       res.newWebhookSecret = newSecret;
       if (b.summarizer && CONNECTORS[b.summarizer.type]) state.settings.summarizer = { type: b.summarizer.type, model: String(b.summarizer.model || '') };
       if (b.redetect) state.settings.bins = detectBins();
-      if (typeof b.repoDirs === 'string') { // "Name=/abs/path" per line → NOTION_REPO_DIRS in .env
+      if (typeof b.repoDirs === 'string') { // "Name=/abs/path" per line -> NOTION_REPO_DIRS in .env
         const pairs = parseRepoDirs(b.repoDirs);
         for (const [n, d] of pairs) { try { structure.assertLocalDir(d); } catch (e) { throw httpErr(400, `${n}: ${e.message}`); } }
         const v = pairs.map(([n, d]) => `${n.replace(/[=;]/g, '')}=${d}`).join(';');
@@ -2062,7 +2062,7 @@ const server = http.createServer(async (req, res) => {
       if (st.endpoint === 'ollama') refineStarterModels(st.employees);
       return send(res, 200, { employees: st.employees.map(e => e.name), chains: st.chains.map(c => c.name), endpoint: st.endpoint });
     }
-    if (M === 'POST' && p === '/api/key/rotate') { // new LOCAL_API_KEY → returned ONCE; old key stops working immediately
+    if (M === 'POST' && p === '/api/key/rotate') { // new LOCAL_API_KEY -> returned ONCE; old key stops working immediately
       const k = crypto.randomBytes(24).toString('hex'); setEnvVar('LOCAL_API_KEY', k); API_KEY = k; log('LOCAL_API_KEY rotated');
       return send(res, 200, { apiKey: k });
     }
