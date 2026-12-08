@@ -16,38 +16,41 @@ CONNECTORS['gemini-image'] = {
   async run() { throw new Error('Image Generator runs through runImageStep'); },
 };
 
-const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
-const OUTPUT_DIR = path.join(ROOT, 'output');
+const { ROOT, ENV, ENV_FILE, DATA_DIR, setVar, num, expandHome } = require('./lib/config');
+// ---------- paths: everything the app writes lives under DATA_DIR (default ./data) ----------
+// Existing installs keep ./output and ./public/storyboards where those folders already exist (nothing is moved);
+// fresh installs use DATA_DIR/output and DATA_DIR/storyboards, so the code folder can stay read-only.
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const STORY_DIR = path.join(PUBLIC_DIR, 'storyboards'); // generated images: storyboards/<folder>/scene_01.png
-const MEMORY_FILE = path.join(ROOT, 'MEMORY.md');
+const legacyOr = (legacy, fresh) => (fs.existsSync(legacy) ? legacy : fresh);
+const OUTPUT_DIR = path.resolve(expandHome(ENV.OUTPUT_DIR || legacyOr(path.join(ROOT, 'output'), path.join(DATA_DIR, 'output'))));
+const STORY_DIR = path.resolve(expandHome(ENV.STORYBOARD_DIR || legacyOr(path.join(PUBLIC_DIR, 'storyboards'), path.join(DATA_DIR, 'storyboards')))); // storyboards/<folder>/scene_01.png
+const MEMORY_FILE = path.join(DATA_DIR, 'MEMORY.md'); // default project's memory
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
 const SESSION_FILES_FILE = path.join(DATA_DIR, 'session-files.json'); // active chat files (kept until the chat is cleared)
-for (const d of [DATA_DIR, OUTPUT_DIR]) fs.mkdirSync(d, { recursive: true });
-
-// ---------- .env ----------
-const ENV_FILE = path.join(ROOT, '.env');
-function loadEnv() {
-  const env = {};
-  if (fs.existsSync(ENV_FILE)) for (const line of fs.readFileSync(ENV_FILE, 'utf8').split('\n')) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/); if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
-  }
-  if (!env.LOCAL_API_KEY) {
-    env.LOCAL_API_KEY = crypto.randomBytes(24).toString('hex');
-    fs.appendFileSync(ENV_FILE, `LOCAL_API_KEY=${env.LOCAL_API_KEY}\n`, { mode: 0o600 });
-  }
-  return env;
-}
-const ENV = loadEnv();
-const CLI_STEP_MS = Number(ENV.STEP_TIMEOUT_MIN) > 0 ? Number(ENV.STEP_TIMEOUT_MIN) * 60000 : STEP_TIMEOUT_MS; // default 30 min
-const PORT = Number(ENV.PORT || process.env.PORT || 3131);
-const HOST = ENV.HOST || process.env.HOST || '127.0.0.1'; // LAN access: HOST=0.0.0.0 in .env
+// Working folder of the agents (Claude / Codex / Gemini CLI): AGENT_WORKDIR, default DATA_DIR/workspace
+const WORKDIR = path.resolve(expandHome(ENV.AGENT_WORKDIR || path.join(DATA_DIR, 'workspace')));
+for (const d of [DATA_DIR, OUTPUT_DIR, WORKDIR]) fs.mkdirSync(d, { recursive: true });
+const insideWorkdir = (d) => d === WORKDIR || d.startsWith(WORKDIR + path.sep);
+// One-time move: <repo>/MEMORY.md → DATA_DIR/MEMORY.md; a symlink keeps the old path working for tools that read it.
+(function migrateMemory() {
+  const legacy = path.join(ROOT, 'MEMORY.md');
+  let st; try { st = fs.lstatSync(legacy); } catch { return; }
+  if (st.isSymbolicLink() || path.resolve(legacy) === MEMORY_FILE) return;
+  if (fs.existsSync(MEMORY_FILE)) { console.log(`[migrate] both ${legacy} and ${MEMORY_FILE} exist — using ${MEMORY_FILE}`); return; }
+  try { fs.renameSync(legacy, MEMORY_FILE); } catch { fs.copyFileSync(legacy, MEMORY_FILE); fs.unlinkSync(legacy); }
+  try { fs.symlinkSync(path.relative(ROOT, MEMORY_FILE), legacy); } catch {}
+  console.log(`[migrate] MEMORY.md moved to ${MEMORY_FILE}`);
+})();
+if (!ENV.LOCAL_API_KEY) setVar('LOCAL_API_KEY', crypto.randomBytes(24).toString('hex'));
+const CLI_STEP_MS = STEP_TIMEOUT_MS; // STEP_TIMEOUT_MIN (default 30) — read in lib/connectors.js from the same config
+const PORT = num('PORT', 3131);
+const HOST = ENV.HOST || '127.0.0.1'; // LAN access: HOST=0.0.0.0
+const LOCAL_ONLY = /^(127\.|localhost$|::1$)/.test(HOST);
 let API_KEY = ENV.LOCAL_API_KEY; // API key for /v1/* (Continue) and /api/n8n/* — rotatable from the n8n / API tab
 // Web UI login password: ADMIN_PASSWORD in .env (generated on first boot and printed once to the server log)
 const ADMIN_GENERATED = !ENV.ADMIN_PASSWORD;
-if (ADMIN_GENERATED) setEnvVar('ADMIN_PASSWORD', crypto.randomBytes(12).toString('base64url'));
+const ADMIN_WHERE = ADMIN_GENERATED ? setVar('ADMIN_PASSWORD', crypto.randomBytes(12).toString('base64url')) : '';
 // Ollama limits (override in .env): OLLAMA_STALL_SEC=120, OLLAMA_MAX_MIN=45
 const OLLAMA_STALL_MS = (Number(ENV.OLLAMA_STALL_SEC) || DEF_STALL / 1000) * 1000;
 const OLLAMA_MAX_MS = (Number(ENV.OLLAMA_MAX_MIN) || DEF_MAX / 60000) * 60000;
@@ -55,7 +58,8 @@ if (!fs.existsSync(MEMORY_FILE)) fs.writeFileSync(MEMORY_FILE, '# MEMORY.md — 
 
 // ---------- state ----------
 const DEFAULT_SETTINGS = {
-  lang: 'fa', ollamaUrl: 'http://localhost:11434/v1', webhookUrl: '', // outbound webhook: set in Settings (empty = off)
+  // first-run defaults (Settings overrides them): DEFAULT_LANG, OLLAMA_BASE_URL, N8N_WEBHOOK_URL (empty = no outbound webhook)
+  lang: ENV.DEFAULT_LANG === 'fa' ? 'fa' : 'en', ollamaUrl: ENV.OLLAMA_BASE_URL || 'http://localhost:11434/v1', webhookUrl: ENV.N8N_WEBHOOK_URL || '',
   useMemory: true, autoMemory: true, localFallback: false, summarizer: { type: 'gemini', model: 'gemini-3.5-flash-lite' }, bins: {},
 };
 function readJson(f, def) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } }
@@ -76,7 +80,7 @@ const PROJ_DIR = path.join(DATA_DIR, 'projects');
 const DEFAULT_PID = 'default';
 const MEMORY_HEADER = '# MEMORY.md — حافظهٔ پروژه / Project Memory\n\n';
 const projReg = readJson(PROJECTS_FILE, null) || { active: DEFAULT_PID, list: [] };
-if (!projReg.list.some(p => p.id === DEFAULT_PID)) projReg.list.unshift({ id: DEFAULT_PID, name: 'Default / Storyboard', createdAt: new Date().toISOString() });
+if (!projReg.list.some(p => p.id === DEFAULT_PID)) projReg.list.unshift({ id: DEFAULT_PID, name: 'Default', createdAt: new Date().toISOString() });
 if (!projReg.list.some(p => p.id === projReg.active)) projReg.active = DEFAULT_PID;
 const saveProjects = () => writeJson(PROJECTS_FILE, projReg);
 saveProjects();
@@ -117,7 +121,7 @@ function lanIp() {
     if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('172.17.')) return a.address;
   return '127.0.0.1';
 }
-function baseUrl() { return `http://${/^(127\.|localhost$|::1$)/.test(HOST) ? '127.0.0.1' : lanIp()}:${PORT}`; }
+function baseUrl() { return ENV.PUBLIC_URL ? String(ENV.PUBLIC_URL).replace(/\/+$/, '') : `http://${LOCAL_ONLY ? '127.0.0.1' : lanIp()}:${PORT}`; }
 
 function costWarnings() {
   const found = new Set();
@@ -194,16 +198,16 @@ function fallbackKind(e) {
   return '';
 }
 // Backup order (by type of the employee that failed); local Ollama only with Settings → localFallback ON:
-//   gemini        → Claude → Codex → Win-Coder / remote Ollama (→ local Ollama)
+//   gemini        → Claude → Codex → local coder / remote Ollama (→ local Ollama)
 //   claude        → Gemini → Codex → remote Ollama (→ local)
 //   codex         → Gemini → Claude → remote Ollama (→ local)
 //   remote Ollama (NVIDIA…) → Codex → Claude (→ local); also on an empty / cut-off / blocked answer
 function fallbackCandidates(emp) {
   const E = state.employees.filter(e => e.id !== emp.id);
   const first = (type) => E.filter(e => e.type === type).slice(0, 1); // one per subscription is enough
-  const wc = findEmp('Win-Coder');
+  const wc = localCoder();
   const remote = [wc, ...E.filter(e => e.type === 'ollama' && e.baseUrl)].filter(e => e && e.id !== emp.id && e.type === 'ollama');
-  // local Ollama (e.g. Qwen) only when Settings → "Allow fallback to local models" is ON (default OFF: cloud errors surface)
+  // other local Ollama employees only when Settings → "Allow fallback to local models" is ON (default OFF: cloud errors surface)
   const local = state.settings.localFallback ? E.filter(e => e.type === 'ollama' && !e.baseUrl) : [];
   let list = [];
   if (emp.type === 'gemini') list = [...first('claude'), ...first('codex'), ...remote, ...local];
@@ -218,7 +222,7 @@ function fallbackCandidates(emp) {
 // Allowed: the project folder + ~/.codex/generated_images (+ IMAGE_PATH_ROOTS in .env, comma-separated) — so a
 // model can never publish arbitrary private pictures from the disk to the LAN.
 const IMG_RE_EXT = '(?:png|jpe?g|webp)';
-const IMAGE_ROOTS = [ROOT, path.join(os.homedir(), '.codex', 'generated_images'),
+const IMAGE_ROOTS = [ROOT, DATA_DIR, WORKDIR, OUTPUT_DIR, STORY_DIR, path.join(os.homedir(), '.codex', 'generated_images'),
   ...String(ENV.IMAGE_PATH_ROOTS || '').split(',').map(x => x.trim()).filter(Boolean).map(x => x.replace(/^~(?=\/|$)/, os.homedir()))]
   .map(r => { try { return fs.realpathSync(r); } catch { return null; } }).filter(Boolean);
 const IMAGE_SIG = (b) => { const s = b.subarray(0, 12).toString('latin1'); return s.startsWith('\x89PNG') ? '.png' : s.startsWith('\xFF\xD8\xFF') ? '.jpg' : (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') ? '.webp' : ''; };
@@ -266,7 +270,7 @@ function collectImages(text, sink) {
     let abs;
     const web = cand.match(/^\/(storyboards|output)\/(.+)$/); // a panel URL (/storyboards/… or /output/…)
     if (web) { const base = web[1] === 'output' ? OUTPUT_DIR : STORY_DIR; abs = path.normalize(path.join(base, web[2])); if (!abs.startsWith(base + path.sep)) continue; }
-    else abs = cand.startsWith('~/') ? path.join(os.homedir(), cand.slice(2)) : path.isAbsolute(cand) ? cand : path.join(ROOT, cand);
+    else abs = cand.startsWith('~/') ? path.join(os.homedir(), cand.slice(2)) : path.isAbsolute(cand) ? cand : path.join(WORKDIR, cand);
     let real; try { real = fs.realpathSync(abs); } catch { continue; }
     if (!IMAGE_ROOTS.some(r => real === r || real.startsWith(r + path.sep))) { log(`image path ignored (outside allowed folders): ${cand}`); continue; }
     if (real.startsWith(sink.dir + path.sep)) continue; // already one of this message's images
@@ -399,7 +403,7 @@ const SHORT_REPLY_RE = /^\W*(ok(ay)?|done|sure|understood|ready|yes|got it|با�
 // Claude / Codex in a non-default project: keep the files they create in that project's own folders.
 function projectNote(run, emp) {
   if (!run.projectId || run.projectId === DEFAULT_PID || !['claude', 'codex'].includes(emp.type)) return '';
-  const P = proj(run.projectId), rel = (d) => path.relative(ROOT, d).split(path.sep).join('/');
+  const P = proj(run.projectId), rel = (d) => (insideWorkdir(d) ? path.relative(WORKDIR, d).split(path.sep).join('/') : d);
   const nm = projName(run.projectId).replace(/[&"<>]/g, '');
   return `<workspace project="${nm}">This task belongs to the project "${nm}". Save any files you create under ${rel(P.paths.output)}/ ` +
     `(images: ${rel(P.paths.story)}/), not in other projects' folders.</workspace>\n\n`;
@@ -424,8 +428,10 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
   };
   try {
     const res = await conn.run({ imageDir: sink.dir, onImage,
-      prompt: withEmployeeRules(emp, projectNote(run, emp) + (run.structure || '') + withMemory(prompt, useMem, run.projectId)), model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: ROOT, signal: run.ctrl.signal, settings: state.settings,
+      prompt: withEmployeeRules(emp, projectNote(run, emp) + (run.structure || '') + withMemory(prompt, useMem, run.projectId)), model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: WORKDIR, signal: run.ctrl.signal, settings: state.settings,
       bins: state.settings.bins, outputDir: OUTPUT_DIR,
+      // Codex sandbox: the project's output folders stay writable when they are outside the agents' working folder
+      writableDirs: [proj(run.projectId).paths.output, proj(run.projectId).paths.story].filter(d => !insideWorkdir(d)),
       // Ollama: stall timeout + 45-min cap; CLIs (Claude / Codex / Gemini): 30-min step timeout (STEP_TIMEOUT_MIN in .env)
       timeoutMs: emp.type === 'ollama' ? OLLAMA_MAX_MS : CLI_STEP_MS, stallMs: OLLAMA_STALL_MS,
       system: emp.type === 'ollama' ? ollamaSystem(emp) : undefined,
@@ -438,7 +444,7 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
       const again = await conn.run({
         prompt: (run.structure || '') + withMemory(prompt, useMem, run.projectId) + '\n\nIMPORTANT: Your previous reply was only an acknowledgement. That is not acceptable. ' +
           'Do the task above NOW and output the complete deliverable (full, runnable code for every file if code is involved).',
-        model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: ROOT, signal: run.ctrl.signal, settings: state.settings, bins: state.settings.bins,
+        model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: WORKDIR, signal: run.ctrl.signal, settings: state.settings, bins: state.settings.bins,
         outputDir: OUTPUT_DIR, timeoutMs: OLLAMA_MAX_MS, stallMs: OLLAMA_STALL_MS, system: ollamaSystem(emp),
         onDelta: (t) => { m.text += t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); },
       });
@@ -653,7 +659,7 @@ async function summarize(text) {
     try {
       let model = cand.model;
       if (cand.type === 'ollama' && !model) { const ms = await conn.listModels({ settings: state.settings }); model = ms[0] && ms[0].value; if (!model) continue; }
-      const r = await conn.run({ prompt, model, cwd: ROOT, settings: state.settings, bins: state.settings.bins, outputDir: OUTPUT_DIR, onDelta: () => {}, timeoutMs: 3 * 60 * 1000 });
+      const r = await conn.run({ prompt, model, cwd: WORKDIR, settings: state.settings, bins: state.settings.bins, outputDir: OUTPUT_DIR, onDelta: () => {}, timeoutMs: 3 * 60 * 1000 });
       const lines = r.text.split('\n').map(l => l.trim()).filter(Boolean);
       if (lines.length) return { text: lines.slice(0, 5).join('\n'), by: `${cand.type}${model ? ':' + model : ''}` };
     } catch (e) { log(`summarizer ${cand.type} failed: ${e.message}`); }
@@ -688,11 +694,14 @@ function continueManager() {
   return findEmp(ENV.CONTINUE_MANAGER) || state.employees.find(e => /مدیر|manager/i.test(e.role || ''))
     || state.employees.find(e => e.type === 'claude') || state.employees[0] || null;
 }
-// Local coding goes to "Win-Coder" (Ollama); other local models (e.g. Qwen) are not used for coding.
-// If Win-Coder is missing, fall back to any Ollama employee.
+// The "local coder": LOCAL_CODER (employee name or id) in .env, else the first Ollama employee whose role says
+// "coder" / "local coder" / «کدنویس». Coding work for local models goes only to it; without one, any Ollama employee.
+function localCoder() {
+  return findEmp(ENV.LOCAL_CODER) || state.employees.find(e => e.type === 'ollama' && /\bcoder\b|کدنویس/i.test(e.role || '')) || null;
+}
 function localCoderRule(by) {
-  const wc = findEmp('Win-Coder');
-  if (wc) return `- Simple coding tasks, boilerplate and local coding work → ${wc.name} (id: ${wc.id}). Do NOT give coding work to other local models (e.g. Qwen).`;
+  const wc = localCoder();
+  if (wc) return `- Simple coding tasks, boilerplate and local coding work → ${wc.name} (id: ${wc.id}). Do NOT give coding work to other local models.`;
   return `- Simple tasks and boilerplate → a local Ollama employee: ${by('ollama')}.`;
 }
 function continueRules() {
@@ -828,7 +837,7 @@ async function agentToolStep({ messages, tools, teamText, signal, model: forceMo
   const model = forceModel || ENV.AGENT_TOOL_MODEL || (claudeEmp && claudeEmp.model) || 'sonnet';
   const { prompt, toolDefs } = agentPrompt({ messages, tools, teamText });
   let result = null, structured = null, isError = false;
-  const r = await runCli({ bin: state.settings.bins.claude, cwd: ROOT, signal, prompt,
+  const r = await runCli({ bin: state.settings.bins.claude, cwd: WORKDIR, signal, prompt,
     args: ['-p', '--output-format', 'json', '--model', model, '--tools', '', '--no-session-persistence', '--json-schema', AGENT_SCHEMA],
     onJson: (ev) => { if (ev.type === 'result') { structured = ev.structured_output; result = ev.result; isError = !!ev.is_error; } } });
   if (!structured && typeof result === 'string') { try { structured = JSON.parse(result); } catch {} }
@@ -892,7 +901,7 @@ async function jsonToolCall(emp, ct, context, signal) { // Codex / Gemini CLI: s
   const { prompt, toolDefs } = agentPrompt({ messages: ct.messages, tools: ct.tools, teamText: context });
   const conn = CONNECTORS[emp.type];
   const r = await conn.run({ prompt: prompt + '\n\nReply with ONLY that JSON object — no prose, no code fences. Do not run commands or touch files on this machine.',
-    model: emp.model, cwd: ROOT, signal, onDelta: () => {}, bins: state.settings.bins, settings: state.settings, timeoutMs: CLI_STEP_MS, apiKey: empKeys(emp) });
+    model: emp.model, cwd: WORKDIR, signal, onDelta: () => {}, bins: state.settings.bins, settings: state.settings, timeoutMs: CLI_STEP_MS, apiKey: empKeys(emp) });
   const txt = String(r.text || '');
   let j = null; for (let i = txt.indexOf('{'); i >= 0 && !j; i = txt.indexOf('{', i + 1)) { const e = txt.lastIndexOf('}'); try { const x = JSON.parse(txt.slice(i, e + 1)); if (x && ('tool_calls' in x || 'content' in x)) j = x; } catch {} }
   if (!j) throw Object.assign(new Error(`${emp.name}: no JSON tool answer`), { code: 'incomplete' });
@@ -1494,15 +1503,7 @@ const empKeys = (emp) => emp.apiKey || (emp.type === 'gemini' ? ENV.GEMINI_API_K
 // write one KEY=value line into .env (replace or append; the file stays private)
 const nvidiaInfo = () => ({ nvidiaHasKey: !!ENV.NVIDIA_API_KEY, nvidiaKey: maskKeys(ENV.NVIDIA_API_KEY || ''), nvidiaKeyCount: parseKeys(ENV.NVIDIA_API_KEY || '').length,
   repoDirs: repoDirsList().map(([n, d]) => `${n}=${d}`).join('\n') });
-function setEnvVar(name, value) {
-  let txt = ''; try { txt = fs.readFileSync(ENV_FILE, 'utf8'); } catch {}
-  const lines = txt.split('\n').filter((l, i, a) => !(i === a.length - 1 && l === ''));
-  const i = lines.findIndex(l => new RegExp(`^\\s*${name}\\s*=`).test(l));
-  if (value) { if (i >= 0) lines[i] = `${name}=${value}`; else lines.push(`${name}=${value}`); }
-  else if (i >= 0) lines.splice(i, 1);
-  fs.writeFileSync(ENV_FILE, lines.join('\n') + '\n', { mode: 0o600 }); try { fs.chmodSync(ENV_FILE, 0o600); } catch {}
-  if (value) ENV[name] = value; else delete ENV[name];
-}
+const setEnvVar = (name, value) => setVar(name, value);
 const maskKeys = (v) => parseKeys(v).map(k => '••••' + k.slice(-4)).join(', ');
 // ↻ Test connection (sidebar): ready + latency / rate_limited / error. Never returns keys.
 async function testEmployee(emp) {
@@ -1532,7 +1533,7 @@ async function testEmployee(emp) {
       const key = parseKeys(emp.apiKey || ENV.GEMINI_API_KEYS || ENV.GEMINI_API_KEY)[0];
       if (!key) throw new Error('No Gemini API key');
       const model = emp.model || CONNECTORS['gemini-image'].defaultModel;
-      const api = (process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+      const api = imagegen.API_BASE;
       const r = await fetch(`${api}/models/${encodeURIComponent(model)}`, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(15000) });
       if (!r.ok) throw httpFail(r.status, await r.text(), 'Gemini');
       return ok(`${model} (Gemini API)`);
@@ -1581,7 +1582,7 @@ const server = http.createServer(async (req, res) => {
     if (M === 'OPTIONS') { if (okOrigin && origin) res.writeHead(204, { 'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE', 'Access-Control-Max-Age': '600' }); else res.writeHead(204); return res.end(); }
     // ---- auth: open = the login page shell + health + login/logout; /v1 and /api/n8n check the API key below; everything else needs a session (or the API key)
     if (p === '/api/health') return send(res, 200, { ok: true });
-    if (p === '/api/session') return send(res, 200, { authenticated: authed(req) });
+    if (p === '/api/session') return send(res, 200, { authenticated: authed(req), lang: state.settings.lang || 'en' });
     if (M === 'POST' && p === '/api/login') {
       const ip = req.socket.remoteAddress || '?';
       if (loginBlocked(ip)) throw httpErr(429, 'Too many attempts — try again in 15 minutes');
@@ -1672,7 +1673,7 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
     }
     if (M === 'GET' && p === '/api/state') return send(res, 200, {
-      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: lanIp(), port: PORT,
+      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
       warnings: costWarnings(), types: Object.values(CONNECTORS).map(c => ({ type: c.type, label: c.label, defaultModel: c.defaultModel })), running: [...active.keys()] });
     if (M === 'GET' && p === '/api/models') {
       const c = CONNECTORS[url.searchParams.get('type')]; if (!c) throw httpErr(400, 'Unknown type');
@@ -1840,8 +1841,9 @@ server.headersTimeout = 60000;
 // safety net: a stray rejected promise must never take the whole panel down
 process.on('unhandledRejection', (e) => log('unhandledRejection: ' + ((e && e.stack) || e)));
 server.listen(PORT, HOST, () => {
-  log(`My Team panel on ${HOST}:${PORT} → ${HOST === '127.0.0.1' || HOST === 'localhost' ? `http://127.0.0.1:${PORT} (local only; set HOST=0.0.0.0 in .env for LAN)` : baseUrl()}`);
-  if (ADMIN_GENERATED) log(`\n==================================================\n  First boot: web UI password generated\n  ADMIN_PASSWORD=${ENV.ADMIN_PASSWORD}\n  (stored in ${ENV_FILE}; change it there and restart)\n==================================================`);
+  log(`My Team panel on ${HOST}:${PORT} → ${baseUrl()}${LOCAL_ONLY ? ' (local only; set HOST=0.0.0.0 for LAN access)' : ''}`);
+  if (ADMIN_GENERATED) log(`\n==================================================\n  First boot: web UI password generated\n  ADMIN_PASSWORD=${ENV.ADMIN_PASSWORD}\n  (stored in ${ADMIN_WHERE}; set ADMIN_PASSWORD in .env and restart to change it)\n==================================================`);
+  log(`data: ${DATA_DIR} · agents work in: ${WORKDIR}`);
   log('bins', JSON.stringify(state.settings.bins));
   const w = costWarnings(); if (w.length) log('WARNING: paid API keys found in environment:', w.join(', '));
 });

@@ -1,0 +1,28 @@
+# My Team panel as a systemd *user* service.
+#
+#   1. Put the code in ~/crew-proxy   (or edit the paths below, e.g. /opt/crew-proxy for a system-wide install)
+#   2. cp examples/crew-proxy.service ~/.config/systemd/user/crew-proxy.service
+#   3. systemctl --user daemon-reload && systemctl --user enable --now crew-proxy
+#   4. journalctl --user -u crew-proxy   → shows the generated login password on first boot
+#   Keep it running after logout:  sudo loginctl enable-linger $USER
+#
+# Configuration lives in ~/crew-proxy/.env (see .env.example) — HOST, PORT, DATA_DIR, ADMIN_PASSWORD, …
+[Unit]
+Description=My Team (AI crew panel)
+After=network-online.target
+Wants=network-online.target
+# If Ollama runs as a service on this machine, start after it:
+# After=network-online.target ollama.service
+
+[Service]
+WorkingDirectory=%h/crew-proxy
+ExecStart=/usr/bin/env node %h/crew-proxy/server.js
+Environment=NODE_ENV=production
+Environment=LANG=C.UTF-8
+# The agent CLIs (Claude Code, Codex, Gemini CLI) and Ollama must be on PATH; add the folders you installed them in.
+Environment=PATH=%h/.local/bin:%h/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
