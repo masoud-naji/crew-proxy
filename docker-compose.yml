@@ -1,0 +1,45 @@
+# CrewProxy with Docker Compose
+#
+#   cp .env.example .env        # optional: your settings (keys, LOCAL_API_KEY, ADMIN_PASSWORD, ...)
+#   docker compose up -d
+#   docker compose logs crew-proxy | grep ADMIN_PASSWORD     # first boot only, if you did not set one
+#
+# With local Ollama in a container as well:
+#   docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d
+name: crewproxy
+
+services:
+  crew-proxy:
+    build: .
+    image: crewproxy:latest
+    container_name: crew-proxy
+    restart: unless-stopped
+    # Must own ./data. Create it first (mkdir -p data) so it belongs to you, not root.
+    # Find your ids with: id -u / id -g
+    user: "${CREWPROXY_UID:-1000}:${CREWPROXY_GID:-1000}"
+    # Optional .env: loaded when it exists, ignored when it doesn't (Compose v2.24+).
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0          # always, inside the container; what is reachable from outside is decided by "ports" below
+      PORT: 3131
+      DATA_DIR: /app/data
+      # Address shown in the n8n / API tab and in webhooks. Set it to how you reach the panel, e.g. http://192.168.1.50:3131
+      PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:3131}
+    ports:
+      # Published on every interface of the host (LAN included). Every page and API call still needs
+      # the admin password or LOCAL_API_KEY. Local machine only: "127.0.0.1:3131:3131".
+      # Note: ports published by Docker bypass ufw/firewalld rules.
+      - "${CREWPROXY_PORT:-3131}:3131"
+    volumes:
+      # state, chat history, memory, secrets (generated keys and password), outputs, agent workspace
+      - ./data:/app/data
+    # Reach Ollama / LM Studio running on the host via http://host.docker.internal:11434/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Runs as the unprivileged "node" user (uid 1000) with no extra kernel capabilities.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

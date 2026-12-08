@@ -1,5 +1,5 @@
 {
-  "name": "My Team — sample (trigger a run + receive results)",
+  "name": "CrewProxy — sample (trigger a run + receive results)",
   "nodes": [
     {
       "parameters": {},
@@ -44,7 +44,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "my-team-events",
+        "path": "crew-proxy-events",
         "responseMode": "onReceived",
         "options": {}
       },
@@ -56,7 +56,7 @@
         240,
         420
       ],
-      "webhookId": "my-team-events"
+      "webhookId": "crew-proxy-events"
     },
     {
       "parameters": {

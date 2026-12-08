@@ -1,0 +1,25 @@
+# Never bake secrets or local data into the image
+.env
+.env.*
+!.env.example
+.n8n_api_key
+data/*
+!data/.gitkeep
+output
+node_modules
+.git
+.gitignore
+docs
+MEMORY.md
+ai-team.service
+public/storyboards
+*.tmp
+*.swp
+*.bak
+*~
+tmp
+.DS_Store
+*.log
+Dockerfile
+docker-compose*.yml
+.dockerignore

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>تیم من · My Team</title>
+<title>CrewProxy</title>
 <style>
 :root{--bg:#0d0d0b;--p1:#14130f;--p2:#1b1a14;--line:#2b2920;--line2:#3a3729;--tx:#e9e5d6;--mu:#8d8873;--gold:#f2b705;--gold2:#c98f00;--ok:#7fb069;--err:#e5533d;--work:#f2b705}
-*{box-sizing:border-box;border-radius:0!important;box-shadow:none!important;transition:none!important;animation:none!important}
+*{box-sizing:border-box;box-shadow:none!important;animation:none!important}
 html,body{margin:0;height:100%;}body{display:flex;flex-direction:column;height:100vh;height:100dvh}html,body{background:var(--bg);color:var(--tx);font:14px/1.6 Vazirmatn,"Vazir","Noto Sans Arabic",Tahoma,"Segoe UI",sans-serif}
 button,input,select,textarea{font:inherit;color:var(--tx);background:var(--p2);border:1px solid var(--line2);padding:7px 10px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--gold)}
@@ -32,12 +32,12 @@ nav button.on{color:var(--gold);border-bottom-color:var(--gold)}
 .warn{background:#2a1a0a;border-bottom:1px solid #6b3b0a;color:#ffb366;padding:6px 16px;font-size:13px}
 .view{display:none;flex:1 1 auto;min-height:0}.view.on{display:flex}
 /* project / workspace switcher (header) */
-.proj{display:flex;align-items:stretch;height:32px;border:1px solid var(--line2);background:#161616;min-width:0;flex:0 1 auto}
+.proj{display:flex;align-items:stretch;height:32px;border:1px solid var(--line2);background:var(--p3);min-width:0;flex:0 1 auto}
 .proj .pl{display:flex;align-items:center;padding:0 9px;font-size:11px;color:var(--mu);border-inline-end:1px solid var(--line2);white-space:nowrap}
-.proj select{width:auto;min-width:140px;max-width:260px;height:100%;border:0;background:#161616;color:var(--gold);font-weight:700;padding:0 8px;cursor:pointer;text-overflow:ellipsis}
+.proj select{width:auto;min-width:140px;max-width:260px;height:100%;border:0;background:var(--p3);color:var(--gold);font-weight:700;padding:0 8px;cursor:pointer;text-overflow:ellipsis}
 .proj select:focus{outline:1px solid var(--gold);outline-offset:-1px}
-.proj button{height:100%;border:0;border-inline-start:1px solid var(--line2);background:#161616;color:var(--mu);padding:0 10px;font-size:12px}
-.proj button:hover{color:var(--gold);background:#1d1b12}.proj button.del:hover{color:var(--err)}
+.proj button{height:100%;border:0;border-inline-start:1px solid var(--line2);background:var(--p3);color:var(--mu);padding:0 10px;font-size:12px}
+.proj button:hover{color:var(--gold);background:var(--p2)}.proj button.del:hover{color:var(--err)}
 .proj button.nw{color:var(--gold)}
 .proj .busy{display:none;align-items:center;padding:0 7px;color:var(--work);font-size:11px;border-inline-start:1px solid var(--line2)}.proj .busy.on{display:flex}
 @media (max-width:1024px){
@@ -63,13 +63,13 @@ aside{width:var(--sideW,300px);flex:0 0 var(--sideW,300px);border-inline-end:1px
 .card.working{border-inline-start-color:var(--work)}.card.done{border-inline-start-color:var(--ok)}.card.error{border-inline-start-color:var(--err)}
 .card .nm{font-weight:700}.card .rl{color:var(--mu);font-size:12px}
 .card .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;gap:6px}
-.attbtn{flex:0 0 auto;padding:7px 10px;background:#161616;border:1px solid var(--line2);color:var(--mu);font-size:15px;line-height:1.2}
+.attbtn{flex:0 0 auto;padding:7px 10px;background:var(--p3);border:1px solid var(--line2);color:var(--mu);font-size:15px;line-height:1.2}
 .attbtn:hover{color:var(--gold);border-color:var(--gold)}
 .droptarget.drag{outline:1px dashed var(--gold);outline-offset:3px;background:rgba(242,183,5,.04)}
 .attlist{display:flex;flex-wrap:wrap;gap:6px}
-.actbar{display:none;align-items:center;gap:8px;background:#161616;border:1px solid var(--line);padding:5px 8px;margin-bottom:8px}.actbar.on{display:flex}
+.actbar{display:none;align-items:center;gap:8px;background:var(--p3);border:1px solid var(--line);padding:5px 8px;margin-bottom:8px}.actbar.on{display:flex}
 .actbar .al{flex:0 0 auto;font-size:11px;color:var(--gold);white-space:nowrap}
-.att{display:inline-flex;align-items:center;gap:8px;background:#161616;border:1px solid var(--line2);border-inline-start:3px solid var(--gold);padding:3px 4px 3px 9px;font-size:12px;max-width:100%}
+.att{display:inline-flex;align-items:center;gap:8px;background:var(--p3);border:1px solid var(--line2);border-inline-start:3px solid var(--gold);padding:3px 4px 3px 9px;font-size:12px;max-width:100%}
 .att .an{direction:ltr;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:280px}
 .att .as{color:var(--mu);direction:ltr;font-size:11px}.att.busy{border-inline-start-color:var(--mu);opacity:.75}.att.warn .as{color:var(--gold)}
 .att button{padding:0 7px;font-size:12px;line-height:18px;background:transparent;border:1px solid transparent;color:var(--mu)}
@@ -89,7 +89,7 @@ aside{width:var(--sideW,300px);flex:0 0 var(--sideW,300px);border-inline-end:1px
 .msg .mh .who{color:var(--gold);font-weight:700;font-size:13px}
 .msg,.msg *{-webkit-user-select:text;user-select:text}
 .msg .mh .hacts{margin-inline-start:auto;display:flex;gap:4px;flex:none}
-.msg .mh .hb{font-size:11px;line-height:18px;padding:0 8px;background:#161616;border:1px solid var(--line2);color:var(--mu);-webkit-user-select:none;user-select:none}
+.msg .mh .hb{font-size:11px;line-height:18px;padding:0 8px;background:var(--p3);border:1px solid var(--line2);color:var(--mu);-webkit-user-select:none;user-select:none}
 .msg .mh .hb:hover{color:var(--gold);border-color:var(--gold)}.msg .mh .hb.ok{color:var(--ok);border-color:var(--ok)}
 .msg .mh .hb.tg{width:24px;padding:0;font-weight:700;font-size:13px}
 .msg .mh .sum{display:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);unicode-bidi:plaintext}
@@ -97,28 +97,28 @@ aside{width:var(--sideW,300px);flex:0 0 var(--sideW,300px);border-inline-end:1px
 .msg.min .mh{border-bottom:0}.msg.min .mh .sum{display:block}.msg.min .mh .nimg.has{display:inline-block}
 .msg.min .mb,.msg.min .imgwrap,.msg.min .er{display:none}
 .msg .mb{padding:9px 12px;white-space:pre-wrap;word-wrap:break-word;unicode-bidi:plaintext}
-.msg.user{border-color:var(--line);border-inline-start-color:var(--gold2);background:#17150e}
+.msg.user{border-color:var(--line);border-inline-start-color:var(--gold2);background:var(--p2)}
 .msg.user .mh .who{color:var(--tx)}
 .msg.final{border-color:var(--gold2);border-inline-start-color:var(--gold)}
 .msg .er{color:var(--err);padding:0 12px 8px;font-size:13px}
 .msg .imgs{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 10px}.msg .imgs img{max-width:320px;max-height:320px;border:1px solid var(--line2);display:block}
 .msg .fig{display:flex;flex-direction:column;gap:3px}.msg .fig img{cursor:zoom-in}
 #lightbox{display:none;position:fixed;inset:0;z-index:100;background:rgba(5,5,4,.92);flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}#lightbox.on{display:flex}
-#lightbox img{max-width:96vw;max-height:calc(100vh - 80px);border:1px solid var(--line2);background:#161616;object-fit:contain;cursor:zoom-out}
-#lightbox .lbbar{display:flex;align-items:center;gap:8px;background:#161616;border:1px solid var(--line2);padding:5px 8px;max-width:96vw}
+#lightbox img{max-width:96vw;max-height:calc(100vh - 80px);border:1px solid var(--line2);background:var(--p3);object-fit:contain;cursor:zoom-out}
+#lightbox .lbbar{display:flex;align-items:center;gap:8px;background:var(--p3);border:1px solid var(--line2);padding:5px 8px;max-width:96vw}
 #lightbox .lbn{direction:ltr;font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
 #lightbox .dl{font-size:12px;color:var(--gold);text-decoration:none;border:1px solid var(--line2);padding:2px 9px}#lightbox .dl:hover{border-color:var(--gold)}
-.msg .fig .dl,.msg .zip{font-size:11px;color:var(--mu);text-decoration:none;border:1px solid var(--line2);background:#161616;padding:1px 7px;direction:ltr;align-self:flex-start}
+.msg .fig .dl,.msg .zip{font-size:11px;color:var(--mu);text-decoration:none;border:1px solid var(--line2);background:var(--p3);padding:1px 7px;direction:ltr;align-self:flex-start}
 .msg .fig .dl:hover,.msg .zip:hover{color:var(--gold);border-color:var(--gold)}
 .msg .zip{display:inline-block;margin:0 12px 10px;font-size:12px;padding:4px 10px;color:var(--gold);border-color:var(--gold2)}
 .sys{color:var(--mu);font-size:12px;text-align:center;border-top:1px dashed var(--line);padding-top:4px}
 .sys.run{color:var(--gold);border-top:1px solid var(--gold2);margin-top:8px}
 .sys.err{color:var(--err)}
 .sys .sa{display:inline-flex;gap:6px;margin-inline-start:8px;vertical-align:middle}
-.sys .sa button{font-size:11px;padding:1px 9px;background:#161616;border:1px solid var(--line2);color:var(--mu)}
+.sys .sa button{font-size:11px;padding:1px 9px;background:var(--p3);border:1px solid var(--line2);color:var(--mu)}
 .sys .sa button.pri{background:var(--gold);color:#111;border-color:var(--gold)}
 .nclist{display:flex;flex-direction:column;gap:6px}
-.ncrow{display:flex;gap:8px;align-items:center;border:1px solid var(--line2);background:#161616;padding:6px 8px;border-inline-start:3px solid var(--ok)}
+.ncrow{display:flex;gap:8px;align-items:center;border:1px solid var(--line2);background:var(--p3);padding:6px 8px;border-inline-start:3px solid var(--ok)}
 .ncrow.pending{border-inline-start-color:var(--gold)}
 .ncrow{flex-wrap:wrap}.ncrow .ni2{flex:1 1 100%;font-size:11px;color:var(--mu);direction:ltr;text-align:start;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ncrow .nn{font-weight:700;color:var(--gold);white-space:nowrap}.ncrow .ni{flex:1;min-width:0;font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -130,7 +130,7 @@ aside{width:var(--sideW,300px);flex:0 0 var(--sideW,300px);border-inline-end:1px
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .step{border:1px solid var(--line);padding:6px;margin-bottom:6px;display:grid;grid-template-columns:30px 200px 1fr 34px 30px;gap:6px;align-items:start}
-.step .ct{padding:5px 0;font-size:14px;background:#161616;color:var(--mu);opacity:.55}.step .ct.on{opacity:1;color:#111;background:var(--gold);border-color:var(--gold)}.step .ct.auto{opacity:1;border-style:dashed;color:var(--gold)}
+.step .ct{padding:5px 0;font-size:14px;background:var(--p3);color:var(--mu);opacity:.55}.step .ct.on{opacity:1;color:#111;background:var(--gold);border-color:var(--gold)}.step .ct.auto{opacity:1;border-style:dashed;color:var(--gold)}
 .step .n{color:var(--gold);font-weight:700;text-align:center;padding-top:6px}
 .step textarea{min-height:38px}
 #steps{max-height:190px;overflow:auto}
@@ -164,18 +164,18 @@ body.rs-row,body.rs-row *{cursor:row-resize!important;-webkit-user-select:none!i
 .ahead .cnt{color:var(--mu);font-weight:400;font-size:11px;border:1px solid var(--line2);padding:0 5px;direction:ltr}
 .ahead button{flex:none}#railBtn{width:28px;padding:3px 0}
 .asrch{padding:6px;border-bottom:1px solid var(--line)}
-.asrch input{padding:5px 8px;font-size:12px;background:#161616;border-color:var(--line)}
+.asrch input{padding:5px 8px;font-size:12px;background:var(--p3);border-color:var(--line)}
 .ecard{border:1px solid var(--line);background:var(--p2);flex:none}
 .ecard:hover{border-color:var(--line2)}.ecard.open{border-color:var(--gold2)}
 .ecard .er1{display:flex;align-items:center;gap:6px;height:32px;padding:0 4px 0 8px;cursor:pointer;min-width:0}
-.dot{flex:none;width:8px;height:8px;background:#4a4636}
+.dot{flex:none;width:8px;height:8px;background:var(--line2)}
 .dot.working{background:var(--work)}.dot.done{background:var(--ok)}.dot.error{background:var(--err)}
 .ecard .ini{display:none}
 .ecard .en{flex:1 1 0;min-width:64px;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ecard .eb{flex:0 1 auto;max-width:40%;min-width:0;font-size:10.5px;line-height:16px;color:var(--mu);border:1px solid var(--line2);padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
-.ecard .ib{flex:none;height:22px;min-width:24px;padding:0 5px;font-size:11px;line-height:20px;background:#161616;border:1px solid var(--line2);color:var(--mu);direction:ltr}
+.ecard .ib{flex:none;height:22px;min-width:24px;padding:0 5px;font-size:11px;line-height:20px;background:var(--p3);border:1px solid var(--line2);color:var(--mu);direction:ltr}
 .ecard .ib:hover{color:var(--gold);border-color:var(--gold)}
-.ecard .ib.busy{color:var(--work)}.ecard .ib.ready{color:var(--ok);border-color:#3e5a33}.ecard .ib.rl{color:var(--gold);border-color:var(--gold)}.ecard .ib.err{color:var(--err);border-color:var(--err)}
+.ecard .ib.busy{color:var(--work)}.ecard .ib.ready{color:var(--ok);border-color:#14532d}.ecard .ib.rl{color:var(--gold);border-color:var(--gold)}.ecard .ib.err{color:var(--err);border-color:var(--err)}
 .ecard .ed{display:none;border-top:1px solid var(--line);padding:6px 8px 8px;font-size:12px}
 .ecard.open .ed{display:block}
 .ed .kv{display:flex;gap:6px;color:var(--mu);margin:1px 0;min-width:0}.ed .kv>span:first-child{flex:none;min-width:58px}
@@ -210,7 +210,7 @@ aside.rail+.vres{cursor:default;pointer-events:none}
 .msg .mh .rl2{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg.min .mh .rl2,.msg.min .mh .lb{display:none}
 .msg .mh .sb{flex:none;font-size:11px;line-height:16px;padding:0 6px;border:1px solid var(--line2);direction:ltr}
-.msg .mh .sb.run{color:var(--work);border-color:var(--work)}.msg .mh .sb.ok{color:var(--ok);border-color:#3e5a33}.msg .mh .sb.err{color:var(--err);border-color:var(--err)}
+.msg .mh .sb.run{color:var(--work);border-color:var(--work)}.msg .mh .sb.ok{color:var(--ok);border-color:#14532d}.msg .mh .sb.err{color:var(--err);border-color:var(--err)}
 @media (max-width:700px){
   #room aside,#room aside.rail{width:auto;flex:0 0 auto;max-height:30vh;border-inline-end:0;border-bottom:1px solid var(--line)}
   .vres,#railBtn{display:none}
@@ -255,11 +255,344 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
 .sw-emp .n{font-weight:700;min-width:96px}.sw-emp .m{flex:1;min-width:0;color:var(--mu);font-size:11px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sw-emp .r{font-size:11px;direction:ltr;white-space:nowrap}.sw-emp .r.ok{color:var(--ok)}.sw-emp .r.rl{color:var(--gold)}.sw-emp .r.err{color:var(--err)}
 #swYaml{max-height:260px;font-size:12px}
+/* ================= CrewProxy design system ================= */
+/* Obsidian / zinc surfaces, 1px hairlines, square corners everywhere, one restrained accent. */
+:root{
+  --bg:#09090b;--p1:#111113;--p2:#18181b;--p3:#0c0c0e;--hov:#1f1f23;
+  --line:#27272a;--line2:#3f3f46;--tx:#e4e4e7;--tx2:#fafafa;--mu:#a1a1aa;--mu2:#71717a;
+  --gold:#eab308;--gold2:#a16207;--goldbg:rgba(234,179,8,.08);--ok:#22c55e;--err:#ef4444;--work:#f59e0b;
+  --sans:Inter,"Inter var",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,Vazirmatn,"Noto Sans Arabic",Tahoma,sans-serif;
+  --fa:Vazirmatn,Vazir,"Noto Sans Arabic",Inter,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+}
+html,body{background:var(--bg);color:var(--tx);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+html[lang=fa],html[lang=fa] body{font-family:var(--fa)}
+*{scrollbar-width:thin;scrollbar-color:#3f3f46 transparent}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#27272a;border:2px solid var(--bg)}::-webkit-scrollbar-thumb:hover{background:#3f3f46}::-webkit-scrollbar-track{background:transparent}
+::selection{background:rgba(234,179,8,.28);color:var(--tx2)}
+button,input,select,textarea{font:inherit;color:var(--tx);background:var(--p2);border:1px solid var(--line);padding:7px 10px}
+input::placeholder,textarea::placeholder{color:var(--mu2)}
+input:hover,select:hover,textarea:hover{border-color:var(--line2)}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);background:var(--p3)}
+button{font-weight:500;color:var(--tx);background:var(--p2)}
+button:hover{border-color:var(--line2);color:var(--tx2);background:var(--hov)}
+button:focus-visible{outline:1px solid var(--gold);outline-offset:1px}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--gold);border-color:var(--gold);color:#0a0a0a;font-weight:600}
+button.pri:hover{background:#facc15;border-color:#facc15;color:#000}
+button.danger:hover{border-color:var(--err);color:#fca5a5;background:rgba(239,68,68,.07)}
+button.sm{padding:3px 9px;font-size:12px}
+svg{display:block}
+label{color:var(--mu);font-size:12px;font-weight:500}
+.hint{color:var(--mu2);font-size:12px;line-height:1.5}
+pre,code,kbd,.mono{font-family:var(--mono)}
+.mono{font-size:13px}
+pre{background:var(--p3);border:1px solid var(--line);font-size:12.5px;line-height:1.55;color:var(--tx)}
+code{color:#fde68a;font-size:.92em}
+.tag{border:1px solid var(--line);color:var(--mu);font-family:var(--mono)}
+.chk{color:var(--mu);font-size:13px}.chk input{accent-color:var(--gold)}
+input[type=checkbox]{accent-color:var(--gold)}
+.warn{background:#1c1407;border-bottom:1px solid #713f12;color:#fcd34d}
+
+/* ---- header ---- */
+header{height:50px;background:var(--bg);border-bottom:1px solid var(--line);gap:14px;padding:0 14px}
+.logo{gap:9px;font-size:15px;font-weight:650;letter-spacing:-.015em;color:var(--tx2);flex:none}
+.logo .mark{color:var(--gold);flex:none}
+.logo .wm span{color:var(--mu);font-weight:500}
+.proj{height:30px;border:1px solid var(--line);background:var(--p1)}
+.proj .pl{font-size:10.5px;color:var(--mu2);text-transform:uppercase;letter-spacing:.08em;border-inline-end:1px solid var(--line)}
+.proj select{background:var(--p1);color:var(--tx2);font-weight:600;font-size:13px}
+.proj button{background:var(--p1);border-inline-start:1px solid var(--line);color:var(--mu);display:flex;align-items:center;gap:4px}
+.proj button:hover{background:var(--p2);color:var(--tx2)}
+.proj button.nw{color:var(--gold)}.proj button.nw:hover{color:#facc15}
+nav button{font-size:13px;font-weight:500;color:var(--mu);border-top:2px solid transparent;border-bottom:2px solid transparent;padding:0 13px;background:none}
+nav button:hover{color:var(--tx2);background:none;border-color:transparent}
+nav button.on{color:var(--tx2);border-bottom-color:var(--gold)}
+#conn{font-size:12px;font-weight:500}
+#langBtn,#logoutBtn{background:transparent;border-color:var(--line);color:var(--mu);font-size:12px;padding:4px 10px}
+#langBtn{letter-spacing:.5px}#langBtn b{color:var(--tx2)}
+#langBtn:hover,#logoutBtn:hover{color:var(--tx2);border-color:var(--line2)}
+
+/* ---- employees sidebar ---- */
+aside{background:var(--p1);border-inline-end:1px solid var(--line)}
+.vres{border-inline-start:1px solid var(--line)}.vres:hover,.vres.drag{background:var(--gold2);border-color:var(--gold2)}
+.ahead{height:44px;padding:0 8px 0 14px;border-bottom:1px solid var(--line)}
+.ahead h3{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--mu)}
+.ahead .cnt{border:0;background:var(--p2);color:var(--mu);font-family:var(--mono);font-size:10.5px;padding:0 6px}
+.ahead button{background:transparent;border-color:var(--line)}
+.ahead button.pri{background:transparent;color:var(--gold);border-color:rgba(234,179,8,.45)}
+.ahead button.pri:hover{background:var(--goldbg);color:#facc15;border-color:var(--gold)}
+.asrch{padding:8px;border-bottom:1px solid var(--line)}
+.asrch input{background:var(--bg);border-color:var(--line);font-size:12.5px;padding:6px 9px}
+#cards{padding:4px 0;gap:0}
+.ecard{border:0;border-inline-start:2px solid transparent;background:transparent}
+.ecard:hover{background:var(--p2);border-color:transparent}
+.ecard.open{background:var(--p2);border-inline-start-color:var(--gold)}
+.ecard .er1{height:34px;padding:0 6px 0 12px;gap:9px}
+.dot{width:7px;height:7px;background:#52525b}
+.dot.working{background:var(--work)}.dot.done{background:var(--ok)}.dot.error{background:var(--err)}
+.ecard .en{font-weight:500;font-size:13px;color:var(--tx)}
+.ecard .en,.ecard .eb,.msg .mh .who,.msg .mh .mt,.pvrow b,.oe-row .n{unicode-bidi:isolate}
+.ecard.open .en,.ecard:hover .en{color:var(--tx2)}
+.ecard .eb{border:0;background:transparent;color:var(--mu2);font-family:var(--mono);font-size:10.5px;padding:0;max-width:45%}
+.ecard .ib{opacity:0;background:transparent;border-color:transparent;color:var(--mu);font-family:var(--mono);font-size:10.5px}
+.ecard:hover .ib,.ecard.open .ib,.ecard .ib.busy,.ecard .ib.rl,.ecard .ib.err{opacity:1}
+.ecard .ib:hover{background:var(--bg);border-color:var(--line2);color:var(--tx2)}
+.ecard .ib.ready{border-color:transparent;color:var(--ok)}.ecard .ib.rl{border-color:transparent}.ecard .ib.err{border-color:transparent}
+@media (hover:none){.ecard .ib{opacity:1}}
+.ecard .ed{border-top:0;padding:0 12px 12px 28px;font-size:12px}
+.ed .kv{margin:2px 0}.ed .kv b{font-family:var(--mono);font-size:11.5px}
+.ed .pp{background:var(--bg);border-color:var(--line);color:var(--mu);font-size:12px}
+.ed .acts button{background:var(--bg)}
+aside.rail .ecard .er1{height:38px}
+
+/* ---- chat ---- */
+.center{background:var(--bg)}
+.tbar{height:44px;background:var(--bg);border-bottom:1px solid var(--line);padding:0 14px;gap:6px}
+.tbar .ttl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--mu)}
+.tbar button{background:transparent;border-color:var(--line);color:var(--mu)}
+.tbar button:hover{color:var(--tx2);border-color:var(--line2)}
+#chat{padding:22px 24px 28px;gap:14px}
+#chat>*{max-width:920px}
+.msg{background:var(--p1);border:1px solid var(--line);max-width:920px}
+.msg .mh{gap:9px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mu);cursor:pointer;-webkit-user-select:none;user-select:none}
+.msg .mh:hover{background:var(--p2)}
+.msg .mh .who{color:var(--tx2);font-weight:600;font-size:13px}
+.msg .mh .mt{font-family:var(--mono);font-size:11px;border:0;background:var(--p2);color:var(--mu);padding:0 6px;line-height:18px}
+.msg .mh:hover .mt{background:var(--bg)}
+.msg .mh .tag.lb{font-family:var(--sans);font-size:11px;color:var(--gold);border-color:rgba(234,179,8,.3);background:var(--goldbg);line-height:17px}
+.msg .mh .rl2{color:var(--mu2);font-size:12px}
+.msg .mh .sb{border:0;padding:0;font-family:var(--mono);font-size:11px}
+.msg .mh .sb.ok{color:var(--ok)}.msg .mh .sb.run{color:var(--work)}.msg .mh .sb.err{color:var(--err)}
+.msg .mh .tk{flex:none;font-family:var(--mono);font-size:11px;color:var(--mu2)}
+.msg .mh .hb{background:transparent;border-color:transparent;color:var(--mu2);font-size:11.5px;line-height:20px}
+.msg .mh .hb:hover{background:var(--bg);border-color:var(--line2);color:var(--tx2)}
+.msg .mh .hb.tg{width:24px;font-size:11px}
+.msg .mh .sum{color:var(--mu)}
+.msg .mh .nimg{border:0;font-family:var(--mono);color:var(--mu)}
+.msg.min .mh{border-bottom:0}
+.msg .mb{padding:12px 16px 14px;font-size:14px;line-height:1.65;color:var(--tx)}
+.msg.user{background:var(--p2)}
+.msg.user .mh{border-bottom-color:var(--line)}
+.msg.user .mh:hover{background:var(--hov)}
+.msg.final{border-color:rgba(234,179,8,.4)}
+.msg.final .mh{background:var(--goldbg)}
+.msg.streaming{border-color:var(--line2)}
+.msg .er{color:#fca5a5;padding:0 16px 12px;font-size:13px}
+.msg .imgs img{border-color:var(--line)}
+.msg .fig .dl,.msg .zip{background:transparent;border-color:var(--line)}
+/* prompt accordion */
+.pq{border-bottom:1px solid var(--line)}
+.pq summary{cursor:pointer;list-style:none;padding:5px 12px;font-size:11.5px;color:var(--mu2);-webkit-user-select:none;user-select:none}
+.pq summary::-webkit-details-marker{display:none}
+.pq summary::before{content:"▸";display:inline-block;width:14px;color:var(--mu2)}
+.pq[open] summary::before{content:"▾"}
+.pq summary:hover{color:var(--tx)}
+.pq .pqb{max-height:280px;overflow:auto;white-space:pre-wrap;word-break:break-word;padding:10px 14px;border-top:1px solid var(--line);background:var(--p3);font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--mu);unicode-bidi:plaintext}
+.msg.min .pq{display:none}
+/* rendered Markdown */
+.mb.md{white-space:normal}
+.md p{margin:0 0 .7em;white-space:pre-wrap}
+.md>:last-child{margin-bottom:0}
+.md h2,.md h3,.md h4{color:var(--tx2);font-weight:650;line-height:1.3;margin:1.1em 0 .45em;letter-spacing:-.01em}
+.md>h2:first-child,.md>h3:first-child,.md>h4:first-child{margin-top:.1em}
+.md h2{font-size:16px}.md h3{font-size:15px}.md h4{font-size:14px}
+.md ul,.md ol{margin:0 0 .7em;padding-inline-start:1.35em}.md li{margin:.2em 0}.md li::marker{color:var(--mu2)}
+.md blockquote{margin:0 0 .7em;padding:2px 12px;border-inline-start:2px solid var(--line2);color:var(--mu);white-space:pre-wrap}
+.md hr{border:0;border-top:1px solid var(--line);margin:1em 0}
+.md code{background:var(--p2);border:1px solid var(--line);padding:0 4px;font-size:12.5px;color:#fde68a}
+.md a{color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+.md table{border-collapse:collapse;margin:0 0 .8em;font-size:13px;display:block;overflow:auto;max-width:100%}
+.md th,.md td{border:1px solid var(--line);padding:5px 10px;text-align:start;vertical-align:top}
+.md th{background:var(--p2);color:var(--tx2);font-weight:600}
+.cb{border:1px solid var(--line);background:var(--p3);margin:0 0 .8em;direction:ltr;text-align:left}
+.cb .cbh{display:flex;align-items:center;justify-content:space-between;gap:8px;height:28px;padding:0 4px 0 10px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--mu2)}
+.cb .cbh span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb .cbh button{font-size:11px;padding:1px 9px;background:transparent;border-color:transparent;color:var(--mu)}
+.cb .cbh button:hover{background:var(--p2);border-color:var(--line2);color:var(--tx2)}
+.cb pre{margin:0;border:0;background:transparent;padding:10px 12px;max-height:560px;overflow:auto;white-space:pre}
+.cb code{background:none;border:0;padding:0;color:#e4e4e7;font-size:12.5px}
+/* system lines: centred label between hairlines */
+.sys{display:flex;align-items:center;gap:12px;border-top:0;padding-top:0;color:var(--mu2);font-size:12px;text-align:center}
+.sys::before,.sys::after{content:"";flex:1 1 24px;height:1px;background:var(--line)}
+.sys.run{color:var(--tx);font-weight:500;margin-top:10px;border-top:0}
+.sys.run::before,.sys.run::after{background:var(--line2)}
+.sys.err{color:#fca5a5}
+.sys .sa button{background:transparent;border-color:var(--line)}
+.sys .sa button.pri{background:var(--gold);color:#0a0a0a;border-color:var(--gold)}
+.empty{color:var(--mu2)}
+
+/* ---- composer ---- */
+.composer{background:var(--p1);border-top:1px solid var(--line);padding:0 14px 12px}
+.cmphead{height:40px;margin:0 -14px 10px;padding:0 14px 0 6px;border-bottom:1px solid var(--line);gap:10px}
+.modes{height:100%;align-self:stretch;gap:0;margin:0}
+.modes button,.modes button:last-child{height:100%;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mu);padding:0 12px;font-size:13px;font-weight:500}
+.modes button:hover{background:transparent;color:var(--tx2)}
+.modes button.on{background:transparent;color:var(--tx2);border-bottom-color:var(--gold)}
+.cmphead .chk{font-size:12px}
+#cmpMin{background:transparent;border-color:var(--line);color:var(--mu)}
+.composer.min{padding-bottom:0}.composer.min .cmphead{border-bottom:0;margin-bottom:0}
+.composer textarea,.composer input,.composer select{background:var(--bg);border-color:var(--line)}
+.composer textarea:focus,.composer input:focus,.composer select:focus{border-color:var(--gold)}
+.composer label{margin-top:0}
+.attbtn{background:transparent;border-color:var(--line);color:var(--mu);display:flex;align-items:center;justify-content:center;padding:7px 9px}
+.attbtn:hover{color:var(--tx2);border-color:var(--line2);background:var(--hov)}
+.att{background:var(--p2);border-color:var(--line);border-inline-start:2px solid var(--gold)}
+.att .ak{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--mu2);border:1px solid var(--line2);padding:0 4px;line-height:14px}
+.actbar{background:var(--bg);border-color:var(--line)}
+.actbar .al{color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+.hres::after{background:var(--line2)}.hres:hover::after,.hres.drag::after{background:var(--gold)}.hres:hover,.hres.drag{border-top-color:var(--gold2)}
+.step{border-color:var(--line);background:var(--bg);padding:6px}
+.step .n{color:var(--mu2);font-family:var(--mono);font-weight:500}
+.step .ct{font-family:var(--mono);font-size:11px;font-weight:600;background:transparent;color:var(--mu2);opacity:.6}
+.step .ct.on{opacity:1;background:var(--goldbg);color:var(--gold);border-color:var(--gold)}
+.step .ct.auto{opacity:1;color:var(--gold);border-style:dashed;border-color:rgba(234,179,8,.5)}
+
+/* ---- pages (Memory, Settings, API) ---- */
+.page{padding:28px 32px 40px}
+.page h2{color:var(--tx2);font-size:20px;font-weight:650;letter-spacing:-.015em;margin:0 0 6px}
+.page h3{color:var(--tx2);font-size:14px;font-weight:600;margin:22px 0 8px}
+.box{background:var(--p1);border:1px solid var(--line);padding:16px}
+.box>label:first-child,.box>.row:first-child>label{color:var(--tx2);font-size:13px;font-weight:600;margin:0 0 8px}
+.box>.row:first-child{margin-bottom:2px}
+.box .hint{margin-top:4px}
+.ncrow{background:var(--bg);border-color:var(--line);border-inline-start:2px solid var(--ok)}
+.ncrow.pending{border-inline-start-color:var(--gold)}
+.ncrow .nn{color:var(--tx2)}
+#memText{background:var(--p1);border-color:var(--line);font-family:var(--mono);font-size:13px;line-height:1.6;padding:14px 16px}
+/* settings: sticky section nav, grouped cards, sticky save bar */
+.spage{max-width:1180px;padding-bottom:0}
+.snav{position:sticky;top:-28px;z-index:3;display:flex;gap:0;flex-wrap:wrap;margin:14px -32px 0;padding:0 32px;background:var(--bg);border-bottom:1px solid var(--line)}
+.snav button{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mu);font-size:12.5px;padding:9px 12px}
+.snav button:hover{color:var(--tx2);background:transparent;border-bottom-color:var(--line2)}
+.sg{margin:28px 0 0;scroll-margin-top:52px}
+.sgh{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.sgh h3{margin:0;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
+.sgh p{margin:0;font-size:12.5px;color:var(--mu2)}
+.sgb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.sgb>.box{margin:0}.sgb>.wide{grid-column:1/-1}
+@media (max-width:980px){.sgb{grid-template-columns:1fr}.snav{margin:14px -16px 0;padding:0 16px}.page{padding:20px 16px 32px}}
+.savebar{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:16px;margin:28px -32px 0;padding:12px 32px;background:var(--bg);border-top:1px solid var(--line)}
+.savebar .hint{flex:1}
+#setSave{width:auto;padding:8px 26px}
+.pvrow,.oe-row{background:var(--bg);border-color:var(--line)}
+.pvrow b,.oe-row .n{font-weight:600;color:var(--tx2)}
+.pvrow .pi,.oe-row .m{font-family:var(--mono);font-size:11px;color:var(--mu2)}
+.pvrow button,.oe-row button{background:transparent}
+.pv-models span{font-family:var(--mono);border-color:var(--line);background:var(--bg);color:var(--mu)}
+details.adv summary{color:var(--mu)}
+#binsPre{font-size:12px;color:var(--mu)}
+/* n8n / API */
+#apiPage{max-width:980px}
+#apiPage pre{padding:12px 14px}
+#apiPage pre+button,#apiPage div>button.sm{background:var(--p1)}
+.ep{gap:10px;margin:6px 0;font-size:13px}
+.ep .mth{background:transparent;color:var(--gold);border:1px solid rgba(234,179,8,.4);font-family:var(--mono);font-size:10.5px;font-weight:600;padding:0 6px;line-height:18px}
+.ep code{color:var(--tx);font-size:12.5px}
+
+/* ---- dialogs, toast, login, wizard ---- */
+.modal{background:rgba(0,0,0,.72)}
+.dlg{background:var(--p1);border:1px solid var(--line2);border-top:2px solid var(--gold);padding:20px 22px}
+.dlg h3{color:var(--tx2);font-size:16px;font-weight:650;letter-spacing:-.01em;margin:0 0 12px}
+.types{gap:6px}
+.types button{text-align:start;padding:9px 12px;background:var(--bg)}
+.types button.on{border-color:var(--gold);color:var(--tx2);background:var(--goldbg)}
+.toast{background:var(--p2);color:var(--tx2);border:1px solid var(--line2);border-inline-start:2px solid var(--gold);font-weight:500;font-size:13px}
+.lbox{background:var(--p1);border:1px solid var(--line);border-top:2px solid var(--gold);padding:26px 24px 20px}
+.lbox .logo{font-size:18px;margin-bottom:8px}
+.st.working{background:transparent;color:var(--work);border-color:var(--work)}
+.sw-head{border-bottom-color:var(--line)}.sw-foot{border-top-color:var(--line)}
+.sw-head h3{margin:0}
+.sw-steps span{border-color:var(--line);font-size:11px}
+.sw-steps span.on{background:var(--goldbg);color:var(--gold);border-color:var(--gold);font-weight:600}
+.sw-body h4{color:var(--tx2);font-weight:650}
+.sw-langs button.on{background:var(--goldbg);color:var(--tx2);border-color:var(--gold);font-weight:600}
+.sw-emp{background:var(--bg);border-color:var(--line)}
+#lightbox .lbbar{background:var(--p1);border-color:var(--line)}
+/* ================= CrewProxy v2.1: softer corners, wider pages ================= */
+:root{--r:6px;--r-sm:5px;--r-xs:3px;--pagew:1560px}
+/* corners */
+button,input,select,textarea{border-radius:var(--r-sm)}
+.box,.msg,.dlg,pre,.cb,.pvrow,.oe-row,.ncrow,.step,.toast,.sw-emp,#memText,.att,.types button,.actbar,.lbox,.prew pre,.nbox .ntenv,.ecard,.asrch input{border-radius:var(--r)}
+.dlg,.lbox{border-radius:8px}
+.msg,.cb,.proj{overflow:hidden}
+.msg .pq .pqb{border-radius:0}
+.tag,.msg .mh .mt,.msg .mh .tag.lb,.ep .mth,.att .ak,.ahead .cnt,.md code,.step .ct,.pv-models span{border-radius:var(--r-xs)}
+.cb pre,.cb code,.md .cb code{border-radius:0}
+.proj{border-radius:var(--r)}.proj button,.proj select,.proj .pl{border-radius:0}
+nav button,.modes button,.modes button:last-child,.snav button{border-radius:0}
+.dot{border-radius:50%}
+.pill{border-radius:999px}
+::-webkit-scrollbar-thumb{border-radius:6px}
+button,input,select,textarea,.ecard,.msg .mh,.snav button,nav button,.modes button{transition:background-color .12s,border-color .12s,color .12s}
+/* inputs: a touch more air */
+input,select,textarea{padding:8px 11px}
+button{padding:7px 13px}button.sm{padding:4px 10px}
+/* sidebar rows: inset pills */
+#cards{padding:6px}
+.ecard{border-inline-start:0;margin:1px 0}
+.ecard.open{background:var(--hov)}
+.ecard.open .en{color:var(--tx2);font-weight:600}
+.ecard .er1{padding:0 6px 0 10px}
+
+/* ---- full-width pages (Settings, n8n / API, Memory) ---- */
+.page{max-width:none;padding:32px max(32px, calc((100% - var(--pagew)) / 2)) 48px}
+.page h2{font-size:22px;margin:0 0 6px}
+.page>.hint,.phead .hint{max-width:780px;font-size:13px}
+.spage{max-width:none;padding-bottom:0}
+.snav{margin:18px 0 0;padding:0;top:-32px;gap:2px}
+.snav button{padding:10px 12px;font-size:13px}
+.savebar{margin:32px 0 0;padding:14px 0;background:var(--bg)}
+/* section = heading + 2-column card grid */
+.sg{margin:36px 0 0;scroll-margin-top:56px}
+.sgh{display:block;margin:0 0 14px}
+.sgh h3{margin:0 0 3px;font-size:15px;font-weight:650;text-transform:none;letter-spacing:-.005em;color:var(--tx2)}
+.sgh h3::before{content:"";display:inline-block;width:3px;height:13px;margin-inline-end:9px;background:var(--gold);border-radius:2px;vertical-align:-1px}
+.sgh p{margin:0;font-size:13px;color:var(--mu2);max-width:860px}
+.sgb{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:1060px){.sgb{grid-template-columns:1fr}.page{padding:22px 18px 36px}}
+/* cards */
+.box{padding:18px 20px;border-color:var(--line)}
+.box:hover{border-color:#303036}
+.box>label:first-child,.box>.row:first-child>label,.box .bt{display:block;color:var(--tx2);font-size:14px;font-weight:600;margin:0 0 10px}
+.box>.row:first-child{margin-bottom:6px}
+.box .hint{line-height:1.55}
+.lsub{font-family:var(--mono);font-weight:400;font-size:11px;color:var(--mu2);margin-inline-start:6px}
+.hint.fmt{font-family:var(--mono);font-size:11.5px;margin:0 0 6px}
+/* n8n / API */
+#apiPage{max-width:none}
+.phead{margin-bottom:4px}
+.prew{position:relative;margin:0 0 10px}
+.prew:last-child{margin-bottom:0}
+.prew pre{margin:0;padding:12px 14px;padding-inline-end:76px;overflow:auto;max-height:420px;white-space:pre-wrap;word-break:break-word}
+.prew>button{position:absolute;top:7px;inset-inline-end:7px;background:var(--p1)}
+.box>p.hint{margin:0 0 10px}
+.eps{display:flex;flex-direction:column;gap:8px}
+.ep{margin:0}.ep code{background:none;border:0;padding:0;word-break:break-all}
+/* Notion explainer */
+.nbox .bth{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.nbox .bth label,.nbox .bth .pill{margin:0;flex:none;width:auto}
+.pill{font-size:11.5px;font-weight:500;padding:1px 9px;border:1px solid var(--line2);color:var(--mu);white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.07)}
+.pill.off{color:var(--mu)}
+.nbox .lead{margin:0 0 14px;color:var(--tx);font-size:13.5px;max-width:900px}
+.ntgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media (max-width:1060px){.ntgrid{grid-template-columns:1fr}}
+.ntgrid h4{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.07em}
+.ntgrid h4:not(:first-child){margin-top:14px}
+.ntl{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--tx)}
+.ntl li::marker{color:var(--gold);font-family:var(--mono);font-size:12px}
+.nbox .ntenv{font-size:12px;padding:10px 12px;margin:0 0 8px;color:var(--mu);white-space:pre-wrap;word-break:break-all;direction:ltr;text-align:left}
+.ntctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 6px}
+.ntctl .sp{flex:1}
+.ntctl .chk{color:var(--tx);font-size:13px}
+/* group descriptions in Settings read better a bit larger */
+.ncrow{padding:10px 12px}
 </style>
 </head>
 <body>
 <div class="login" id="login"><form class="lbox" id="loginForm" autocomplete="on">
-  <div class="logo"><span class="hex">⬢</span><span id="lgTitle">My Team</span></div>
+  <div class="logo"><svg class="mark" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"/><rect x="7.5" y="7.5" width="11" height="11" fill="currentColor"/></svg><span id="lgTitle">CrewProxy</span></div>
   <label for="loginPw" id="lgLabel">Password</label>
   <input type="password" id="loginPw" name="password" autocomplete="current-password" required>
   <button class="pri" type="submit" id="lgBtn">Sign in</button>
@@ -267,14 +600,14 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
   <div class="hint" id="lgHint"></div>
 </form></div>
 <header>
-  <div class="logo"><span class="hex">⬢</span><span data-i18n="app_title"></span></div>
+  <div class="logo"><svg class="mark" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"/><rect x="7.5" y="7.5" width="11" height="11" fill="currentColor"/></svg><span class="wm">Crew<span>Proxy</span></span></div>
   <div class="proj" id="projBox">
     <span class="pl" data-i18n="proj_label"></span>
     <select id="projSel" data-i18n-title="proj_label"></select>
     <span class="busy" id="projBusy"></span>
     <button class="nw" id="projNew"><span>+</span><span class="bt" data-i18n="proj_new"></span></button>
-    <button id="projRen" data-i18n-title="proj_rename">✎</button>
-    <button class="del" id="projDel" data-i18n-title="proj_delete">🗑</button>
+    <button id="projRen" data-i18n-title="proj_rename"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.5 13.5h3l7.5-7.5-3-3L2.5 10.5z M8.5 4.5l3 3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+    <button class="del" id="projDel" data-i18n-title="proj_delete"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.5 4h11 M6 4V2.5h4V4 M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
   </div>
   <nav>
     <button data-view="room" class="on" data-i18n="tab_room"></button>
@@ -308,7 +641,7 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
     <div class="composer" id="composer">
       <div class="hres" id="hres" data-i18n-title="cmp_resize"></div>
       <div class="actbar" id="actBar"><span class="al" data-i18n="active_files"></span><div class="attlist" id="actFiles"></div></div>
-      <div class="row" style="margin-bottom:8px">
+      <div class="row cmphead">
         <div class="modes auto">
           <button data-mode="single" class="on" data-i18n="mode_single"></button>
           <button data-mode="workflow" data-i18n="mode_workflow"></button>
@@ -323,7 +656,7 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
       <div class="mode on droptarget" data-mode="single" id="sDrop">
         <div class="row"><div class="auto" style="width:240px"><select id="sEmp"></select></div>
           <div><textarea id="sInput" data-i18n-ph="ph_task" style="min-height:44px"></textarea></div>
-          <button class="attbtn" id="sAttBtn" data-i18n-title="attach_title">📎</button>
+          <button class="attbtn" id="sAttBtn" data-i18n-title="attach_title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.3-4.3l-5 5a4.4 4.4 0 0 0 6.2 6.2l4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg></button>
           <button class="pri auto" id="sRun" data-i18n="run"></button></div>
       </div>
 
@@ -339,7 +672,7 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
         <div class="row" style="margin-top:4px">
           <button class="auto sm" id="addStep" data-i18n="add_step"></button>
           <textarea id="wInput" data-i18n-ph="ph_wf_input" style="min-height:38px"></textarea>
-          <button class="attbtn" id="wAttBtn" data-i18n-title="attach_title">📎</button>
+          <button class="attbtn" id="wAttBtn" data-i18n-title="attach_title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.3-4.3l-5 5a4.4 4.4 0 0 0 6.2 6.2l4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg></button>
           <button class="pri auto" id="wRun" data-i18n="run_chain"></button>
         </div>
 
@@ -384,14 +717,16 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
     <pre id="psView" style="display:none;max-height:50vh"></pre>
   </div>
   <textarea id="memText" spellcheck="false"></textarea>
-  <div id="lightbox" role="dialog" aria-modal="true"><div class="lbbar"><span class="lbn" id="lbName"></span><a id="lbDl" class="dl">⬇</a><a id="lbOpen" target="_blank" class="dl">↗</a><button id="lbClose" class="sm">✕</button></div><img id="lbImg" alt=""></div>
+  <div id="lightbox" role="dialog" aria-modal="true"><div class="lbbar"><span class="lbn" id="lbName"></span><a id="lbDl" class="dl">↓</a><a id="lbOpen" target="_blank" class="dl">↗</a><button id="lbClose" class="sm">✕</button></div><img id="lbImg" alt=""></div>
   <input type="file" id="filePick" accept=".docx,.txt,.md,.json,.png,.jpg,.jpeg,.webp" multiple style="display:none">
 </div></section>
 
 <!-- SETTINGS -->
-<section class="view" id="settings"><div class="page">
+<section class="view" id="settings"><div class="page spage">
   <h2 data-i18n="tab_settings"></h2>
-  <div class="box">
+  <div class="snav" id="sNav"><button data-go="sg_prov" data-i18n="sg_prov"></button><button data-go="sg_route" data-i18n="sg_route"></button><button data-go="sg_hooks" data-i18n="sg_hooks"></button><button data-go="sg_paths" data-i18n="sg_paths"></button><button data-go="sg_sys" data-i18n="sg_sys"></button></div>
+  <section class="sg" id="sg_prov"><div class="sgh"><h3 data-i18n="sg_prov"></h3><p data-i18n="sg_prov_d"></p></div><div class="sgb">
+  <div class="box wide">
     <div class="row"><label style="margin:0" data-i18n="prov_title"></label><button class="auto sm" id="provAdd" data-i18n="prov_add"></button></div>
     <div class="hint" data-i18n="prov_hint" style="margin:4px 0 8px"></div>
     <div id="provList"></div>
@@ -402,19 +737,12 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
     <div class="hint" id="ollamaRes"></div>
   </div>
   <div class="box">
-    <label data-i18n="webhook_url"></label>
-    <div class="row"><input type="url" id="setHook" class="mono"><button class="auto" id="testHook" data-i18n="test"></button></div>
-    <div class="hint" id="hookRes"></div>
-    <div class="hk-ev" id="hookEvents"></div>
-    <label class="chk"><input type="checkbox" id="hookLegacy"><span data-i18n="hook_legacy"></span></label>
-    <div class="row" style="justify-content:flex-start;margin-top:8px;gap:6px"><span class="hint" id="hookSecretState" style="flex:1"></span><button class="auto sm" id="hookSecretGen"></button><button class="auto sm danger" id="hookSecretOff" data-i18n="hook_secret_off"></button></div>
-    <div class="hint" data-i18n="hook_sign_hint"></div>
+    <label>NVIDIA NIM key <span class="lsub">NVIDIA_API_KEY</span></label>
+    <input type="text" id="setNvidia" class="mono" spellcheck="false" autocomplete="off" placeholder="nvapi-…  (key1, key2)">
+    <div class="hint" id="nvidiaHint"></div>
   </div>
-  <div class="box">
-    <label data-i18n="summarizer"></label>
-    <div class="row"><select id="sumType" class="auto" style="width:180px"></select><input type="text" id="sumModel" class="mono" placeholder="gemini-3.5-flash-lite"></div>
-    <label class="chk" style="margin-top:10px"><input type="checkbox" id="autoMem"><span data-i18n="auto_memory"></span></label>
-  </div>
+  </div></section>
+  <section class="sg" id="sg_route"><div class="sgh"><h3 data-i18n="sg_route"></h3><p data-i18n="sg_route_d"></p></div><div class="sgb">
   <div class="box">
     <label data-i18n="fb_title"></label>
     <label class="chk"><input type="checkbox" id="localFb"><span data-i18n="fb_local"></span></label>
@@ -424,36 +752,66 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
     <div class="hint" data-i18n="fb_global_hint"></div>
   </div>
   <div class="box">
+    <label data-i18n="summarizer"></label>
+    <div class="row"><select id="sumType" class="auto" style="width:180px"></select><input type="text" id="sumModel" class="mono" placeholder="gemini-3.5-flash-lite"></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="autoMem"><span data-i18n="auto_memory"></span></label>
+  </div>
+  </div></section>
+  <section class="sg" id="sg_hooks"><div class="sgh"><h3 data-i18n="sg_hooks"></h3><p data-i18n="sg_hooks_d"></p></div><div class="sgb">
+  <div class="box wide">
+    <label data-i18n="webhook_url"></label>
+    <div class="row"><input type="url" id="setHook" class="mono"><button class="auto" id="testHook" data-i18n="test"></button></div>
+    <div class="hint" id="hookRes"></div>
+    <div class="hk-ev" id="hookEvents"></div>
+    <label class="chk"><input type="checkbox" id="hookLegacy"><span data-i18n="hook_legacy"></span></label>
+    <div class="row" style="justify-content:flex-start;margin-top:8px;gap:6px"><span class="hint" id="hookSecretState" style="flex:1"></span><button class="auto sm" id="hookSecretGen"></button><button class="auto sm danger" id="hookSecretOff" data-i18n="hook_secret_off"></button></div>
+    <div class="hint" data-i18n="hook_sign_hint"></div>
+  </div>
+  <div class="box wide nbox" id="notionBox">
+    <div class="row bth"><label data-i18n="nt_title"></label><span class="pill" id="ntStatus"></span></div>
+    <p class="lead" data-i18n="nt_lead"></p>
+    <div class="ntgrid">
+      <div><h4 data-i18n="nt_how"></h4><ol class="ntl"><li data-i18n="nt_s1"></li><li data-i18n="nt_s2"></li><li data-i18n="nt_s3"></li><li data-i18n="nt_s4"></li></ol></div>
+      <div><h4 data-i18n="nt_need"></h4><p class="hint" data-i18n="nt_need_d"></p><h4 data-i18n="nt_setup"></h4><pre class="ntenv">NOTION_PROJECT_URL=https://n8n.example.com/webhook/project-report
+N8N_AUTOMATION_HEADER=X-Automation-Token
+N8N_AUTOMATION_TOKEN=…
+NOTION_PROJECTS=My App,other-repo   # optional</pre><p class="hint" data-i18n="nt_setup_d"></p></div>
+    </div>
+    <div class="ntctl"><label class="chk"><input type="checkbox" id="notionOn"> <span data-i18n="nt_use"></span></label><span class="sp"></span><button class="sm danger" id="ntClear" data-i18n="nt_clear"></button></div>
+    <div class="hint" data-i18n="nt_clear_d"></div>
+  </div>
+  <div class="box wide">
     <div class="row"><label style="margin:0" data-i18n="nc_title"></label><button class="auto sm" id="ncReload" data-i18n="reload"></button></div>
     <div class="hint" data-i18n="nc_hint" style="margin:4px 0 8px"></div>
     <div id="ncList" class="nclist"></div>
   </div>
+  </div></section>
+  <section class="sg" id="sg_paths"><div class="sgh"><h3 data-i18n="sg_paths"></h3><p data-i18n="sg_paths_d"></p></div><div class="sgb">
   <div class="box">
     <label data-i18n="repo_title"></label>
+    <div class="hint fmt">Name=/absolute/path · one per line</div>
     <textarea id="setRepos" class="mono" spellcheck="false" style="min-height:70px" placeholder="my-app=/path/to/my-app&#10;other-repo=/path/to/other-repo"></textarea>
     <div class="row" style="margin-top:6px"><div class="hint" data-i18n="repo_hint"></div><button class="auto sm" id="repoSave" data-i18n="save"></button></div>
-  </div>
-  <div class="box">
-    <label>NVIDIA_API_KEY (NVIDIA NIM · integrate.api.nvidia.com)</label>
-    <input type="text" id="setNvidia" class="mono" spellcheck="false" autocomplete="off" placeholder="nvapi-…  (key1, key2)">
-    <div class="hint" id="nvidiaHint"></div>
-  </div>
-  <div class="box">
-    <label>Global Master Prompt</label>
-    <textarea id="setGlobalPrompt" spellcheck="false" style="min-height:140px" data-i18n-ph="ph_global_prompt"></textarea>
-    <div class="hint" data-i18n="global_prompt_hint"></div>
   </div>
   <div class="box">
     <label data-i18n="cli_paths"></label>
     <pre id="binsPre"></pre>
     <button class="sm" id="redetect" data-i18n="redetect"></button>
   </div>
-  <div class="box">
+  </div></section>
+  <section class="sg" id="sg_sys"><div class="sgh"><h3 data-i18n="sg_sys"></h3><p data-i18n="sg_sys_d"></p></div><div class="sgb">
+  <div class="box wide">
+    <label data-i18n="gp_title"></label>
+    <textarea id="setGlobalPrompt" spellcheck="false" style="min-height:140px" data-i18n-ph="ph_global_prompt"></textarea>
+    <div class="hint" data-i18n="global_prompt_hint"></div>
+  </div>
+  <div class="box wide">
     <label data-i18n="tpl_title"></label>
     <div class="hint" data-i18n="tpl_hint" style="margin-bottom:8px"></div>
     <div class="row" style="justify-content:flex-start"><button class="auto danger" id="resetTpl" data-i18n="reset_tpl"></button><button class="auto" id="openSetup" data-i18n="setup_open"></button></div>
   </div>
-  <button class="pri" id="setSave" data-i18n="save"></button>
+  </div></section>
+  <div class="savebar"><span class="hint" data-i18n="save_bar_hint"></span><button class="pri" id="setSave" data-i18n="save"></button></div>
 </div></section>
 
 <!-- API -->
@@ -544,32 +902,32 @@ details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px
 'use strict';
 const I18N = {
 fa: {
-  app_title:'تیم من', tab_room:'اتاق کار', tab_memory:'حافظه پروژه', tab_settings:'تنظیمات', tab_api:'اتصال به n8n / API',
-  team:'کارمندها', prov_name:'نام', prov_title:'ارائه‌دهنده‌ها (Providers)', prov_add:'+ افزودن ارائه‌دهنده', prov_edit:'ویرایش ارائه‌دهنده', prov_hint:'اتصال‌های نام‌دار به Ollama، LM Studio، OpenAI، Anthropic، OpenRouter، NVIDIA و… — کلیدها رمزنگاری‌شده روی سرور می‌مانند و هرگز کامل به مرورگر برنمی‌گردند. کارمند نوع «Provider (API)» یکی از این‌ها و یکی از مدل‌هایش را انتخاب می‌کند.', prov_empty:'هنوز ارائه‌دهنده‌ای اضافه نشده.', prov_none:'اول یک ارائه‌دهنده در تنظیمات اضافه کنید (دکمهٔ «+ افزودن ارائه‌دهنده»).', prov_pick:'ارائه‌دهنده', prov_preset:'نوع (پیش‌تنظیم)', prov_g_free:'رایگان / محلی', prov_g_paid:'ابری / پولی', prov_auth:'احراز هویت (پیشرفته)', prov_auth_preset:'پیش‌فرض همین نوع', prov_auth_header:'هدر سفارشی (نام هدر ←)', prov_auth_query:'پارامتر URL (نام پارامتر ←)', prov_auth_none:'بدون کلید', prov_fetch:'دریافت مدل‌ها', prov_used:'استفاده در: {n}', prov_nokey:'کلید ندارد', prov_del:'حذف ارائه‌دهنده', prov_del_confirm:'ارائه‌دهندهٔ «{n}» و کلیدش حذف شود؟', prov_envkey:'بدون کلید، از {k} در ‎.env استفاده می‌شود.', fb_global:'ترتیب پشتیبان سراسری', fb_global_hint:'خالی = ترتیب خودکار بر اساس نوع کارمند. اگر پر باشد، وقتی کارمندی خطا بدهد (سهمیه، قطعی، پاسخ ناقص) این‌ها به ترتیب امتحان می‌شوند — مگر کارمند ترتیب خودش را داشته باشد. مدل‌های محلی فقط وقتی گزینهٔ بالا روشن است.', fb_emp:'پشتیبان‌ها (Fallback)', fb_mode_auto:'سراسری / خودکار', fb_mode_custom:'ترتیب مخصوص این کارمند', fb_mode_none:'بدون پشتیبان', fb_mode_auto_hint:'ترتیب سراسری تنظیمات، یا اگر خالی است ترتیب خودکار.', fb_mode_custom_hint:'این کارمندها به همین ترتیب جایگزین می‌شوند.', fb_mode_none_hint:'خطای این کارمند مستقیم نشان داده می‌شود.', fb_add:'+ افزودن پشتیبان…', fb_local_tag:'محلی', fb_local_off:'(فعلاً رد می‌شود: fallback محلی خاموش است)', fb_now:'الان: {list} ({mode})', fb_nobody:'هیچ‌کس', fb_src_auto:'خودکار', fb_src_global:'سراسری', fb_src_employee:'مخصوص کارمند', fb_src_none:'خاموش', hook_legacy:'اجراهای ناموفق با نام رویداد قدیمی run.completed فرستاده شوند (سازگاری با Workflowهای قبلی n8n)', hook_signed:'🔒 امضای HMAC روشن است (X-Webhook-Signature).', hook_unsigned:'امضا خاموش است.', hook_secret_gen:'ساخت کلید امضا', hook_secret_rotate:'کلید امضای جدید', hook_secret_off:'خاموش کردن امضا', hook_secret_rotate_confirm:'کلید امضای جدید ساخته شود؟ n8n تا وقتی کلید جدید را نگذارید امضا را رد می‌کند.', hook_secret_off_confirm:'امضای وب‌هوک خاموش شود؟', hook_secret_once:'این کلید فقط یک بار نشان داده می‌شود (در کلیپ‌بورد هم کپی شد):', hook_sign_hint:'رویدادها فقط برای موارد تیک‌خورده فرستاده می‌شوند. با کلید امضا: X-Webhook-Timestamp و X-Webhook-Signature = sha256=HMAC_SHA256(کلید, "<timestamp>.<body>") — نمونهٔ بررسی در README.', setup_title:'راه‌اندازی تیم من', setup_s1:'زبان', setup_s2:'تیم', setup_s3:'اتصال VS Code', setup_welcome:'خوش آمدید 👋', setup_lang_hint:'زبان رابط کاربری را انتخاب کنید (بعداً هم از دکمهٔ FA / EN بالای صفحه قابل تغییر است).', setup_s1_more:'در قدم‌های بعد تیم آماده را تست می‌کنید و تنظیمات Continue را برای VS Code کپی می‌کنید. هر وقت خواستید این راهنما از تنظیمات دوباره باز می‌شود.', setup_team_hint:'این کارمندها خودکار ساخته شدند: ابزارهای CLI نصب‌شده (Claude / Codex / Gemini) و سه نقش Architect / Coder / Reviewer. هرکدام را تست کنید؛ کلیدها و مدل‌ها را بعداً با «ویرایش» در نوار کارمندها تغییر دهید.', setup_empty:'هنوز کارمندی ندارید — «بازگردانی قالب‌های آماده» تیم شروع را می‌سازد.', setup_ollama:'آدرس سرور Ollama / OpenAI-compatible پیش‌فرض', setup_keys_hint:'کلید NVIDIA یا هر API سازگار با OpenAI را در تنظیمات یا فایل ‎.env وارد کنید (راهنما: ‎.env.example).', setup_cont_hint:'این متن را در فایل ‎~/.continue/config.yaml قرار دهید. هر زنجیره (Workflow) به‌صورت یک مدل جدا در Continue دیده می‌شود.', setup_key_btn:'ساخت کلید API برای این تنظیمات', setup_key_hint:'به‌جای YOUR_API_KEY کلید API را بگذارید (LOCAL_API_KEY در ‎.env سرور) یا با دکمهٔ بالا یک کلید جدید بسازید.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  سپس  cn --config ~/.continue/config.yaml', setup_next:'بعدی', setup_back:'قبلی', setup_finish:'پایان', setup_skip:'رد کردن', setup_open:'باز کردن راهنمای راه‌اندازی', tpl_title:'قالب‌های آماده (تیم شروع)', tpl_hint:'کارمندهای آماده (CLIهای نصب‌شده + Architect / Coder / Reviewer) و دو زنجیرهٔ «Feature Builder» و «Code Review Pipeline» را دوباره می‌سازد. فقط موارد قالبی قبلی جایگزین می‌شوند؛ کارمندها و زنجیره‌های خودتان دست نمی‌خورند.', reset_tpl:'بازگردانی قالب‌های آماده', reset_tpl_confirm:'قالب‌های آماده دوباره ساخته شوند؟ کارمندها و زنجیره‌های قالبی قبلی (که ویرایششان نکرده‌اید) جایگزین می‌شوند؛ موارد خودتان دست نمی‌خورد.', reset_tpl_done:'{e} کارمند و {c} زنجیرهٔ آماده ساخته شد', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'⚠️ کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
+  app_title:'CrewProxy', tab_room:'اتاق کار', tab_memory:'حافظه پروژه', tab_settings:'تنظیمات', tab_api:'اتصال به n8n / API',
+  team:'کارمندها', gp_title:'پرامپت سراسری', api_sec_conn:'اتصال', api_sec_conn_d:'هر چیزی که n8n یا یک اسکریپت برای صدا زدن این پنل لازم دارد.', api_sec_ref:'مرجع', api_sec_ref_d:'نمونهٔ curl، وب‌هوک خروجی و شناسهٔ کارمندها و زنجیره‌ها.', nt_title:'Notion (اختیاری)', nt_lead:'پنل می‌تواند گزارش Notion یک پروژه (نقشهٔ راه، وضعیت، تصمیم‌ها) را به پرامپت کارمندها اضافه کند. اگر از Notion استفاده نمی‌کنید، لازم نیست کاری بکنید.', nt_how:'چطور کار می‌کند', nt_s1:'وقتی پیامی اسم یک پروژه را می‌آورد، پنل گزارش آن پروژه را از آدرس n8n شما (NOTION_PROJECT_URL) می‌گیرد.', nt_s2:'گزارش به پرامپت اضافه می‌شود (در زنجیره فقط به قدم اول) تا کارمندها وضعیت واقعی پروژه را ببینند.', nt_s3:'با گفتن «Save Notion cache» نسخه‌ای ذخیره می‌شود؛ از آن به بعد همان نسخه استفاده می‌شود و Notion دوباره پرسیده نمی‌شود.', nt_s4:'با «Sync Notion» یا «Update Notion» (یا دکمهٔ Sync پایین) نسخهٔ تازه گرفته و کش بازنویسی می‌شود.', nt_need:'لازمش دارم؟', nt_need_d:'نه. بدون این تنظیمات چیزی دریافت نمی‌شود و همهٔ امکانات دیگر عیناً کار می‌کنند.', nt_setup:'راه‌اندازی (در ‎.env، سپس ری‌استارت)', nt_setup_d:'NOTION_PROJECT_URL یک وب‌هوک n8n است که با ‎?name=<پروژه> گزارش Notion همان پروژه را برمی‌گرداند. توکن هرگز در مرورگر نمایش داده نمی‌شود.', nt_use:'استفاده از گزارش‌های Notion در پرامپت‌ها', nt_clear:'پاک کردن همهٔ کش‌های Notion', nt_clear_d:'کش‌های ذخیره‌شده در data/notion-cache و بخش Notion فایل docs/notion_cache.json هر ریپو پاک می‌شوند. اسنپ‌شات ساختار ریپوها می‌ماند.', nt_clear_confirm:'همهٔ کش‌های Notion پاک شوند؟ (ساختار ریپوها حفظ می‌شود)', nt_cleared:'{n} کش Notion پاک شد', nt_st_on:'وصل · {host}', nt_st_none:'تنظیم نشده (اختیاری)', nt_st_off:'خاموش', sg_prov:'ارائه‌دهنده‌ها', sg_prov_d:'اتصال به مدل‌ها: ارائه‌دهنده‌های نام‌دار، سرور Ollama پیش‌فرض و کلید NVIDIA.', sg_route:'مسیریابی و Fallback', sg_route_d:'اگر کارمندی خطا بدهد چه کسی جایش را بگیرد، و چه مدلی حافظه را خلاصه کند.', sg_hooks:'وب‌هوک‌ها و یکپارچه‌سازی', sg_hooks_d:'رویدادهای خروجی به n8n (با امضای HMAC) و کش پروژه‌های Notion.', sg_paths:'فضای کار و مسیرها', sg_paths_d:'مسیر ریپوی پروژه‌ها و مسیر ابزارهای CLI که پیدا شده‌اند.', sg_sys:'سیستم و قالب‌ها', sg_sys_d:'دستورالعمل مشترک همهٔ کارمندها، قالب‌های آماده و راهنمای راه‌اندازی.', save_bar_hint:'آدرس‌ها، کلیدها، خلاصه‌ساز و پرامپت سراسری با این دکمه ذخیره می‌شوند؛ تیک‌ها و فهرست‌ها فوراً.', prompt_len:'پرامپت · {n} کاراکتر', tok_hint:'تعداد تقریبی توکن‌های پاسخ (حدود ۴ کاراکتر = ۱ توکن)', prov_name:'نام', prov_title:'ارائه‌دهنده‌ها', prov_add:'+ افزودن ارائه‌دهنده', prov_edit:'ویرایش ارائه‌دهنده', prov_hint:'اتصال‌های نام‌دار به Ollama، LM Studio، OpenAI، Anthropic، OpenRouter، NVIDIA و… — کلیدها رمزنگاری‌شده روی سرور می‌مانند و هرگز کامل به مرورگر برنمی‌گردند. کارمند نوع «Provider (API)» یکی از این‌ها و یکی از مدل‌هایش را انتخاب می‌کند.', prov_empty:'هنوز ارائه‌دهنده‌ای اضافه نشده.', prov_none:'اول یک ارائه‌دهنده در تنظیمات اضافه کنید (دکمهٔ «+ افزودن ارائه‌دهنده»).', prov_pick:'ارائه‌دهنده', prov_preset:'نوع (پیش‌تنظیم)', prov_g_free:'رایگان / محلی', prov_g_paid:'ابری / پولی', prov_auth:'احراز هویت (پیشرفته)', prov_auth_preset:'پیش‌فرض همین نوع', prov_auth_header:'هدر سفارشی (نام هدر ←)', prov_auth_query:'پارامتر URL (نام پارامتر ←)', prov_auth_none:'بدون کلید', prov_fetch:'دریافت مدل‌ها', prov_used:'استفاده در: {n}', prov_nokey:'کلید ندارد', prov_del:'حذف ارائه‌دهنده', prov_del_confirm:'ارائه‌دهندهٔ «{n}» و کلیدش حذف شود؟', prov_envkey:'بدون کلید، از {k} در ‎.env استفاده می‌شود.', fb_global:'ترتیب پشتیبان سراسری', fb_global_hint:'خالی = ترتیب خودکار بر اساس نوع کارمند. اگر پر باشد، وقتی کارمندی خطا بدهد (سهمیه، قطعی، پاسخ ناقص) این‌ها به ترتیب امتحان می‌شوند — مگر کارمند ترتیب خودش را داشته باشد. مدل‌های محلی فقط وقتی گزینهٔ بالا روشن است.', fb_emp:'پشتیبان‌ها (Fallback)', fb_mode_auto:'سراسری / خودکار', fb_mode_custom:'ترتیب مخصوص این کارمند', fb_mode_none:'بدون پشتیبان', fb_mode_auto_hint:'ترتیب سراسری تنظیمات، یا اگر خالی است ترتیب خودکار.', fb_mode_custom_hint:'این کارمندها به همین ترتیب جایگزین می‌شوند.', fb_mode_none_hint:'خطای این کارمند مستقیم نشان داده می‌شود.', fb_add:'+ افزودن پشتیبان…', fb_local_tag:'محلی', fb_local_off:'(فعلاً رد می‌شود: fallback محلی خاموش است)', fb_now:'الان: {list} ({mode})', fb_nobody:'هیچ‌کس', fb_src_auto:'خودکار', fb_src_global:'سراسری', fb_src_employee:'مخصوص کارمند', fb_src_none:'خاموش', hook_legacy:'اجراهای ناموفق با نام رویداد قدیمی run.completed فرستاده شوند (سازگاری با Workflowهای قبلی n8n)', hook_signed:'امضای HMAC روشن است (X-Webhook-Signature).', hook_unsigned:'امضا خاموش است.', hook_secret_gen:'ساخت کلید امضا', hook_secret_rotate:'کلید امضای جدید', hook_secret_off:'خاموش کردن امضا', hook_secret_rotate_confirm:'کلید امضای جدید ساخته شود؟ n8n تا وقتی کلید جدید را نگذارید امضا را رد می‌کند.', hook_secret_off_confirm:'امضای وب‌هوک خاموش شود؟', hook_secret_once:'این کلید فقط یک بار نشان داده می‌شود (در کلیپ‌بورد هم کپی شد):', hook_sign_hint:'رویدادها فقط برای موارد تیک‌خورده فرستاده می‌شوند. با کلید امضا: X-Webhook-Timestamp و X-Webhook-Signature = sha256=HMAC_SHA256(کلید, "<timestamp>.<body>") — نمونهٔ بررسی در README.', setup_title:'راه‌اندازی CrewProxy', setup_s1:'زبان', setup_s2:'تیم', setup_s3:'اتصال VS Code', setup_welcome:'خوش آمدید ', setup_lang_hint:'زبان رابط کاربری را انتخاب کنید (بعداً هم از دکمهٔ FA / EN بالای صفحه قابل تغییر است).', setup_s1_more:'در قدم‌های بعد تیم آماده را تست می‌کنید و تنظیمات Continue را برای VS Code کپی می‌کنید. هر وقت خواستید این راهنما از تنظیمات دوباره باز می‌شود.', setup_team_hint:'این کارمندها خودکار ساخته شدند: ابزارهای CLI نصب‌شده (Claude / Codex / Gemini) و سه نقش Architect / Coder / Reviewer. هرکدام را تست کنید؛ کلیدها و مدل‌ها را بعداً با «ویرایش» در نوار کارمندها تغییر دهید.', setup_empty:'هنوز کارمندی ندارید — «بازگردانی قالب‌های آماده» تیم شروع را می‌سازد.', setup_ollama:'آدرس سرور Ollama / OpenAI-compatible پیش‌فرض', setup_keys_hint:'کلید NVIDIA یا هر API سازگار با OpenAI را در تنظیمات یا فایل ‎.env وارد کنید (راهنما: ‎.env.example).', setup_cont_hint:'این متن را در فایل ‎~/.continue/config.yaml قرار دهید. هر زنجیره (Workflow) به‌صورت یک مدل جدا در Continue دیده می‌شود.', setup_key_btn:'ساخت کلید API برای این تنظیمات', setup_key_hint:'به‌جای YOUR_API_KEY کلید API را بگذارید (LOCAL_API_KEY در ‎.env سرور) یا با دکمهٔ بالا یک کلید جدید بسازید.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  سپس  cn --config ~/.continue/config.yaml', setup_next:'بعدی', setup_back:'قبلی', setup_finish:'پایان', setup_skip:'رد کردن', setup_open:'باز کردن راهنمای راه‌اندازی', tpl_title:'قالب‌های آماده (تیم شروع)', tpl_hint:'کارمندهای آماده (CLIهای نصب‌شده + Architect / Coder / Reviewer) و دو زنجیرهٔ «Feature Builder» و «Code Review Pipeline» را دوباره می‌سازد. فقط موارد قالبی قبلی جایگزین می‌شوند؛ کارمندها و زنجیره‌های خودتان دست نمی‌خورند.', reset_tpl:'بازگردانی قالب‌های آماده', reset_tpl_confirm:'قالب‌های آماده دوباره ساخته شوند؟ کارمندها و زنجیره‌های قالبی قبلی (که ویرایششان نکرده‌اید) جایگزین می‌شوند؛ موارد خودتان دست نمی‌خورد.', reset_tpl_done:'{e} کارمند و {c} زنجیرهٔ آماده ساخته شد', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
   mode_single:'تکی', mode_workflow:'زنجیره', mode_manager:'مدیر', mode_debate:'گفتگو', use_memory:'استفاده از حافظهٔ مشترک',
   ph_task:'دستور کار برای این کارمند…', run:'اجرا', chain_name:'نام زنجیره', save_chain:'ذخیره زنجیره', delete:'حذف', add_step:'+ قدم', new_chain:'— زنجیرهٔ جدید —',
   ph_wf_input:'ورودی اولیه (اختیاری)…', run_chain:'اجرای زنجیره', ph_instruction:'دستور این قدم…', manager:'مدیر', max_steps:'سقف مرحله', goal:'هدف', ph_goal:'هدف نهایی رو بنویس…', assign:'بسپار به مدیر',
   side_a:'طرف اول', side_b:'طرف دوم', ph_role_a:'نقش/موضع طرف اول', ph_role_b:'نقش/موضع طرف دوم', rounds:'تعداد دور', judge:'جمع‌بندی‌کننده', ph_topic:'موضوع گفتگو…', start_debate:'شروع گفتگو',
   project_memory:'حافظه پروژه (MEMORY.md)', memory_hint:'این متن (اگر «استفاده از حافظهٔ مشترک» روشن باشد) به ابتدای دستور همهٔ کارمندها اضافه می‌شود. خلاصهٔ ۵ خطی هر اجرا خودکار اینجا ثبت می‌شود.',
   save:'ذخیره', copy:'کپی', reload:'بارگذاری مجدد', cancel:'انصراف', test:'تست', edit:'ویرایش',
-  ollama_url:'آدرس سرور Ollama (سازگار با OpenAI)', webhook_url:'آدرس Webhook خروجی n8n', summarizer:'مدل خلاصه‌ساز حافظه (سریع)', auto_memory:'ثبت خودکار خلاصه در حافظه در پایان هر اجرا',
+  ollama_url:'سرور Ollama', webhook_url:'وب‌هوک خروجی (n8n)', summarizer:'خلاصه‌ساز حافظه', auto_memory:'ثبت خودکار خلاصه در حافظه در پایان هر اجرا',
   cli_paths:'مسیر ابزارهای ترمینالی', redetect:'شناسایی دوباره',
-  att_ref:'تصویر مرجع', img_download:'دانلود همین تصویر', img_zip:'دانلود یکجای فصل ({n} تصویر، ZIP)', nv_saved:'✓ {n} کلید در ‎.env ذخیره است (برای امنیت فقط ۴ رقم آخر نمایش داده می‌شود).', nv_none:'⚠ کلیدی تنظیم نشده.', nv_hint:'کلید پیش‌فرض همهٔ کارمندان NVIDIA NIM (آدرس ‎*.nvidia.com) که کادر API Keys آن‌ها خالی است. برای تغییر، کلید جدید را جایگزین کنید (چند کلید با کاما = Round-Robin) و «ذخیره» بزنید؛ خالی کردن کادر کلید را از ‎.env حذف می‌کند.', nv_emp_default:'(خالی ⇒ از NVIDIA_API_KEY تنظیمات استفاده می‌شود)', nv_emp_missing:'⚠ NVIDIA_API_KEY در تنظیمات خالی است — کلید را این‌جا یا در تب تنظیمات وارد کنید.', proj_label:'پروژه', proj_new:' پروژه جدید', proj_rename:'تغییر نام پروژه', proj_delete:'حذف پروژه', proj_new_title:'پروژهٔ جدید', proj_name_ph:'نام پروژه (مثلاً توسعه نرم‌افزار)', proj_hint:'هر پروژه چت، فایل‌های فعال، حافظه و خروجی‌های خودش را دارد؛ کارمندان و Workflowها بین همه مشترک‌اند.', proj_confirm_del:'پروژهٔ «{name}» حذف شود؟ تاریخچه، فایل‌های فعال و حافظه‌اش به data/projects/_deleted منتقل می‌شوند (قابل بازگردانی) و تصاویر/خروجی‌ها روی دیسک می‌مانند.', proj_no_del_default:'پروژهٔ پیش‌فرض قابل حذف نیست', proj_switched:'پروژه: {name}', proj_running:'{n} در حال اجرا', msg_min:'جمع کردن پیام', msg_expand:'باز کردن پیام', keys_hint_img:'کلید API جمینای (Google AI Studio) — چند کلید با کاما: Round-Robin + تکرار فوری روی 429. خالی = GEMINI_API_KEYS در ‎.env. تصاویر مرجع شخصیت‌ها (‎.png ‎.jpg ‎.webp) را در نوار فایل‌های فعال چت پیوست کنید؛ نام فایل = نام شخصیت (مثلاً max.png). System Prompt این کارمند = راهنمای سبک همهٔ تصاویر.',
-  active_files:'📎 فایل‌های فعال چت:', att_removed:'«{name}» از حافظهٔ چت خارج شد.', att_remove_title:'خارج کردن از حافظهٔ چت',
+  att_ref:'تصویر مرجع', img_download:'دانلود همین تصویر', img_zip:'دانلود یکجای فصل ({n} تصویر، ZIP)', nv_saved:'✓ {n} کلید در ‎.env ذخیره است (برای امنیت فقط ۴ رقم آخر نمایش داده می‌شود).', nv_none:'کلیدی تنظیم نشده.', nv_hint:'کلید پیش‌فرض همهٔ کارمندان NVIDIA NIM (آدرس ‎*.nvidia.com) که کادر API Keys آن‌ها خالی است. برای تغییر، کلید جدید را جایگزین کنید (چند کلید با کاما = Round-Robin) و «ذخیره» بزنید؛ خالی کردن کادر کلید را از ‎.env حذف می‌کند.', nv_emp_default:'(خالی ⇒ از NVIDIA_API_KEY تنظیمات استفاده می‌شود)', nv_emp_missing:'NVIDIA_API_KEY در تنظیمات خالی است — کلید را این‌جا یا در تب تنظیمات وارد کنید.', proj_label:'پروژه', proj_new:' پروژه جدید', proj_rename:'تغییر نام پروژه', proj_delete:'حذف پروژه', proj_new_title:'پروژهٔ جدید', proj_name_ph:'نام پروژه (مثلاً توسعه نرم‌افزار)', proj_hint:'هر پروژه چت، فایل‌های فعال، حافظه و خروجی‌های خودش را دارد؛ کارمندان و Workflowها بین همه مشترک‌اند.', proj_confirm_del:'پروژهٔ «{name}» حذف شود؟ تاریخچه، فایل‌های فعال و حافظه‌اش به data/projects/_deleted منتقل می‌شوند (قابل بازگردانی) و تصاویر/خروجی‌ها روی دیسک می‌مانند.', proj_no_del_default:'پروژهٔ پیش‌فرض قابل حذف نیست', proj_switched:'پروژه: {name}', proj_running:'{n} در حال اجرا', msg_min:'جمع کردن پیام', msg_expand:'باز کردن پیام', keys_hint_img:'کلید API جمینای (Google AI Studio) — چند کلید با کاما: Round-Robin + تکرار فوری روی 429. خالی = GEMINI_API_KEYS در ‎.env. تصاویر مرجع شخصیت‌ها (‎.png ‎.jpg ‎.webp) را در نوار فایل‌های فعال چت پیوست کنید؛ نام فایل = نام شخصیت (مثلاً max.png). System Prompt این کارمند = راهنمای سبک همهٔ تصاویر.',
+  active_files:'فایل‌های فعال چت:', att_removed:'«{name}» از حافظهٔ چت خارج شد.', att_remove_title:'خارج کردن از حافظهٔ چت',
   attach_title:'پیوست فایل (‎.docx ‎.txt ‎.md ‎.json + تصویر مرجع ‎.png ‎.jpg ‎.webp — حداکثر ۲۰ مگابایت) — یا فایل را روی همین بخش رها کنید', att_bad_type:'فرمت «{ext}» پشتیبانی نمی‌شود. فقط ‎.docx، ‎.txt، ‎.md، ‎.json و تصاویر ‎.png، ‎.jpg، ‎.webp مجاز است.', att_too_big:'«{name}» بزرگ‌تر از ۲۰ مگابایت است.', att_reading:'در حال خواندن…', att_chars:'{n} کاراکتر', att_trunc:'(کوتاه‌شده)', att_wait:'صبر کنید تا خواندن فایل تمام شود.', att_remove:'حذف',
   ph_keys:'key1, key2, key3', keys_hint_gemini:'چند کلید Gemini را با کاما جدا کنید: هر درخواست کلید بعدی را برمی‌دارد (Round-Robin) و اگر کلیدی 429 / Quota بدهد، فوراً با کلید بعدی تکرار می‌شود. خالی = کلید/ورود خود Gemini CLI (یا GEMINI_API_KEYS در ‎.env).', keys_hint_oai:'برای سرورهای OpenAI-compatible مثل انویدیا (Base URL: https://integrate.api.nvidia.com/v1). چند کلید با کاما: Round-Robin + تکرار فوری با کلید بعدی روی 429. خالی = Ollama بدون کلید.', keys_saved:'کلید ذخیره‌شده — فقط ۴ رقم آخر نمایش داده می‌شود.',
   optional:'(اختیاری)', base_url_hint:'خالی = سرور Ollama پیش‌فرض (تب تنظیمات). بعد از تغییر آدرس، لیست مدل‌ها از همان سرور خوانده می‌شود.',
   emp_sys_label:'System / Master Prompt (اختیاری)', ph_emp_sys:'قوانین و نقش دقیق این کارمند… مثلاً: همیشه TypeScript strict بنویس و برای هر تابع تست Vitest بده.', emp_sys_hint:'برای Ollama به‌عنوان پیام system و برای Claude / Codex / Gemini در ابتدای پرامپت تزریق می‌شود (بعد از Global Master Prompt).',
-  ph_global_prompt:'قوانین مشترک کل تیم… مثلاً: پاسخ‌ها فارسی، کدها با کامنت انگلیسی، بدون over-engineering.', global_prompt_hint:'برای همهٔ کارمندها اعمال می‌شود؛ قبل از Master Prompt اختصاصی هر کارمند قرار می‌گیرد. خالی = غیرفعال.', has_prompt:'⚙ پرامپت',
+  ph_global_prompt:'قوانین مشترک کل تیم… مثلاً: پاسخ‌ها فارسی، کدها با کامنت انگلیسی، بدون over-engineering.', global_prompt_hint:'برای همهٔ کارمندها اعمال می‌شود؛ قبل از Master Prompt اختصاصی هر کارمند قرار می‌گیرد. خالی = غیرفعال.', has_prompt:'پرامپت',
   step1_type:'۱. نوع کارمند', step2_model:'۲. مدل', step3_name:'۳. اسم', role:'نقش', ph_role:'مثلاً: برنامه‌نویس بک‌اند', ph_custom_model:'اسم مدل رو دستی بنویس…',
-  custom_model:'✎ نوشتن دستی…', codex_default:'پیش‌فرض اکانت (بدون --model)', loading:'در حال بارگذاری…', no_models:'مدلی پیدا نشد',
+  custom_model:'نوشتن دستی…', codex_default:'پیش‌فرض اکانت (بدون --model)', loading:'در حال بارگذاری…', no_models:'مدلی پیدا نشد',
   st_idle:'بیکار', st_working:'در حال کار', st_done:'تموم', st_error:'خطا',
   ollama_off:'سرور محلی رو روشن کن', stopped:'متوقف شد', timeout:'تایم‌اوت (۳۰ دقیقه)', bin_missing:'ابزار ترمینالی پیدا نشد',
-  sys_run_start:'▶ شروع {mode}: {title}', sys_done:'✔ اجرا تموم شد', sys_error:'✖ خطا: {error}', sys_stopped:'■ اجرا متوقف شد', sys_step:'قدم {n} از {total} — {name}',
+  sys_run_start:'▶ شروع {mode}: {title}', sys_done:'✓ اجرا تموم شد', sys_error:'✗ خطا: {error}', sys_stopped:'■ اجرا متوقف شد', sys_step:'قدم {n} از {total} — {name}',
   sys_delegate:'{mgr} کار رو سپرد به {name}', sys_bad_employee:'مدیر کارمند ناموجود «{name}» رو انتخاب کرد', sys_limit:'به سقف {n} مرحله رسیدیم؛ مدیر جمع‌بندی می‌کنه',
-  sys_round:'دور {n} از {total}', sys_summary:'جمع‌بندی توسط {name}', sys_fallback_quota:'⚠️ {from} به محدودیت سهمیه/سرعت رسید؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_conn:'⚠️ {from} در دسترس نیست (خطای اتصال)؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_none:'⚠️ {from} خطا داد و کارمند بک‌آپ دیگری باقی نمانده', sys_notion:'📓 ریپورت زنده Notion برای پروژه {name} به کانتکست اضافه شد', sys_notion_cache:'📓 Notion «{name}» از کش محلی ({at}) استفاده شد — بدون درخواست به Notion', sys_notion_ask:'📋 Notion «{name}» برای اولین بار دریافت شد: {summary} — این کش Notion در پروژه ذخیره شود تا از این به بعد استفاده شود؟', sys_notion_saved:'✅ کش Notion «{name}» ذخیره شد ({src})', sys_notion_synced:'🔄 Notion «{name}» دوباره دریافت و هر دو نسخهٔ کش بازنویسی شد', sys_notion_sync_failed:'⚠ Sync Notion برای «{name}» ناموفق بود؛ از کش قبلی ({at}) استفاده شد', fb_title:'Fallback خودکار', fb_local:'اجازهٔ Fallback به مدل‌های محلی (Ollama روی همین سرور)', fb_hint:'خاموش (پیش‌فرض): اگر مدل ابری به محدودیت / 503 / قطعی بخورد، فقط به کارمند ابری دیگری سوئیچ می‌شود و اگر نبود، خطا واضح نمایش داده می‌شود — بی‌صدا به مدل محلی کند نمی‌رود. خلاصه‌ساز حافظه هم از Ollama محلی استفاده نمی‌کند مگر این‌که خودش Ollama انتخاب شده باشد.', nc_title:'کش پروژه‌ها (notion_cache.json + project_structure.json)', nc_hint:'با وجود کش، Notion دیگر پرسیده نمی‌شود. فقط پیام شامل «Sync Notion» یا «Update Notion» دوباره دریافت می‌کند و هر دو نسخه (data/notion-cache و docs/notion_cache.json) را بازنویسی می‌کند. برای ذخیره بعد از اولین دریافت، «Save Notion cache» بنویسید یا دکمهٔ ذخیره را بزنید.', nc_empty:'هنوز کشی ذخیره نشده.', nc_pending:'⏳ دریافت‌شده، منتظر تأیید ذخیره', nc_cached:'✓ کش‌شده — {at}', nc_save:'ذخیرهٔ کش', nc_later:'فعلاً نه', nc_saved_short:'کش ذخیره شد', nc_synced:'دوباره دریافت و ذخیره شد', nc_confirm_del:'کش Notion «{name}» از هر دو محل حذف شود؟ دفعهٔ بعد دوباره از Notion دریافت و سؤال می‌شود.', sys_fallback_stall:'⚠️ {from} بیش از {sec} ثانیه هیچ داده‌ای نفرستاد (گیر کرده)؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_max:'⚠️ {from} به سقف ایمنی {min} دقیقه رسید؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_incomplete:'⚠️ پاسخ {from} ناقص / خالی / مسدود بود؛ سوئیچ خودکار به کارمند ابری {to}…', sys_struct_cache:'🗂 ساختار پروژهٔ «{name}» از کش ({at}، {files} فایل) به همهٔ مراحل داده شد — بدون اسکن', sys_struct_scanned:'🗂 ساختار پروژهٔ «{name}» برای اولین بار اسکن و ذخیره شد ({files} فایل، {root}) و به همهٔ مراحل داده شد', sys_struct_refreshed:'🔄 ساختار پروژهٔ «{name}» دوباره اسکن و هر دو نسخه بازنویسی شد ({files} فایل)', sys_struct_error:'⚠ ساختار پروژهٔ «{name}» خوانده نشد: {error}', repo_title:'مسیر ریپوی پروژه‌ها (Name=/مسیر/کامل، هر خط یکی)', repo_hint:'برای کش ساختار و docs/‌ها لازم است. «ai-team» خودکار به همین پنل وصل است؛ پوشهٔ ‎~/<نام‌پروژه> هم اگر ریپو باشد خودکار پیدا می‌شود. در ‎.env با نام NOTION_REPO_DIRS ذخیره می‌شود.', nc_none:'هنوز دریافت نشده', nc_del_title:'حذف کش Notion (ساختار می‌ماند)', st_cached:'✓ اسکن‌شده {at} · {n} فایل', st_none:'هنوز اسکن نشده (با اولین پیام دربارهٔ این پروژه اسکن می‌شود)', st_norepo:'مسیر ریپو تعریف نشده', st_rescanned:'ساختار دوباره اسکن شد: {n} فایل در {ms} ms', ct_on:'🛠 استپ اجرایی (Client Tools): وقتی این زنجیره از Continue همراه با tools صدا زده شود، همین استپ ابزارهای VS Code را می‌گیرد و tool_calls را به Continue برمی‌گرداند؛ استپ‌های قبلی فقط تحلیل متنی‌اند و استپ‌های بعدی اجرا نمی‌شوند. کلیک = برداشتن', ct_auto:'🛠 (پیش‌فرض) آخرین استپ، استپ اجرایی Client Tools است — برای انتخاب استپ دیگر روی 🛠 آن استپ کلیک کنید', ct_off:'کلیک = این استپ را استپ اجرایی Client Tools کن', sys_tool_skip:'ℹ️ {n} استپ بعد از استپ اجرایی 🛠 در حالت Continue + tools اجرا نشد', sys_struct_updated:'🔄 در ساختار پروژهٔ «{name}» تغییر پیدا شد (+{added} جدید، {changed} تغییرکرده، −{removed} حذف‌شده)؛ دوباره اسکن و در حافظهٔ پروژه به‌روز شد ({files} فایل)', ps_title:'ساختار ریپو (Snapshot در حافظهٔ همین پروژه)', ps_hint:'نسخهٔ JSON ساختار ریپو در حافظهٔ این پروژه ذخیره می‌شود و به همهٔ مراحل داده می‌شود. هر پیام فقط اندازه/تاریخ فایل‌ها را چک می‌کند و فقط اگر فایلی اضافه/تغییر/حذف شده باشد دوباره اسکن می‌کند؛ بعد از هر اجرا هم چک می‌شود. فایل‌های ‎.env و کلیدها، node_modules، ‎.git، dist و درایوهای شبکه هرگز اسکن نمی‌شوند.', ps_empty:'هیچ ریپویی به این پروژه وصل نیست — در «✎» پروژه مسیر ریپو را بدهید یا در تنظیمات Name=/path اضافه کنید.', ps_missing:'هنوز اسکن نشده', ps_info:'{at} · {files} فایل، {dirs} پوشه · {ms} ms · {sec} فایل محرمانه رد شد', ps_check:'بررسی تغییرات', ps_scan:'اسکن', ps_nochange:'تغییری نیست — Snapshot به‌روز است', ps_updated:'تغییر پیدا شد (+{added} ~{changed} −{removed}) و Snapshot به‌روز شد', proj_repo:'مسیر ریپوی این پروژه (اختیاری)', stalled:'گیر کرده (بدون داده)', max_duration:'سقف ۴۵ دقیقه', sys_memory:'🧠 خلاصه در حافظه ثبت شد ({by})', sys_memory_busy:'🧠 در حال نوشتن خلاصه برای حافظه…',
+  sys_round:'دور {n} از {total}', sys_summary:'جمع‌بندی توسط {name}', sys_fallback_quota:'{from} به محدودیت سهمیه/سرعت رسید؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_conn:'{from} در دسترس نیست (خطای اتصال)؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_none:'{from} خطا داد و کارمند بک‌آپ دیگری باقی نمانده', sys_notion:'ریپورت زنده Notion برای پروژه {name} به کانتکست اضافه شد', sys_notion_cache:'Notion «{name}» از کش محلی ({at}) استفاده شد — بدون درخواست به Notion', sys_notion_ask:'Notion «{name}» برای اولین بار دریافت شد: {summary} — این کش Notion در پروژه ذخیره شود تا از این به بعد استفاده شود؟', sys_notion_saved:'✓ کش Notion «{name}» ذخیره شد ({src})', sys_notion_synced:'Notion «{name}» دوباره دریافت و هر دو نسخهٔ کش بازنویسی شد', sys_notion_sync_failed:'Sync Notion برای «{name}» ناموفق بود؛ از کش قبلی ({at}) استفاده شد', fb_title:'Fallback خودکار', fb_local:'اجازهٔ Fallback به مدل‌های محلی (Ollama روی همین سرور)', fb_hint:'خاموش (پیش‌فرض): اگر مدل ابری به محدودیت / 503 / قطعی بخورد، فقط به کارمند ابری دیگری سوئیچ می‌شود و اگر نبود، خطا واضح نمایش داده می‌شود — بی‌صدا به مدل محلی کند نمی‌رود. خلاصه‌ساز حافظه هم از Ollama محلی استفاده نمی‌کند مگر این‌که خودش Ollama انتخاب شده باشد.', nc_title:'کش پروژه‌ها', nc_hint:'با وجود کش، Notion دیگر پرسیده نمی‌شود. فقط پیام شامل «Sync Notion» یا «Update Notion» دوباره دریافت می‌کند و هر دو نسخه (data/notion-cache و docs/notion_cache.json) را بازنویسی می‌کند. برای ذخیره بعد از اولین دریافت، «Save Notion cache» بنویسید یا دکمهٔ ذخیره را بزنید.', nc_empty:'هنوز کشی ذخیره نشده.', nc_pending:'⏳ دریافت‌شده، منتظر تأیید ذخیره', nc_cached:'✓ کش‌شده — {at}', nc_save:'ذخیرهٔ کش', nc_later:'فعلاً نه', nc_saved_short:'کش ذخیره شد', nc_synced:'دوباره دریافت و ذخیره شد', nc_confirm_del:'کش Notion «{name}» از هر دو محل حذف شود؟ دفعهٔ بعد دوباره از Notion دریافت و سؤال می‌شود.', sys_fallback_stall:'{from} بیش از {sec} ثانیه هیچ داده‌ای نفرستاد (گیر کرده)؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_max:'{from} به سقف ایمنی {min} دقیقه رسید؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_incomplete:'پاسخ {from} ناقص / خالی / مسدود بود؛ سوئیچ خودکار به کارمند ابری {to}…', sys_struct_cache:'ساختار پروژهٔ «{name}» از کش ({at}، {files} فایل) به همهٔ مراحل داده شد — بدون اسکن', sys_struct_scanned:'ساختار پروژهٔ «{name}» برای اولین بار اسکن و ذخیره شد ({files} فایل، {root}) و به همهٔ مراحل داده شد', sys_struct_refreshed:'ساختار پروژهٔ «{name}» دوباره اسکن و هر دو نسخه بازنویسی شد ({files} فایل)', sys_struct_error:'ساختار پروژهٔ «{name}» خوانده نشد: {error}', repo_title:'ریپوی پروژه‌ها', repo_hint:'برای کش ساختار و docs/‌ها لازم است. «ai-team» خودکار به همین پنل وصل است؛ پوشهٔ ‎~/<نام‌پروژه> هم اگر ریپو باشد خودکار پیدا می‌شود. در ‎.env با نام NOTION_REPO_DIRS ذخیره می‌شود.', nc_none:'هنوز دریافت نشده', nc_del_title:'حذف کش Notion (ساختار می‌ماند)', st_cached:'✓ اسکن‌شده {at} · {n} فایل', st_none:'هنوز اسکن نشده (با اولین پیام دربارهٔ این پروژه اسکن می‌شود)', st_norepo:'مسیر ریپو تعریف نشده', st_rescanned:'ساختار دوباره اسکن شد: {n} فایل در {ms} ms', ct_on:'>_ استپ اجرایی (Client Tools): وقتی این زنجیره از Continue همراه با tools صدا زده شود، همین استپ ابزارهای VS Code را می‌گیرد و tool_calls را به Continue برمی‌گرداند؛ استپ‌های قبلی فقط تحلیل متنی‌اند و استپ‌های بعدی اجرا نمی‌شوند. کلیک = برداشتن', ct_auto:'>_ (پیش‌فرض) آخرین استپ، استپ اجرایی Client Tools است — برای انتخاب استپ دیگر روی >_ آن استپ کلیک کنید', ct_off:'کلیک = این استپ را استپ اجرایی Client Tools کن', sys_tool_skip:'ℹ {n} استپ بعد از استپ اجرایی >_ در حالت Continue + tools اجرا نشد', sys_struct_updated:'در ساختار پروژهٔ «{name}» تغییر پیدا شد (+{added} جدید، {changed} تغییرکرده، −{removed} حذف‌شده)؛ دوباره اسکن و در حافظهٔ پروژه به‌روز شد ({files} فایل)', ps_title:'ساختار ریپو (Snapshot در حافظهٔ همین پروژه)', ps_hint:'نسخهٔ JSON ساختار ریپو در حافظهٔ این پروژه ذخیره می‌شود و به همهٔ مراحل داده می‌شود. هر پیام فقط اندازه/تاریخ فایل‌ها را چک می‌کند و فقط اگر فایلی اضافه/تغییر/حذف شده باشد دوباره اسکن می‌کند؛ بعد از هر اجرا هم چک می‌شود. فایل‌های ‎.env و کلیدها، node_modules، ‎.git، dist و درایوهای شبکه هرگز اسکن نمی‌شوند.', ps_empty:'هیچ ریپویی به این پروژه وصل نیست — در «» پروژه مسیر ریپو را بدهید یا در تنظیمات Name=/path اضافه کنید.', ps_missing:'هنوز اسکن نشده', ps_info:'{at} · {files} فایل، {dirs} پوشه · {ms} ms · {sec} فایل محرمانه رد شد', ps_check:'بررسی تغییرات', ps_scan:'اسکن', ps_nochange:'تغییری نیست — Snapshot به‌روز است', ps_updated:'تغییر پیدا شد (+{added} ~{changed} −{removed}) و Snapshot به‌روز شد', proj_repo:'مسیر ریپوی این پروژه (اختیاری)', stalled:'گیر کرده (بدون داده)', max_duration:'سقف ۴۵ دقیقه', sys_memory:'خلاصه در حافظه ثبت شد ({by})', sys_memory_busy:'در حال نوشتن خلاصه برای حافظه…',
   no_emp:'هنوز کارمندی نداری. «کارمند جدید» رو بزن.', empty_chat:'پیام‌ها اینجا زنده نمایش داده می‌شن.', confirm_del:'حذف شود؟', confirm_clear:'کل تاریخچهٔ گفتگو پاک شود؟',
-  saved:'ذخیره شد', copied:'کپی شد', need_text:'متن خالیه', need_emp:'کارمند انتخاب کن', warn_keys:'⚠ هشدار هزینه: متغیر(های) {keys} در محیط پیدا شد؛ ممکنه ابزارها به‌جای اشتراک، از API پولی استفاده کنن.',
+  saved:'ذخیره شد', copied:'کپی شد', need_text:'متن خالیه', need_emp:'کارمند انتخاب کن', warn_keys:'هشدار هزینه: متغیر(های) {keys} در محیط پیدا شد؛ ممکنه ابزارها به‌جای اشتراک، از API پولی استفاده کنن.',
   online:'● متصل', offline:'○ قطع', models_found:'{n} مدل پیدا شد: {list}', hook_res:'نتیجه: {r}', committing:'در حال ثبت…',
   api_intro:'n8n یا هر سیستم دیگری در شبکه می‌تواند با این آدرس‌ها تیم را اجرا کند. همهٔ درخواست‌ها هدر امنیتی می‌خواهند.',
   api_key:'کلید دسترسی (LOCAL_API_KEY)', api_header:'هدر امنیتی', api_endpoints:'آدرس‌ها', api_samples:'نمونه JSON برای نود HTTP Request (Body → JSON)',
@@ -581,32 +939,32 @@ fa: {
   api_curl:'تست سریع با curl', api_n8n_cfg:'تنظیمات نود HTTP Request در n8n', emp_ids:'شناسه‌ها (می‌توانید از اسم هم استفاده کنید)',
 },
 en: {
-  app_title:'My Team', tab_room:'Workroom', tab_memory:'Project Memory', tab_settings:'Settings', tab_api:'n8n / API',
-  team:'Employees', prov_name:'Name', prov_title:'Providers', prov_add:'+ Add provider', prov_edit:'Edit provider', prov_hint:'Named connections to Ollama, LM Studio, OpenAI, Anthropic, OpenRouter, NVIDIA and more. Keys stay encrypted on the server and are never sent back to the browser in full. Employees of type "Provider (API)" pick one of these and one of its models.', prov_empty:'No providers yet.', prov_none:'Add a provider in Settings first ("+ Add provider").', prov_pick:'Provider', prov_preset:'Type (preset)', prov_g_free:'Free / Local', prov_g_paid:'Cloud / Paid', prov_auth:'Authentication (advanced)', prov_auth_preset:'Preset default', prov_auth_header:'Custom header (header name →)', prov_auth_query:'URL parameter (parameter name →)', prov_auth_none:'No key', prov_fetch:'Fetch models', prov_used:'used by: {n}', prov_nokey:'no key', prov_del:'Delete provider', prov_del_confirm:'Delete provider "{n}" and its key?', prov_envkey:'Without a key, {k} from .env is used.', fb_global:'Global fallback order', fb_global_hint:'Empty = automatic order by employee type. When set, a failing employee (quota, outage, incomplete answer) is retried with these, in order — unless the employee has its own order. Local models only when the option above is on.', fb_emp:'Backups (fallback)', fb_mode_auto:'Global / automatic', fb_mode_custom:'Custom order for this employee', fb_mode_none:'No backups', fb_mode_auto_hint:'Uses the global order from Settings, or the automatic order when that is empty.', fb_mode_custom_hint:'These employees take over, in this order.', fb_mode_none_hint:'Errors of this employee are shown as they are.', fb_add:'+ Add backup…', fb_local_tag:'local', fb_local_off:'(skipped now: local fallback is off)', fb_now:'now: {list} ({mode})', fb_nobody:'nobody', fb_src_auto:'automatic', fb_src_global:'global', fb_src_employee:'this employee', fb_src_none:'off', hook_legacy:'Send failed runs with the old event name run.completed (keeps existing n8n workflows working)', hook_signed:'🔒 HMAC signing is on (X-Webhook-Signature).', hook_unsigned:'Signing is off.', hook_secret_gen:'Create signing secret', hook_secret_rotate:'New signing secret', hook_secret_off:'Turn signing off', hook_secret_rotate_confirm:'Create a new signing secret? n8n rejects signatures until you update it there.', hook_secret_off_confirm:'Turn webhook signing off?', hook_secret_once:'This secret is shown only once (also copied to the clipboard):', hook_sign_hint:'Only the ticked events are sent. With a signing secret: X-Webhook-Timestamp and X-Webhook-Signature = sha256=HMAC_SHA256(secret, "<timestamp>.<body>") — verification example in the README.', setup_title:'Set up My Team', setup_s1:'Language', setup_s2:'Team', setup_s3:'Connect VS Code', setup_welcome:'Welcome 👋', setup_lang_hint:'Choose the interface language (you can switch any time with FA / EN at the top).', setup_s1_more:'Next you will test your starter team and copy a ready-made Continue configuration for VS Code. You can reopen this guide from Settings at any time.', setup_team_hint:'These employees were created automatically: the agent CLIs found on this machine (Claude / Codex / Gemini) plus three roles — Architect, Coder, Reviewer. Test each one; change keys and models later with "Edit" in the sidebar.', setup_empty:'No employees yet — "Reset to Demo Templates" creates the starter team.', setup_ollama:'Default Ollama / OpenAI-compatible server', setup_keys_hint:'Add an NVIDIA or other OpenAI-compatible API key in Settings or in .env (see .env.example).', setup_cont_hint:'Put this into ~/.continue/config.yaml. Every workflow shows up as its own model in Continue.', setup_key_btn:'Create an API key for this config', setup_key_hint:'Replace YOUR_API_KEY with the API key (LOCAL_API_KEY in the server\'s .env) or create a new one with the button above.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  then  cn --config ~/.continue/config.yaml', setup_next:'Next', setup_back:'Back', setup_finish:'Finish', setup_skip:'Skip', setup_open:'Open setup guide', tpl_title:'Starter templates', tpl_hint:'Recreates the starter employees (installed CLIs + Architect / Coder / Reviewer) and the "Feature Builder" and "Code Review Pipeline" workflows. Only previous template items are replaced; your own employees and workflows are never touched.', reset_tpl:'Reset to Demo Templates', reset_tpl_confirm:'Recreate the starter templates? Previous template employees and workflows you have not edited are replaced; your own items stay untouched.', reset_tpl_done:'{e} starter employees and {c} workflows created', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'⚠️ New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
+  app_title:'CrewProxy', tab_room:'Workroom', tab_memory:'Project Memory', tab_settings:'Settings', tab_api:'n8n / API',
+  team:'Employees', gp_title:'Global prompt', api_sec_conn:'Connect', api_sec_conn_d:'Everything n8n or a script needs to call this panel.', api_sec_ref:'Reference', api_sec_ref_d:'curl examples, the outbound webhook and the IDs of your employees and workflows.', nt_title:'Notion (optional)', nt_lead:'The panel can add a project’s Notion report (roadmap, status, decisions) to your employees’ prompts. If you don’t use Notion, you don’t need to do anything here.', nt_how:'How it works', nt_s1:'When a message names a project, the panel asks your n8n endpoint (NOTION_PROJECT_URL) for that project’s report.', nt_s2:'The report is added to the prompt (in a workflow, to the first step only), so employees see the project’s real status.', nt_s3:'Say “Save Notion cache” to keep a copy. From then on the saved copy is used and Notion is not called again.', nt_s4:'Say “Sync Notion” or “Update Notion” (or press Sync below) to fetch a fresh copy and overwrite the cache.', nt_need:'Do I need it?', nt_need_d:'No. Without these settings nothing is fetched and every other feature works exactly the same.', nt_setup:'Setup (in .env, then restart)', nt_setup_d:'NOTION_PROJECT_URL is an n8n webhook that returns the Notion report for ?name=<project>. The token is never shown in the browser.', nt_use:'Use Notion reports in prompts', nt_clear:'Clear all Notion caches', nt_clear_d:'Removes saved reports from data/notion-cache and the Notion entries in each repo’s docs/notion_cache.json. Repo structure snapshots are kept.', nt_clear_confirm:'Clear all Notion caches? (Repo structure snapshots are kept.)', nt_cleared:'Cleared {n} Notion cache(s)', nt_st_on:'Connected · {host}', nt_st_none:'Not set up (optional)', nt_st_off:'Turned off', sg_prov:'Providers', sg_prov_d:'Model connections: named providers, the default Ollama server and the NVIDIA key.', sg_route:'Routing & Fallback', sg_route_d:'Who takes over when an employee fails, and which model writes memory summaries.', sg_hooks:'Webhooks & Integrations', sg_hooks_d:'Outbound n8n events (HMAC-signed) and cached Notion project reports.', sg_paths:'Workspace & Paths', sg_paths_d:'Project repository paths and the agent CLIs found on this machine.', sg_sys:'System & Templates', sg_sys_d:'Instructions shared by every employee, starter templates and the setup guide.', save_bar_hint:'URLs, keys, the summarizer and the global prompt are saved with this button; toggles and lists save instantly.', prompt_len:'Prompt · {n} chars', tok_hint:'Approximate output tokens (≈ 4 characters per token)', prov_name:'Name', prov_title:'Providers', prov_add:'+ Add provider', prov_edit:'Edit provider', prov_hint:'Named connections to Ollama, LM Studio, OpenAI, Anthropic, OpenRouter, NVIDIA and more. Keys stay encrypted on the server and are never sent back to the browser in full. Employees of type "Provider (API)" pick one of these and one of its models.', prov_empty:'No providers yet.', prov_none:'Add a provider in Settings first ("+ Add provider").', prov_pick:'Provider', prov_preset:'Type (preset)', prov_g_free:'Free / Local', prov_g_paid:'Cloud / Paid', prov_auth:'Authentication (advanced)', prov_auth_preset:'Preset default', prov_auth_header:'Custom header (header name →)', prov_auth_query:'URL parameter (parameter name →)', prov_auth_none:'No key', prov_fetch:'Fetch models', prov_used:'used by: {n}', prov_nokey:'no key', prov_del:'Delete provider', prov_del_confirm:'Delete provider "{n}" and its key?', prov_envkey:'Without a key, {k} from .env is used.', fb_global:'Global fallback order', fb_global_hint:'Empty = automatic order by employee type. When set, a failing employee (quota, outage, incomplete answer) is retried with these, in order — unless the employee has its own order. Local models only when the option above is on.', fb_emp:'Backups (fallback)', fb_mode_auto:'Global / automatic', fb_mode_custom:'Custom order for this employee', fb_mode_none:'No backups', fb_mode_auto_hint:'Uses the global order from Settings, or the automatic order when that is empty.', fb_mode_custom_hint:'These employees take over, in this order.', fb_mode_none_hint:'Errors of this employee are shown as they are.', fb_add:'+ Add backup…', fb_local_tag:'local', fb_local_off:'(skipped now: local fallback is off)', fb_now:'now: {list} ({mode})', fb_nobody:'nobody', fb_src_auto:'automatic', fb_src_global:'global', fb_src_employee:'this employee', fb_src_none:'off', hook_legacy:'Send failed runs with the old event name run.completed (keeps existing n8n workflows working)', hook_signed:'HMAC signing is on (X-Webhook-Signature).', hook_unsigned:'Signing is off.', hook_secret_gen:'Create signing secret', hook_secret_rotate:'New signing secret', hook_secret_off:'Turn signing off', hook_secret_rotate_confirm:'Create a new signing secret? n8n rejects signatures until you update it there.', hook_secret_off_confirm:'Turn webhook signing off?', hook_secret_once:'This secret is shown only once (also copied to the clipboard):', hook_sign_hint:'Only the ticked events are sent. With a signing secret: X-Webhook-Timestamp and X-Webhook-Signature = sha256=HMAC_SHA256(secret, "<timestamp>.<body>") — verification example in the README.', setup_title:'Set up CrewProxy', setup_s1:'Language', setup_s2:'Team', setup_s3:'Connect VS Code', setup_welcome:'Welcome ', setup_lang_hint:'Choose the interface language (you can switch any time with FA / EN at the top).', setup_s1_more:'Next you will test your starter team and copy a ready-made Continue configuration for VS Code. You can reopen this guide from Settings at any time.', setup_team_hint:'These employees were created automatically: the agent CLIs found on this machine (Claude / Codex / Gemini) plus three roles — Architect, Coder, Reviewer. Test each one; change keys and models later with "Edit" in the sidebar.', setup_empty:'No employees yet — "Reset to Demo Templates" creates the starter team.', setup_ollama:'Default Ollama / OpenAI-compatible server', setup_keys_hint:'Add an NVIDIA or other OpenAI-compatible API key in Settings or in .env (see .env.example).', setup_cont_hint:'Put this into ~/.continue/config.yaml. Every workflow shows up as its own model in Continue.', setup_key_btn:'Create an API key for this config', setup_key_hint:'Replace YOUR_API_KEY with the API key (LOCAL_API_KEY in the server\'s .env) or create a new one with the button above.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  then  cn --config ~/.continue/config.yaml', setup_next:'Next', setup_back:'Back', setup_finish:'Finish', setup_skip:'Skip', setup_open:'Open setup guide', tpl_title:'Starter templates', tpl_hint:'Recreates the starter employees (installed CLIs + Architect / Coder / Reviewer) and the "Feature Builder" and "Code Review Pipeline" workflows. Only previous template items are replaced; your own employees and workflows are never touched.', reset_tpl:'Reset to Demo Templates', reset_tpl_confirm:'Recreate the starter templates? Previous template employees and workflows you have not edited are replaced; your own items stay untouched.', reset_tpl_done:'{e} starter employees and {c} workflows created', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
   mode_single:'Single', mode_workflow:'Workflow', mode_manager:'Manager', mode_debate:'Debate', use_memory:'Use shared memory',
   ph_task:'Task for this employee…', run:'Run', chain_name:'Chain name', save_chain:'Save chain', delete:'Delete', add_step:'+ Step', new_chain:'— new chain —',
   ph_wf_input:'Initial input (optional)…', run_chain:'Run chain', ph_instruction:'Instruction for this step…', manager:'Manager', max_steps:'Max steps', goal:'Goal', ph_goal:'Describe the final goal…', assign:'Give to manager',
   side_a:'Side A', side_b:'Side B', ph_role_a:'Role / position of A', ph_role_b:'Role / position of B', rounds:'Rounds', judge:'Summarizer', ph_topic:'Debate topic…', start_debate:'Start debate',
   project_memory:'Project Memory (MEMORY.md)', memory_hint:'When "Use shared memory" is on, this text is prepended to every employee prompt. A 5-line summary of each run is appended automatically.',
   save:'Save', copy:'Copy', reload:'Reload', cancel:'Cancel', test:'Test', edit:'Edit',
-  ollama_url:'Ollama server URL (OpenAI-compatible)', webhook_url:'Outbound n8n Webhook URL', summarizer:'Memory summarizer (fast model)', auto_memory:'Auto-save a summary to memory after every run',
+  ollama_url:'Ollama server', webhook_url:'Outbound webhook (n8n)', summarizer:'Memory summarizer', auto_memory:'Auto-save a summary to memory after every run',
   cli_paths:'CLI paths', redetect:'Re-detect',
-  att_ref:'reference image', img_download:'Download this image', img_zip:'Download whole chapter ({n} images, ZIP)', nv_saved:'✓ {n} key(s) stored in .env (only the last 4 characters are shown, for security).', nv_none:'⚠ No key set.', nv_hint:'Default key for every NVIDIA NIM employee (*.nvidia.com base URL) whose API Keys field is empty. To change it, replace it with the new key (several keys comma-separated = round-robin) and press Save; clearing the field removes it from .env.', nv_emp_default:'(empty ⇒ uses NVIDIA_API_KEY from Settings)', nv_emp_missing:'⚠ NVIDIA_API_KEY in Settings is empty — enter a key here or in the Settings tab.', proj_label:'Project', proj_new:' New Project', proj_rename:'Rename project', proj_delete:'Delete project', proj_new_title:'New project', proj_name_ph:'Project name (e.g. Software development)', proj_hint:'Each project has its own chat, active files, memory and outputs; employees and workflows are shared by all.', proj_confirm_del:'Delete project "{name}"? Its history, active files and memory move to data/projects/_deleted (restorable); images/outputs stay on disk.', proj_no_del_default:'The default project cannot be deleted', proj_switched:'Project: {name}', proj_running:'{n} running', msg_min:'Minimize message', msg_expand:'Expand message', keys_hint_img:'Gemini API key (Google AI Studio) — several keys comma-separated: round-robin + instant retry on 429. Empty = GEMINI_API_KEYS in .env. Attach character reference images (.png .jpg .webp) to the active chat files bar; file name = character name (e.g. max.png). This employee\'s System Prompt = style guide for every image.',
-  active_files:'📎 Active chat files:', att_removed:'"{name}" removed from the chat memory.', att_remove_title:'Remove from chat memory',
+  att_ref:'reference image', img_download:'Download this image', img_zip:'Download whole chapter ({n} images, ZIP)', nv_saved:'✓ {n} key(s) stored in .env (only the last 4 characters are shown, for security).', nv_none:'No key set.', nv_hint:'Default key for every NVIDIA NIM employee (*.nvidia.com base URL) whose API Keys field is empty. To change it, replace it with the new key (several keys comma-separated = round-robin) and press Save; clearing the field removes it from .env.', nv_emp_default:'(empty ⇒ uses NVIDIA_API_KEY from Settings)', nv_emp_missing:'NVIDIA_API_KEY in Settings is empty — enter a key here or in the Settings tab.', proj_label:'Project', proj_new:' New Project', proj_rename:'Rename project', proj_delete:'Delete project', proj_new_title:'New project', proj_name_ph:'Project name (e.g. Software development)', proj_hint:'Each project has its own chat, active files, memory and outputs; employees and workflows are shared by all.', proj_confirm_del:'Delete project "{name}"? Its history, active files and memory move to data/projects/_deleted (restorable); images/outputs stay on disk.', proj_no_del_default:'The default project cannot be deleted', proj_switched:'Project: {name}', proj_running:'{n} running', msg_min:'Minimize message', msg_expand:'Expand message', keys_hint_img:'Gemini API key (Google AI Studio) — several keys comma-separated: round-robin + instant retry on 429. Empty = GEMINI_API_KEYS in .env. Attach character reference images (.png .jpg .webp) to the active chat files bar; file name = character name (e.g. max.png). This employee\'s System Prompt = style guide for every image.',
+  active_files:'Active chat files:', att_removed:'"{name}" removed from the chat memory.', att_remove_title:'Remove from chat memory',
   attach_title:'Attach file (.docx .txt .md .json + reference images .png .jpg .webp — max 20 MB) — or drop a file on this area', att_bad_type:'"{ext}" is not supported. Only .docx, .txt, .md, .json and .png, .jpg, .webp images are allowed.', att_too_big:'"{name}" is larger than 20 MB.', att_reading:'reading…', att_chars:'{n} chars', att_trunc:'(truncated)', att_wait:'Wait until the file has been read.', att_remove:'Remove',
   ph_keys:'key1, key2, key3', keys_hint_gemini:'Separate several Gemini keys with commas: each request takes the next key (round-robin) and a key that returns 429 / quota is retried at once with the next one. Empty = Gemini CLI\'s own key/login (or GEMINI_API_KEYS in .env).', keys_hint_oai:'For OpenAI-compatible servers such as NVIDIA (Base URL: https://integrate.api.nvidia.com/v1). Comma-separated keys: round-robin + instant retry with the next key on 429. Empty = Ollama without a key.', keys_saved:'saved key(s) — only the last 4 characters are shown.',
   optional:'(optional)', base_url_hint:'Empty = default Ollama server (Settings tab). After changing it, the model list is read from that server.',
   emp_sys_label:'System / Master Prompt (optional)', ph_emp_sys:'Exact rules and role for this employee… e.g. Always write strict TypeScript and add a Vitest test for every function.', emp_sys_hint:'Sent as the system message for Ollama and prepended to the prompt for Claude / Codex / Gemini (after the Global Master Prompt).',
-  ph_global_prompt:'Rules for the whole team… e.g. Answer in Persian, English code comments, no over-engineering.', global_prompt_hint:'Applied to every employee, before each employee\'s own Master Prompt. Empty = off.', has_prompt:'⚙ prompt',
+  ph_global_prompt:'Rules for the whole team… e.g. Answer in Persian, English code comments, no over-engineering.', global_prompt_hint:'Applied to every employee, before each employee\'s own Master Prompt. Empty = off.', has_prompt:'prompt',
   step1_type:'1. Employee type', step2_model:'2. Model', step3_name:'3. Name', role:'Role', ph_role:'e.g. Backend developer', ph_custom_model:'Type a model name…',
-  custom_model:'✎ Custom…', codex_default:'Account default (no --model)', loading:'Loading…', no_models:'No models found',
+  custom_model:'Custom…', codex_default:'Account default (no --model)', loading:'Loading…', no_models:'No models found',
   st_idle:'Idle', st_working:'Working', st_done:'Done', st_error:'Error',
   ollama_off:'Turn on the local server', stopped:'Stopped', timeout:'Timed out (30 min)', bin_missing:'CLI binary not found',
-  sys_run_start:'▶ {mode} started: {title}', sys_done:'✔ Run finished', sys_error:'✖ Error: {error}', sys_stopped:'■ Run stopped', sys_step:'Step {n} of {total} — {name}',
+  sys_run_start:'▶ {mode} started: {title}', sys_done:'✓ Run finished', sys_error:'✗ Error: {error}', sys_stopped:'■ Run stopped', sys_step:'Step {n} of {total} — {name}',
   sys_delegate:'{mgr} delegated to {name}', sys_bad_employee:'Manager picked unknown employee "{name}"', sys_limit:'Reached the {n}-step limit; manager is wrapping up',
-  sys_round:'Round {n} of {total}', sys_summary:'Conclusion by {name}', sys_fallback_quota:'⚠️ {from} hit a quota/rate limit; switching to backup employee {to}…', sys_fallback_conn:'⚠️ {from} is unreachable (connection error); switching to backup employee {to}…', sys_fallback_none:'⚠️ {from} failed and no backup employee is left', sys_notion:'📓 Live Notion report for project {name} added to the context', sys_notion_cache:'📓 Notion "{name}" taken from the local cache ({at}) — Notion was not queried', sys_notion_ask:'📋 Notion "{name}" fetched for the first time: {summary} — Do you want me to save this Notion cache to the project so I reuse it from now on?', sys_notion_saved:'✅ Notion cache for "{name}" saved ({src})', sys_notion_synced:'🔄 Notion "{name}" re-fetched; both cache copies overwritten', sys_notion_sync_failed:'⚠ Sync Notion failed for "{name}"; the existing cache ({at}) was used', fb_title:'Automatic fallback', fb_local:'Allow fallback to local models (Ollama on this server)', fb_hint:'OFF (default): when a cloud model hits a rate limit / 503 / outage, the task only switches to another cloud employee; if there is none, the error is shown clearly — it never silently degrades to a slow local model. The memory summarizer also skips local Ollama unless Ollama is its selected type.', nc_title:'Project caches (notion_cache.json + project_structure.json)', nc_hint:'With a cache, Notion is not queried. Only a message containing "Sync Notion" or "Update Notion" re-fetches and overwrites both copies (data/notion-cache and docs/notion_cache.json). After the first fetch, write "Save Notion cache" or press Save.', nc_empty:'No cache saved yet.', nc_pending:'⏳ fetched, waiting for your OK to save', nc_cached:'✓ cached — {at}', nc_save:'Save cache', nc_later:'Not now', nc_saved_short:'cache saved', nc_synced:'Re-fetched and saved', nc_confirm_del:'Delete the Notion cache of "{name}" from both places? Next time it is fetched from Notion and you are asked again.', sys_fallback_stall:'⚠️ {from} sent no data for {sec}s (stalled); switching to backup employee {to}…', sys_fallback_max:'⚠️ {from} hit the {min}-minute safety cap; switching to backup employee {to}…', sys_fallback_incomplete:'⚠️ {from} returned an incomplete / empty / blocked answer; switching to cloud employee {to}…', sys_struct_cache:'🗂 Repo structure of "{name}" from cache ({at}, {files} files) given to every step — no scan', sys_struct_scanned:'🗂 Repo structure of "{name}" scanned for the first time and saved ({files} files, {root}); given to every step', sys_struct_refreshed:'🔄 Repo structure of "{name}" re-scanned; both copies overwritten ({files} files)', sys_struct_error:'⚠ Could not read the structure of "{name}": {error}', repo_title:'Project repo paths (Name=/absolute/path, one per line)', repo_hint:'Needed for the structure cache and docs/ copies. "ai-team" maps to this panel automatically; ~/<project-name> is also found if it is a repo. Stored in .env as NOTION_REPO_DIRS.', nc_none:'not fetched yet', nc_del_title:'Delete the Notion cache (structure stays)', st_cached:'✓ scanned {at} · {n} files', st_none:'not scanned yet (scanned on the first message about this project)', st_norepo:'no repo path set', st_rescanned:'Structure re-scanned: {n} files in {ms} ms', ct_on:'🛠 Execution step (client tools): when this chain is called from Continue with tools, THIS step gets the VS Code tools and its tool_calls go back to Continue; earlier steps are text-only analysis and later steps are skipped. Click to unset', ct_auto:'🛠 (default) the last step is the client-tools execution step — click 🛠 on another step to choose it instead', ct_off:'Click to make this the client-tools execution step', sys_tool_skip:'ℹ️ {n} step(s) after the 🛠 execution step were skipped (Continue + tools mode)', sys_struct_updated:'🔄 Changes found in the repo of "{name}" (+{added} new, {changed} changed, −{removed} removed); re-scanned and updated in Project Memory ({files} files)', ps_title:'Repo structure (snapshot in this project\'s memory)', ps_hint:'The repo structure JSON is stored in this project\'s memory and given to every step. Each message only checks file sizes/dates and re-scans only when files were added / changed / removed; it is also checked after every run. .env and key files, node_modules, .git, dist and network drives are never scanned.', ps_empty:'No repo linked to this project — set its repo path via the project ✎ button, or add Name=/path in Settings.', ps_missing:'not scanned yet', ps_info:'{at} · {files} files, {dirs} dirs · {ms} ms · {sec} secret files skipped', ps_check:'Check changes', ps_scan:'Scan', ps_nochange:'No changes — snapshot is current', ps_updated:'Changes found (+{added} ~{changed} −{removed}); snapshot updated', proj_repo:'Repo path of this project (optional)', stalled:'Stalled (no data)', max_duration:'45-min cap reached', sys_memory:'🧠 Summary saved to memory ({by})', sys_memory_busy:'🧠 Writing memory summary…',
+  sys_round:'Round {n} of {total}', sys_summary:'Conclusion by {name}', sys_fallback_quota:'{from} hit a quota/rate limit; switching to backup employee {to}…', sys_fallback_conn:'{from} is unreachable (connection error); switching to backup employee {to}…', sys_fallback_none:'{from} failed and no backup employee is left', sys_notion:'Live Notion report for project {name} added to the context', sys_notion_cache:'Notion "{name}" taken from the local cache ({at}) — Notion was not queried', sys_notion_ask:'Notion "{name}" fetched for the first time: {summary} — Do you want me to save this Notion cache to the project so I reuse it from now on?', sys_notion_saved:'✓ Notion cache for "{name}" saved ({src})', sys_notion_synced:'Notion "{name}" re-fetched; both cache copies overwritten', sys_notion_sync_failed:'Sync Notion failed for "{name}"; the existing cache ({at}) was used', fb_title:'Automatic fallback', fb_local:'Allow fallback to local models (Ollama on this server)', fb_hint:'OFF (default): when a cloud model hits a rate limit / 503 / outage, the task only switches to another cloud employee; if there is none, the error is shown clearly — it never silently degrades to a slow local model. The memory summarizer also skips local Ollama unless Ollama is its selected type.', nc_title:'Project caches', nc_hint:'With a cache, Notion is not queried. Only a message containing "Sync Notion" or "Update Notion" re-fetches and overwrites both copies (data/notion-cache and docs/notion_cache.json). After the first fetch, write "Save Notion cache" or press Save.', nc_empty:'No cache saved yet.', nc_pending:'⏳ fetched, waiting for your OK to save', nc_cached:'✓ cached — {at}', nc_save:'Save cache', nc_later:'Not now', nc_saved_short:'cache saved', nc_synced:'Re-fetched and saved', nc_confirm_del:'Delete the Notion cache of "{name}" from both places? Next time it is fetched from Notion and you are asked again.', sys_fallback_stall:'{from} sent no data for {sec}s (stalled); switching to backup employee {to}…', sys_fallback_max:'{from} hit the {min}-minute safety cap; switching to backup employee {to}…', sys_fallback_incomplete:'{from} returned an incomplete / empty / blocked answer; switching to cloud employee {to}…', sys_struct_cache:'Repo structure of "{name}" from cache ({at}, {files} files) given to every step — no scan', sys_struct_scanned:'Repo structure of "{name}" scanned for the first time and saved ({files} files, {root}); given to every step', sys_struct_refreshed:'Repo structure of "{name}" re-scanned; both copies overwritten ({files} files)', sys_struct_error:'Could not read the structure of "{name}": {error}', repo_title:'Project repositories', repo_hint:'Needed for the structure cache and docs/ copies. "ai-team" maps to this panel automatically; ~/<project-name> is also found if it is a repo. Stored in .env as NOTION_REPO_DIRS.', nc_none:'not fetched yet', nc_del_title:'Delete the Notion cache (structure stays)', st_cached:'✓ scanned {at} · {n} files', st_none:'not scanned yet (scanned on the first message about this project)', st_norepo:'no repo path set', st_rescanned:'Structure re-scanned: {n} files in {ms} ms', ct_on:'>_ Execution step (client tools): when this chain is called from Continue with tools, THIS step gets the VS Code tools and its tool_calls go back to Continue; earlier steps are text-only analysis and later steps are skipped. Click to unset', ct_auto:'>_ (default) the last step is the client-tools execution step — click >_ on another step to choose it instead', ct_off:'Click to make this the client-tools execution step', sys_tool_skip:'ℹ {n} step(s) after the >_ execution step were skipped (Continue + tools mode)', sys_struct_updated:'Changes found in the repo of "{name}" (+{added} new, {changed} changed, −{removed} removed); re-scanned and updated in Project Memory ({files} files)', ps_title:'Repo structure (snapshot in this project\'s memory)', ps_hint:'The repo structure JSON is stored in this project\'s memory and given to every step. Each message only checks file sizes/dates and re-scans only when files were added / changed / removed; it is also checked after every run. .env and key files, node_modules, .git, dist and network drives are never scanned.', ps_empty:'No repo linked to this project — set its repo path via the project button, or add Name=/path in Settings.', ps_missing:'not scanned yet', ps_info:'{at} · {files} files, {dirs} dirs · {ms} ms · {sec} secret files skipped', ps_check:'Check changes', ps_scan:'Scan', ps_nochange:'No changes — snapshot is current', ps_updated:'Changes found (+{added} ~{changed} −{removed}); snapshot updated', proj_repo:'Repo path of this project (optional)', stalled:'Stalled (no data)', max_duration:'45-min cap reached', sys_memory:'Summary saved to memory ({by})', sys_memory_busy:'Writing memory summary…',
   no_emp:'No employees yet. Click "New Employee".', empty_chat:'Messages stream here live.', confirm_del:'Delete?', confirm_clear:'Clear the whole chat history?',
-  saved:'Saved', copied:'Copied', need_text:'Text is empty', need_emp:'Pick an employee', warn_keys:'⚠ Cost warning: {keys} found in the environment; CLIs may bill the paid API instead of your subscription.',
+  saved:'Saved', copied:'Copied', need_text:'Text is empty', need_emp:'Pick an employee', warn_keys:'Cost warning: {keys} found in the environment; CLIs may bill the paid API instead of your subscription.',
   online:'● online', offline:'○ offline', models_found:'{n} models: {list}', hook_res:'Result: {r}', committing:'Saving…',
   api_intro:'n8n or any system on your LAN can drive the team with these endpoints. Every request needs the security header.',
   api_key:'Access key (LOCAL_API_KEY)', api_header:'Security header', api_endpoints:'Endpoints', api_samples:'Sample JSON bodies for the HTTP Request node (Body → JSON)',
@@ -628,7 +986,7 @@ const api = async (path, opt={}) => { const r = await fetch(path, { ...opt, head
 function showLogin() {
   if ($('#login').classList.contains('on')) return;
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
-  $('#lgTitle').textContent = t('app_title'); $('#lgLabel').textContent = t('login_pw'); $('#lgBtn').textContent = t('login_btn'); $('#lgHint').textContent = t('login_hint');
+  $('#lgTitle').textContent = 'CrewProxy'; $('#lgLabel').textContent = t('login_pw'); $('#lgBtn').textContent = t('login_btn'); $('#lgHint').textContent = t('login_hint');
   $('#login').classList.add('on'); try { es && es.close(); } catch {} setTimeout(() => $('#loginPw').focus(), 0);
 }
 $('#loginForm').onsubmit = async (ev) => {
@@ -645,7 +1003,7 @@ const empName = (id) => (S.employees.find(e=>e.id===id)||{}).name || '?';
 // ---------- i18n ----------
 function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
-  document.title = lang === 'fa' ? 'تیم من · My Team' : 'My Team · تیم من';
+  document.title = 'CrewProxy';
   $$('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
   $$('[data-i18n-ph]').forEach(e => e.placeholder = t(e.dataset.i18nPh));
   $$('[data-i18n-title]').forEach(e => e.title = t(e.dataset.i18nTitle)); try { renderAtt(); } catch {} // attachments may not be initialised yet
@@ -661,8 +1019,8 @@ const swTest = new Map();
 function continueYaml(key) {
   const B = (S.baseUrl || location.origin) + '/v1', K = key || 'YOUR_API_KEY';
   const m = (name, model) => `  - name: ${JSON.stringify(name)}\n    provider: openai\n    model: ${JSON.stringify(model)}\n    apiBase: ${B}\n    apiKey: ${K}\n    roles: [chat, edit, apply]\n    capabilities: [tool_use]\n    requestOptions:\n      timeout: 3600`;
-  return `# ~/.continue/config.yaml  (VS Code Continue extension and the Continue CLI "cn")\nname: My Team\nversion: 1.0.0\nschema: v1\nmodels:\n` +
-    [m('My Team (manager)', 'my-ai-team-manager'), ...S.chains.map(c => m('⛓ ' + c.name, 'chain:' + c.name))].join('\n') + '\n';
+  return `# ~/.continue/config.yaml  (VS Code Continue extension and the Continue CLI "cn")\nname: CrewProxy\nversion: 1.0.0\nschema: v1\nmodels:\n` +
+    [m('CrewProxy · manager', 'crew-proxy-manager'), ...S.chains.map(c => m('CrewProxy · ' + c.name, 'chain:' + c.name))].join('\n') + '\n';
 }
 function openSetup() { swStep = 0; $('#setupModal').classList.add('on'); renderSetup(); }
 function renderSetup() {
@@ -716,6 +1074,7 @@ $('#swNext').onclick = () => { if (swStep < 2) { swStep++; renderSetup(); } else
 $('#swBack').onclick = () => { if (swStep > 0) { swStep--; renderSetup(); } };
 $('#swSkip').onclick = finishSetup;
 $('#resetTpl').onclick = resetTemplates;
+$$('#sNav button').forEach(b => b.onclick = () => document.getElementById(b.dataset.go).scrollIntoView({ block: 'start' }));
 $('#openSetup').onclick = openSetup;
 $('#logoutBtn').onclick = async () => { try { await fetch('/api/logout', { method:'POST' }); } catch {} location.reload(); };
 $('#langBtn').onclick = () => { lang = lang === 'fa' ? 'en' : 'fa'; localStorage.setItem('lang', lang); applyLang(); api('/api/settings', { method:'PUT', body:{ lang } }).catch(()=>{}); };
@@ -882,7 +1241,7 @@ function renderSteps() {
     const x = el('button','sm danger','×'); x.onclick = () => { steps.splice(i,1); if (!steps.length) steps.push({employeeId:'',instruction:''}); renderSteps(); };
     // 🛠 = the step that uses Continue's tools when the chain is called from VS Code with tools (default: last step)
     const anyFlag = steps.some(z => z.useClientTools), isTool = s.useClientTools || (!anyFlag && i === steps.length - 1);
-    const ct = el('button', 'ct' + (s.useClientTools ? ' on' : isTool ? ' auto' : ''), '🛠');
+    const ct = el('button', 'ct' + (s.useClientTools ? ' on' : isTool ? ' auto' : ''), '>_');
     ct.title = s.useClientTools ? t('ct_on') : isTool ? t('ct_auto') : t('ct_off');
     ct.onclick = () => { const v = !s.useClientTools; steps.forEach(z => delete z.useClientTools); if (v) s.useClientTools = true; renderSteps(); saveUiSoon && saveUiSoon(); };
     r.append(el('div','n', String(i+1)), sel, ta, ct, x); box.append(r);
@@ -940,7 +1299,7 @@ function renderAtt() {
     const chip = el('span', 'att' + (f.busy ? ' busy' : '') + (f.truncated ? ' warn' : ''));
     const nm = el('span', 'an', f.name); nm.title = f.name;
     const info = f.busy ? t('att_reading') : f.kind === 'image' ? fmtSize(f.size) + ' · ' + t('att_ref') : fmtSize(f.size) + ' · ' + tf('att_chars', { n: (f.chars || 0).toLocaleString() }) + (f.truncated ? ' ' + t('att_trunc') : '');
-    chip.append(f.kind === 'image' ? '🖼' : '📄', nm, el('span', 'as', info));
+    chip.append(el('span', 'ak', f.kind === 'image' ? 'IMG' : 'DOC'), nm, el('span', 'as', info));
     if (!f.busy) {
       const x = el('button', '', '✕'); x.title = t('att_remove_title');
       x.onclick = async () => { try { const r = await api('/api/session-files/' + encodeURIComponent(f.id), { method: 'DELETE' }); S.sessionFiles = r.files; renderAtt(); toast(tf('att_removed', { name: f.name })); } catch (e) { toast(e.message); } };
@@ -1011,13 +1370,18 @@ function addMsg(m) {
     if (m.role) { const rl = el('span','rl2', m.role); rl.title = m.role; h.append(rl); }
   }
   const b = el('div','mb'); b.dir = 'auto'; const tn = document.createTextNode(m.text || ''); b.append(tn);
+  // the prompt this step received: collapsed accordion (long workflow prompts stay out of the way)
+  let pq = null;
+  if (m.kind !== 'user' && m.prompt) { pq = el('details', 'pq'); const pb = el('div', 'pqb', m.prompt); pb.dir = 'auto';
+    pq.append(el('summary', null, tf('prompt_len', { n: m.prompt.length.toLocaleString() })), pb); }
+  const tk = m.kind !== 'user' ? el('span', 'tk') : null;
   // collapsed bar: name + first line + image count; Copy and −/+ on every bubble
   const sum = el('span','sum'); sum.dir = 'auto'; const nimg = el('span','nimg');
-  const acts = el('span','hacts'), cp = el('button','hb', t('copy')), tg = el('button','hb tg', '−');
+  const acts = el('span','hacts'), cp = el('button','hb', t('copy')), tg = el('button','hb tg', '▾');
   cp.dataset.stKey = 'copy'; tg.title = t('msg_min');
-  acts.append(cp, tg); h.append(sum, nimg, acts);
-  d.append(h, b); chat.append(d);
-  const x = { d, tn, sum, nimg, err: '', sb, t0: Math.min(Date.now(), Date.parse(m.at) || Date.now()) };
+  acts.append(cp, tg); if (tk) h.append(tk); h.append(sum, nimg, acts);
+  d.append(h); if (pq) d.append(pq); d.append(b); chat.append(d);
+  const x = { d, b, tn, sum, nimg, tk, kind: m.kind || 'agent', err: '', sb, t0: Math.min(Date.now(), Date.parse(m.at) || Date.now()) };
   bubbles.set(m.id, x);
   cp.onclick = async () => {
     const txt = x.tn.data || x.err || '';
@@ -1032,8 +1396,9 @@ function addMsg(m) {
   tg.onclick = () => {
     const min = !d.classList.contains('min');
     if (min) sum.textContent = (x.tn.data || x.err || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 200) || '';
-    d.classList.toggle('min', min); tg.textContent = min ? '+' : '−'; tg.title = t(min ? 'msg_expand' : 'msg_min');
+    d.classList.toggle('min', min); tg.textContent = min ? '▸' : '▾'; tg.title = t(min ? 'msg_expand' : 'msg_min');
   };
+  h.onclick = (ev) => { if (ev.target.closest('button,a,summary,input') || String(getSelection() || '')) return; tg.onclick(); }; // header = accordion toggle
   if (m.status === 'streaming') { d.classList.add('streaming'); if (sb) { liveMsgs.add(x); tickLive(); } } else finishMsg(m);
 }
 // latency / status badge: live timer while streaming, then ✓ / ✗ + duration
@@ -1047,6 +1412,8 @@ function paintBadge(x, m) {
   x.sb.className = 'sb ' + (err ? 'err' : 'ok');
   x.sb.textContent = (err ? '✗' : '✓') + (has ? ' ' + fmtDur(dur) : '');
   x.sb.title = (err ? t('test_err') : t('msg_done')) + (has ? ' · ' + fmtDur(dur) : '');
+  const n = Math.round(String(x.tn.data || m.text || '').length / 4); // rough output-token estimate (≈ 4 chars / token)
+  if (x.tk) { x.tk.textContent = n ? '≈' + (n < 1000 ? n : (n / 1000).toFixed(1) + 'k') + ' tok' : ''; x.tk.title = t('tok_hint'); }
 }
 // "save this Notion cache?" -> Save / Not now (buttons disappear once the project is cached)
 let ncKnown = null;
@@ -1063,10 +1430,72 @@ function addAskButtons(line, name) {
 }
 function finishMsg(m) {
   const x = bubbles.get(m.id); if (!x) return;
-  x.d.classList.remove('streaming'); paintBadge(x, m);
+  x.d.classList.remove('streaming');
   if (m.status === 'error') { const er = el('div','er'); if (m.errorKey) { er.dataset.stKey = m.errorKey; er.textContent = t(m.errorKey); if (m.errorKey==='ollama_off') { er.removeAttribute('data-st-key'); er.textContent = t('ollama_off') + ' — ' + (m.error||''); } } else er.textContent = m.error || 'error'; x.err = m.error || ''; x.d.append(er); }
   renderImgs(x, m.images, m.id);
   if (!x.tn.data && m.text) x.tn.data = m.text;
+  paintBadge(x, m);
+  // finished agent answers: render Markdown (code blocks with Copy); the raw text stays in x.tn for Copy / collapse
+  if (x.kind !== 'user' && x.tn.data) { try { x.b.replaceChildren(renderMd(x.tn.data)); x.b.classList.add('md'); } catch {} }
+}
+// ---------- Markdown (safe subset: text is HTML-escaped first; links only http/https) ----------
+const escHtml = (v) => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function mdInline(v) {
+  const codes = [];
+  let h = escHtml(v).replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  h = h.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
+  return h.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+}
+function mdCode(lang, code) {
+  const box = el('div', 'cb'), hd = el('div', 'cbh'), cp = el('button', null, t('copy')), pre = el('pre'), c = el('code');
+  hd.append(el('span', null, lang || 'code'), cp); c.textContent = code; pre.append(c); box.append(hd, pre);
+  cp.onclick = async () => { await copyText(code); cp.textContent = t('copied') + ' ✓'; clearTimeout(cp._t); cp._t = setTimeout(() => cp.textContent = t('copy'), 1600); };
+  return box;
+}
+function mdBlocks(text, out) {
+  const L = text.split('\n'), para = [], LI = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
+  const flush = () => { if (!para.length) return; const p = el('p'); p.dir = 'auto'; p.innerHTML = mdInline(para.join('\n')); out.append(p); para.length = 0; };
+  const cells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+  let i = 0, m;
+  while (i < L.length) {
+    const ln = L[i], tr = ln.trim();
+    if (!tr) { flush(); i++; continue; }
+    if ((m = tr.match(/^(#{1,6})\s+(.*)$/))) { flush(); const h = el('h' + Math.min(4, m[1].length + 1)); h.dir = 'auto'; h.innerHTML = mdInline(m[2].replace(/\s+#+$/, '')); out.append(h); i++; continue; }
+    if (/^([-*_])(\s*\1){2,}$/.test(tr)) { flush(); out.append(el('hr')); i++; continue; }
+    if (/^\|.*\|$/.test(tr) && i + 1 < L.length && /^\|?\s*:?-{2,}/.test(L[i + 1].trim())) {
+      flush(); const tb = el('table'), th = el('thead'), hr = el('tr'), body = el('tbody');
+      for (const c of cells(tr)) { const x = el('th'); x.innerHTML = mdInline(c); hr.append(x); }
+      th.append(hr); i += 2;
+      while (i < L.length && /^\|.*\|$/.test(L[i].trim())) { const r = el('tr'); for (const c of cells(L[i])) { const x = el('td'); x.dir = 'auto'; x.innerHTML = mdInline(c); r.append(x); } body.append(r); i++; }
+      tb.append(th, body); out.append(tb); continue;
+    }
+    if (/^>\s?/.test(tr)) { flush(); const q = []; while (i < L.length && /^>\s?/.test(L[i].trim())) q.push(L[i++].trim().replace(/^>\s?/, '')); const bq = el('blockquote'); bq.dir = 'auto'; bq.innerHTML = mdInline(q.join('\n')); out.append(bq); continue; }
+    if ((m = ln.match(LI))) {
+      flush(); const ord = /\d/.test(m[1]), list = el(ord ? 'ol' : 'ul'); if (ord) list.start = parseInt(m[1], 10) || 1;
+      while (i < L.length && (m = L[i].match(LI)) && /\d/.test(m[1]) === ord) {
+        const li = el('li'); li.dir = 'auto'; li.innerHTML = mdInline(m[2]); list.append(li); i++;
+        while (i < L.length && /^\s{2,}\S/.test(L[i]) && !LI.test(L[i])) { li.innerHTML += '<br>' + mdInline(L[i].trim()); i++; }
+      }
+      out.append(list); continue;
+    }
+    para.push(ln); i++;
+  }
+  flush();
+}
+function renderMd(src) {
+  const out = document.createDocumentFragment(), L = String(src).split('\n'), buf = [];
+  for (let i = 0; i < L.length; i++) {
+    const f = L[i].match(/^\s*```\s*([^`]*)$/);
+    if (!f) { buf.push(L[i]); continue; }
+    mdBlocks(buf.join('\n'), out); buf.length = 0;
+    const code = []; i++;
+    while (i < L.length && !/^\s*```\s*$/.test(L[i])) code.push(L[i++]);
+    out.append(mdCode(f[1].trim(), code.join('\n')));
+  }
+  mdBlocks(buf.join('\n'), out);
+  return out;
 }
 // full-size viewer (sharp frame, download, open in new tab; Esc / click to close)
 function openLightbox(u) {
@@ -1082,7 +1511,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#ligh
 function renderImgs(x, images, msgId) {
   if (x.imgs) x.imgs.remove(); x.imgs = null;
   images = [...new Set(images || [])];
-  if (x.nimg) { x.nimg.textContent = '🖼 ' + images.length; x.nimg.classList.toggle('has', images.length > 0); }
+  if (x.nimg) { x.nimg.textContent = images.length + ' img'; x.nimg.classList.toggle('has', images.length > 0); }
   if (!images.length) return;
   const wrap = el('div', 'imgwrap'), g = el('div', 'imgs');
   for (const u of images) {
@@ -1220,7 +1649,7 @@ function renderProviders() {
   if (!(S.providers || []).length) { box.append(el('div', 'hint', t('prov_empty'))); return; }
   for (const pv of S.providers) {
     const row = el('div', 'pvrow'), res = el('span', 'r');
-    const key = pv.apiKey ? `🔑 ${pv.apiKey}` : pv.keyFromEnv ? `🔑 ${pv.keyFromEnv} (.env)` : pv.needsKey ? '⚠ ' + t('prov_nokey') : '';
+    const key = pv.apiKey ? `key ${pv.apiKey}` : pv.keyFromEnv ? `key ${pv.keyFromEnv} (.env)` : pv.needsKey ? t('prov_nokey') : '';
     const info = el('span', 'pi', [pv.presetLabel, pv.baseUrl, key, pv.usedBy.length ? tf('prov_used', { n: pv.usedBy.join(', ') }) : ''].filter(Boolean).join(' · '));
     info.title = info.textContent;
     const test = el('button', 'sm', '↻ ' + t('test_short'));
@@ -1326,6 +1755,7 @@ function fillSettings() {
   $('#setOllama').value = S.settings.ollamaUrl || ''; $('#setHook').value = S.settings.webhookUrl || '';
   $('#sumModel').value = (S.settings.summarizer||{}).model || ''; $('#autoMem').checked = !!S.settings.autoMemory;
   $('#setGlobalPrompt').value = S.settings.globalPrompt || '';
+  if ($('#ntStatus')) paintNotion();
   $('#localFb').checked = !!S.settings.localFallback;
   orderEditor($('#fbGlobal'), S.settings.fallbackOrder || [], { onChange: async (l) => { await saveSettings({ fallbackOrder: l }); toast(t('saved')); } });
   const ev = $('#hookEvents'); ev.textContent = '';
@@ -1369,7 +1799,7 @@ async function loadNotionCache() {
     const sline = el('span', 'ni2', 'project_structure.json: ' + st); sline.title = st;
     const act = async (path, method, body, ok) => { try { await api(path, { method, body }); toast(ok); loadNotionCache(); } catch (e) { toast(e.message); } };
     if (it.status === 'pending') { const b = el('button', 'sm pri', t('nc_save')); b.onclick = () => act('/api/notion-cache/save', 'POST', { name: it.name }, t('saved')); row.append(b); }
-    const sy = el('button', 'sm', 'Sync Notion'); sy.onclick = () => act('/api/notion-cache/sync', 'POST', { name: it.name }, t('nc_synced')); row.append(sy);
+    if ((S.notion || {}).configured && !S.settings.notionOff) { const sy = el('button', 'sm', 'Sync Notion'); sy.onclick = () => act('/api/notion-cache/sync', 'POST', { name: it.name }, t('nc_synced')); row.append(sy); }
     if (it.status === 'cached') { const d = el('button', 'sm danger', t('delete')); d.title = t('nc_del_title'); d.onclick = () => { if (confirm(tf('nc_confirm_del', { name: it.name }))) act('/api/notion-cache', 'DELETE', { name: it.name }, t('saved')); }; row.append(d); }
     if (it.repo) { const rs = el('button', 'sm', 'Refresh Structure'); rs.onclick = async () => { rs.disabled = true; try { const r = await api('/api/structure/refresh', { method:'POST', body:{ name: it.name } }); toast(tf('st_rescanned', { n: r.files, ms: r.ms })); loadNotionCache(); } catch (e) { toast(e.message); rs.disabled = false; } }; row.append(rs); }
     row.append(sline);
@@ -1377,6 +1807,17 @@ async function loadNotionCache() {
   }
 }
 $('#ncReload').onclick = loadNotionCache;
+function paintNotion() {
+  const n = S.notion || {}, off = !!S.settings.notionOff, st = $('#ntStatus');
+  st.className = 'pill ' + (off ? 'off' : n.configured ? 'ok' : 'off');
+  st.textContent = off ? t('nt_st_off') : n.configured ? tf('nt_st_on', { host: n.host || 'n8n' }) : t('nt_st_none');
+  $('#notionOn').checked = !off;
+}
+$('#notionOn').onchange = async (e) => { try { await saveSettings({ notionOff: !e.target.checked }); paintNotion(); loadNotionCache(); toast(t('saved')); } catch (err) { toast(err.message); } };
+$('#ntClear').onclick = async () => {
+  if (!confirm(t('nt_clear_confirm'))) return;
+  try { const r = await api('/api/notion-cache/all', { method: 'DELETE', body: {} }); S.notion = r.notion; toast(tf('nt_cleared', { n: r.cleared })); loadNotionCache(); } catch (e) { toast(e.message); }
+};
 $('#repoSave').onclick = async () => { try { await saveSettings({ repoDirs: $('#setRepos').value }); toast(t('saved')); loadNotionCache(); } catch (e) { toast(e.message); } };
 $('#setSave').onclick = async () => { await saveSettings($('#setNvidia').dataset.dirty ? { nvidiaKey: $('#setNvidia').value } : {}); toast(t('saved')); };
 $('#redetect').onclick = async () => { await saveSettings({ redetect:true }); toast(t('saved')); };
@@ -1387,33 +1828,38 @@ $('#testHook').onclick = async () => { await saveSettings(); const r = await api
 function renderApi() {
   const P = $('#apiPage'); if (!S.baseUrl) return; P.textContent = '';
   const B = S.baseUrl, K = S.newApiKey || 'YOUR_API_KEY';
-  const h = (tag, txt) => P.append(el(tag, null, txt));
-  const pre = (txt) => { const box = el('div'); box.style.position='relative'; const p = el('pre', null, txt); const c = el('button','sm', t('copy')); c.style.cssText='position:absolute;top:6px;inset-inline-end:6px'; c.onclick = () => copyText(txt); box.append(p, c); P.append(box); };
-  h('h2', t('tab_api')); P.append(el('p','hint', t('api_intro')));
-  h('h3', t('api_key'));
-  if (S.newApiKey) { P.append(el('p', 'hint', t('api_key_once'))); pre(S.newApiKey); }
-  else { pre('••••••••  (LOCAL_API_KEY in .env)'); P.append(el('p', 'hint', t('api_key_hidden'))); }
+  const pre = (txt) => { const w = el('div', 'prew'), c = el('button', 'sm', t('copy'));
+    c.onclick = async () => { await copyText(txt); c.textContent = t('copied') + ' ✓'; clearTimeout(c._t); c._t = setTimeout(() => c.textContent = t('copy'), 1500); };
+    w.append(el('pre', null, txt), c); return w; };
+  const section = (title, desc) => { const sec = el('section', 'sg'), hd = el('div', 'sgh'), g = el('div', 'sgb');
+    hd.append(el('h3', null, title)); if (desc) hd.append(el('p', null, desc)); sec.append(hd, g); P.append(sec); return g; };
+  const card = (g, title, ...kids) => { const bx = el('div', 'box'); bx.append(el('div', 'bt', title));
+    for (const k of kids) if (k) bx.append(typeof k === 'string' ? el('p', 'hint', k) : k); g.append(bx); return bx; };
+  const head = el('div', 'phead'); head.append(el('h2', null, t('tab_api')), el('p', 'hint', t('api_intro'))); P.append(head);
+
+  const g1 = section(t('api_sec_conn'), t('api_sec_conn_d'));
   const rot = el('button', 'sm danger', t('api_rotate'));
   rot.onclick = async () => { if (!confirm(t('api_rotate_confirm'))) return; try { S.newApiKey = (await api('/api/key/rotate', { method:'POST', body:{} })).apiKey; renderApi(); } catch (e) { toast(e.message); } };
-  P.append(rot);
-  h('h3', t('api_header')); pre(`X-API-Key: ${K}\nContent-Type: application/json`);
-  h('h3', t('api_endpoints'));
-  for (const [m, u] of [['POST', `${B}/api/n8n/trigger`], ['GET', `${B}/api/n8n/status`], ['GET', `${B}/api/n8n/runs/{runId}`]]) { const r = el('div','ep'); r.append(el('span','mth', m), el('code', null, u)); P.append(r); }
-  h('h3', t('api_n8n_cfg'));
-  pre(`Method: POST\nURL: ${B}/api/n8n/trigger\nAuthentication: None  (or Generic → Header Auth: Name = X-API-Key, Value = ${K})\nSend Headers: ON → X-API-Key = ${K}\nSend Body: ON → Body Content Type: JSON → Specify Body: Using JSON\nOptions → Timeout: 600000`);
-  const e0 = S.employees[0], c0 = S.chains[0], mg = S.employees.find(e=>/مدیر|manager|lead/i.test(e.role||'')) || e0;
-  h('h3', t('api_samples'));
-  P.append(el('div','hint', t('api_ex_emp'))); pre(JSON.stringify({ action:'employee', employee: e0 ? e0.name : 'EMPLOYEE_NAME_OR_ID', input:'یک خلاصهٔ سه‌خطی از README پروژه بنویس', wait:true }, null, 2));
-  P.append(el('div','hint', t('api_ex_wf'))); pre(JSON.stringify({ action:'workflow', chain: c0 ? c0.name : 'CHAIN_NAME_OR_ID', input:'{{ $json.text }}', wait:true }, null, 2));
-  P.append(el('div','hint', t('api_ex_mgr'))); pre(JSON.stringify({ action:'manager', manager: mg ? mg.name : 'MANAGER_NAME_OR_ID', goal:'یک طرح سه‌مرحله‌ای برای بهبود سرعت سایت آماده کن', maxSteps:6, wait:false }, null, 2));
-  P.append(el('div','hint', t('api_ex_deb'))); pre(JSON.stringify({ action:'debate', a: e0 ? e0.name : 'A', b: (S.employees[1]||e0||{}).name || 'B', roleA:'موافق', roleB:'مخالف', topic:'آیا باید از میکروسرویس استفاده کنیم؟', rounds:3, judge: e0 ? e0.name : 'A', wait:true }, null, 2));
-  P.append(el('p','hint', t('api_wait')));
-  h('h3', t('emp_ids'));
-  pre([...S.employees.map(e=>`employee  ${e.id}  ${e.name}  (${e.type}${e.model?' '+e.model:''})`), ...S.chains.map(c=>`chain     ${c.id}  ${c.name}`)].join('\n') || '—');
-  h('h3', t('api_curl'));
-  pre(`curl -s -H "X-API-Key: ${K}" ${B}/api/n8n/status\n\ncurl -s -X POST ${B}/api/n8n/trigger \\\n  -H "X-API-Key: ${K}" -H "Content-Type: application/json" \\\n  -d '{"action":"employee","employee":"${e0 ? e0.name : 'NAME'}","input":"Say hello"}'`);
-  h('h3', t('api_outbound')); P.append(el('p','hint', t('api_out_hint'))); pre(S.settings.webhookUrl || '—');
-  pre(JSON.stringify({ source:'ai-team', event:'run.completed', runId:'run_xxx', mode:'single', title:'…', status:'done', output:'…', images:[`${B}/output/codex-123.png`], trigger:'n8n' }, null, 2));
+  if (S.newApiKey) card(g1, t('api_key'), t('api_key_once'), pre(S.newApiKey), rot);
+  else card(g1, t('api_key'), pre('••••••••  (LOCAL_API_KEY in .env)'), t('api_key_hidden'), rot);
+  card(g1, t('api_header'), pre(`X-API-Key: ${K}\nContent-Type: application/json`));
+  const eps = el('div', 'eps');
+  for (const [m, u] of [['POST', `${B}/api/n8n/trigger`], ['GET', `${B}/api/n8n/status`], ['GET', `${B}/api/n8n/runs/{runId}`]]) { const r = el('div','ep'); r.append(el('span','mth', m), el('code', null, u)); eps.append(r); }
+  card(g1, t('api_endpoints'), eps);
+  card(g1, t('api_n8n_cfg'), pre(`Method: POST\nURL: ${B}/api/n8n/trigger\nAuthentication: None  (or Generic → Header Auth: Name = X-API-Key, Value = ${K})\nSend Headers: ON → X-API-Key = ${K}\nSend Body: ON → Body Content Type: JSON → Specify Body: Using JSON\nOptions → Timeout: 600000`));
+
+  const e0 = S.employees[0], c0 = S.chains.find(c => /^[\x20-\x7E]+$/.test(c.name)) || { name: 'Feature Builder' }, mg = S.employees.find(e=>/مدیر|manager|lead/i.test(e.role||'')) || e0;
+  const g2 = section(t('api_samples'), t('api_wait'));
+  card(g2, t('api_ex_emp'), pre(JSON.stringify({ action:'employee', employee: e0 ? e0.name : 'EMPLOYEE_NAME_OR_ID', input:'Summarize README.md in one sentence', wait:true }, null, 2)));
+  card(g2, t('api_ex_wf'), pre(JSON.stringify({ action:'workflow', chain: c0.name, input:'{{ $json.text }}', wait:true }, null, 2)));
+  card(g2, t('api_ex_mgr'), pre(JSON.stringify({ action:'manager', manager: mg ? mg.name : 'MANAGER_NAME_OR_ID', goal:'Draft a three-step plan to speed up the landing page', maxSteps:6, wait:false }, null, 2)));
+  card(g2, t('api_ex_deb'), pre(JSON.stringify({ action:'debate', a: e0 ? e0.name : 'A', b: (S.employees[1]||e0||{}).name || 'B', roleA:'Pro', roleB:'Con', topic:'Should we split the API into microservices?', rounds:3, judge: e0 ? e0.name : 'JUDGE' }, null, 2)));
+
+  const g3 = section(t('api_sec_ref'), t('api_sec_ref_d'));
+  card(g3, t('api_curl'), pre(`curl -s -H "X-API-Key: ${K}" ${B}/api/n8n/status\n\ncurl -s -X POST ${B}/api/n8n/trigger \\\n  -H "X-API-Key: ${K}" -H "Content-Type: application/json" \\\n  -d '{"action":"employee","employee":"${e0 ? e0.name : 'NAME'}","input":"Say hello"}'`));
+  card(g3, t('api_outbound'), t('api_out_hint'), pre(S.settings.webhookUrl || '—'),
+    pre(JSON.stringify({ source:'ai-team', event:'run.completed', runId:'run_xxx', mode:'single', title:'…', status:'done', output:'…', images:[`${B}/output/codex-123.png`], trigger:'n8n' }, null, 2)));
+  card(g3, t('emp_ids'), pre([...S.employees.map(e=>`employee  ${e.id}  ${e.name}  (${e.type}${e.model?' '+e.model:''})`), ...S.chains.map(c=>`chain     ${c.id}  ${c.name}`)].join('\n') || '—')).classList.add('wide');
 }
 
 // ---------- boot ----------

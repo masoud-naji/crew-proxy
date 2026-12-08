@@ -1,5 +1,5 @@
 'use strict';
-// "My Team" — local multi-AI team panel. Zero external dependencies (Node >= 20).
+// CrewProxy — local multi-AI team panel. Zero external dependencies (Node >= 20).
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -485,15 +485,19 @@ async function runStep(run, emp, prompt, opts = {}) {
 
 // Rule put at the very start of every Gemini CLI prompt: the user's code lives on Windows, not on this
 // Linux server — so Gemini must not loop over file tools looking for it.
-const GEMINI_NO_FILES_RULE = 'فایل‌های کد پروژه روی سیستم ویندوز کاربر قرار دارند و در این سرور لینوکس نیستند. ' +
-  'مطلقاً از ابزارهای خواندن یا جستجوی فایل (read_file, list_directory, glob, grep) استفاده نکن و فقط بر اساس گزارش Notion ' +
-  'و محتوای فایل‌های ضمیمه‌شده در پرامپت، تحلیل و طراحی فنی را در یک پاسخ متنی بنویس.';
+const GEMINI_NO_FILES_RULE = 'The project\'s code files live on the user\'s own machine, not on this server. ' +
+  'Do NOT use file read or search tools (read_file, list_directory, glob, grep). Base your analysis and technical design only on ' +
+  'the Notion report and the attached file contents in this prompt, and answer in one text reply.';
+// Reply language: always the language of the user's request — master prompts written in another language must not change it.
+const LANG_RULE = '<language_rule>Always respond in the same language as the user\'s input prompt unless explicitly asked otherwise. ' +
+  'Instructions above may be written in another language; that does not change the language of your reply.</language_rule>';
 // Master prompts: Settings → Global Master Prompt (whole team) + employee → System / Master Prompt.
 function masterPrompt(emp) {
   const g = String(state.settings.globalPrompt || '').trim(), e = String(emp.systemPrompt || '').trim();
   const parts = [];
   if (g) parts.push(`<team_master_prompt>\n${g}\n</team_master_prompt>`);
   if (e) parts.push(`<employee_master_prompt for="${emp.name}">\n${e}\n</employee_master_prompt>`);
+  parts.push(LANG_RULE);
   return parts.join('\n\n');
 }
 // CLIs (Claude Code, Codex, Gemini): master prompts go at the start of the prompt
@@ -640,9 +644,9 @@ async function modeWorkflow(run, { steps, input, context, request, clientTools }
     if (i === toolIdx) { // the execution step: Continue's tools, then its tool_calls go back to the editor
       const emp2 = emp.type === 'gemini-image' ? (state.employees.find(e => e.type === 'claude') || emp) : emp;
       parts.push(`YOUR TASK — step ${i + 1} of ${steps.length} (execution with the editor's tools):\n${s.instruction || 'Apply the result in the editor.'}`);
-      sysMsg(run, 'sys_step', { n: i + 1, total: steps.length, name: emp2.name + ' 🛠' });
+      sysMsg(run, 'sys_step', { n: i + 1, total: steps.length, name: emp2.name + ' · tools' });
       const ctx = parts.join('\n\n');
-      const r = await clientToolTurn(run, emp2, clientTools, ctx, { label: `${i + 1}/${steps.length} 🛠`, signal: run.ctrl.signal });
+      const r = await clientToolTurn(run, emp2, clientTools, ctx, { label: `${i + 1}/${steps.length} · tools`, signal: run.ctrl.signal });
       run.toolResult = r; run.output = r.content || '';
       Object.defineProperty(run, 'toolSession', { value: { empId: emp2.id, context: ctx }, enumerable: false, configurable: true });
       if (i < steps.length - 1) sysMsg(run, 'sys_tool_skip', { n: steps.length - i - 1 });
@@ -738,7 +742,7 @@ function startRun(params, source = 'panel') {
   const att = attachBlock(params.attachments, sess);
   if (params.attachments && params.attachments.length && att.files.length === sess.length) throw httpErr(410, 'Attached file expired — please attach it again');
   if (att.files.length && !['single', 'workflow'].includes(mode)) throw httpErr(400, 'Files can be attached in Single and Workflow modes');
-  const attNote = att.files.map(f => `📎 ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
+  const attNote = att.files.map(f => `Attached: ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
   const title = params.title || params.input || (att.files[0] && att.files[0].name) || params.goal || params.topic || mode;
   const run = newRun({ mode, title, source, useMemory: params.useMemory });
   // repo structure: the active project's own repo + any project named in the request → every step's prompt
@@ -763,8 +767,10 @@ function startRun(params, source = 'panel') {
 }
 
 // ---------- memory summary ----------
-async function summarize(text) {
-  const lang = state.settings.lang === 'en' ? 'English' : 'Persian (Farsi)';
+// language of a text: Persian when Arabic-script letters dominate the Latin ones, else English
+const langOf = (t) => { const s = String(t || ''); const fa = (s.match(/[\u0600-\u06FF]/g) || []).length, en = (s.match(/[A-Za-z]/g) || []).length; return fa > en ? 'fa' : 'en'; };
+async function summarize(text, request) {
+  const lang = langOf(request || text) === 'fa' ? 'Persian (Farsi)' : 'English'; // the language of the run's request, not the UI language
   const prompt = `Summarize the following team run in EXACTLY 5 short lines in ${lang}. Lines 1-4: what was asked, what was done, the key result/decisions. Line 5 must start with "${lang.startsWith('P') ? 'قدم بعدی:' : 'Next step:'}". No intro, no markdown headings.\n\n"""\n${text.slice(0, 12000)}\n"""`;
   const s = state.settings.summarizer || {};
   const order = [s, ...(state.settings.localFallback ? [{ type: 'ollama' }] : []), { type: 'gemini', model: 'gemini-3.5-flash-lite' }];
@@ -786,7 +792,7 @@ async function commitMemory(run) {
   const transcript = run.messages.filter(m => m.kind !== 'system').map(m => `[${m.name || 'user'}]: ${m.text}`).join('\n\n');
   if (!transcript.trim()) throw httpErr(400, 'Run is empty');
   broadcast('memory.busy', { runId: run.id, projectId: run.projectId });
-  const sum = await summarize(`Title: ${run.title}\nMode: ${run.mode}\n\n${transcript}`);
+  const sum = await summarize(`Title: ${run.title}\nMode: ${run.mode}\n\n${transcript}`, (run.messages.find(m => m.kind === 'user') || {}).text || run.title);
   const stamp = new Date().toLocaleString('sv-SE', { hour12: false }).slice(0, 16);
   const entry = `\n### ${stamp} — ${run.title.replace(/\n/g, ' ').slice(0, 80)} (${run.mode})\n${sum.text}\n`;
   fs.appendFileSync(proj(run.projectId).paths.memory, entry, 'utf8');
@@ -797,7 +803,9 @@ async function commitMemory(run) {
 }
 
 // ---------- OpenAI-compatible API (Continue / VS Code) ----------
-const OAI_MODEL = 'my-ai-team-manager';
+// Older Continue configs send the previous id "my-ai-team-manager": every model that isn't "chain:<name>"
+// goes to the manager, so it keeps working without being listed in /v1/models.
+const OAI_MODEL = 'crew-proxy-manager';
 function partText(c) {
   if (typeof c === 'string') return c;
   if (Array.isArray(c)) return c.map(p => p && (p.type === 'image_url' ? '[image]' : p.text || '')).filter(Boolean).join('\n');
@@ -1027,9 +1035,9 @@ async function jsonToolCall(emp, ct, context, signal) { // Codex / Gemini CLI: s
   return { content: String(j.content || ''), tool_calls: toOaiCalls(j.tool_calls, toolDefs) };
 }
 // one tool-step turn (initial or follow-up), shown in the panel; falls back to the Claude executor
-async function clientToolTurn(run, emp, ct, context, { label = '🛠 client tools', signal } = {}) {
+async function clientToolTurn(run, emp, ct, context, { label = 'client tools', signal } = {}) {
   const m = run ? addMsg(run, { kind: 'agent', employeeId: emp.id, name: emp.name, role: emp.role, type: emp.type, model: emp.model || '', label }) : null;
-  const show = (r, by) => { if (!m) return; const t = (r.content ? r.content.trim() + '\n\n' : '') + (r.tool_calls.length ? `🛠 tool_calls → Continue:\n${r.tool_calls.map(c => `- ${c.function.name}(${c.function.arguments.slice(0, 160)})`).join('\n')}` : '✓ done (no tool calls)') + (by ? `\n\n(via ${by})` : '');
+  const show = (r, by) => { if (!m) return; const t = (r.content ? r.content.trim() + '\n\n' : '') + (r.tool_calls.length ? `tool_calls → Continue:\n${r.tool_calls.map(c => `- ${c.function.name}(${c.function.arguments.slice(0, 160)})`).join('\n')}` : '✓ done (no tool calls)') + (by ? `\n\n(via ${by})` : '');
     m.text = t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); endMsg(run, m); };
   setEmpStatus(emp, 'working');
   try {
@@ -1190,7 +1198,7 @@ function writeNotionCache(name, report, fetchedAt = now()) {
   const written = [`data/notion-cache/${notionSlug(name)}.json`];
   for (const f of repoNotionFiles(name)) {
     try {
-      const d = readJson(f, null) || {}; d.version = 1; d.note = 'Notion cache written by the My Team panel — local source of truth; refresh with "Sync Notion".';
+      const d = readJson(f, null) || {}; d.version = 1; d.note = 'Notion cache written by the CrewProxy panel — local source of truth; refresh with "Sync Notion".';
       const ps = d.projects && typeof d.projects === 'object' ? d.projects : {};
       for (const k of Object.keys(ps)) if (k.toLowerCase() === String(name).toLowerCase()) delete ps[k];
       ps[name] = entry; d.projects = ps; d.updatedAt = now();
@@ -1215,6 +1223,12 @@ function listNotionCache() {
   }
   return [...out.values()];
 }
+// What the Settings page shows about Notion: is the n8n endpoint set up (host only, never the URL or token), is it switched off, how many caches exist.
+function notionInfo() {
+  let host = ''; try { host = NOTION_URL ? new URL(NOTION_URL).host : ''; } catch {}
+  let cached = 0; try { cached = fs.readdirSync(NOTION_CACHE_DIR).filter(f => f.endsWith('.json')).length; } catch {}
+  return { configured: !!(NOTION_URL && ENV.N8N_AUTOMATION_TOKEN), urlSet: !!NOTION_URL, tokenSet: !!ENV.N8N_AUTOMATION_TOKEN, host, knownProjects: KNOWN_PROJECTS.length, cached, off: !!state.settings.notionOff };
+}
 function deleteNotionCache(name) {
   try { fs.unlinkSync(path.join(NOTION_CACHE_DIR, notionSlug(name) + '.json')); } catch {}
   for (const f of repoNotionFiles(name)) {
@@ -1227,6 +1241,7 @@ function deleteNotionCache(name) {
 const notionTag = (name, report, attrs) => `<live_notion_status project="${String(name).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c])}"${attrs}>\n${String(report).slice(0, 20000).trim()}\n</live_notion_status>\n\n`;
 // → { names, text, items: [{ name, status: cache|synced|saved|new|pending|sync_failed, summary, source, fetchedAt }] }
 async function notionContext(msgs) {
+  if (state.settings.notionOff) return { text: '', names: [], items: [] }; // Settings → "Use Notion reports" unticked
   const last = lastUserText(msgs);
   const sync = SYNC_NOTION_RE.test(last), save = SAVE_NOTION_RE.test(last);
   let names = projectNames(msgs);
@@ -1345,7 +1360,7 @@ function notionNote(items) {
   for (const it of items || []) {
     if (it.status === 'new' || it.status === 'pending') lines.push(`📋 **Notion — ${it.name}** (first fetch, not cached yet): ${it.summary}\n` +
       `Do you want me to save this Notion cache to the project so I reuse it from now on? Reply **Save Notion cache** (or press Save in the panel). Until then each new request reuses this fetched copy.`);
-    else if (it.status === 'saved') lines.push(`✅ Notion cache for **${it.name}** saved (${it.source}). From now on it is reused without querying Notion; say **Sync Notion** to refresh it.`);
+    else if (it.status === 'saved') lines.push(`✓ Notion cache for **${it.name}** saved (${it.source}). From now on it is reused without querying Notion; say **Sync Notion** to refresh it.`);
     else if (it.status === 'synced') lines.push(`🔄 Notion re-fetched for **${it.name}**; both cache copies overwritten (${it.source}).`);
     else if (it.status === 'sync_failed') lines.push(`⚠ Sync Notion failed for **${it.name}** (Notion/n8n unreachable) — the existing cache from ${it.fetchedAt || '?'} was used.`);
   }
@@ -1439,7 +1454,7 @@ async function oaiChat(req, res) {
     if (!emp) out.error = 'tool step employee not found';
     else {
       const prevRun = sess.runId ? allRuns().find(r => r.id === sess.runId) : null;
-      try { const r = await clientToolTurn(prevRun, emp, { messages: msgs, tools, tool_choice: b.tool_choice }, sess.context, { label: '🛠 ↻ tool results', signal: agentCtrl.signal });
+      try { const r = await clientToolTurn(prevRun, emp, { messages: msgs, tools, tool_choice: b.tool_choice }, sess.context, { label: '↻ tool results', signal: agentCtrl.signal });
         out.content = r.content; out.tool_calls = r.tool_calls; saveToolSession(sKey, sess); }
       catch (e) { out.error = e.code === 'stopped' ? 'stopped' : `tool step: ${e.message}`; }
     }
@@ -1797,8 +1812,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/v1/models' || p === '/v1/chat/completions') {
       checkKey(req);
       if (M === 'GET' && p === '/v1/models') return send(res, 200, { object: 'list', data: [
-        { id: OAI_MODEL, object: 'model', created: 1764806400, owned_by: 'ai-team' },
-        ...state.chains.map(c => ({ id: `chain:${c.name}`, object: 'model', created: 1764806400, owned_by: 'ai-team' })),
+        { id: OAI_MODEL, object: 'model', created: 1764806400, owned_by: 'crew-proxy' },
+        ...state.chains.map(c => ({ id: `chain:${c.name}`, object: 'model', created: 1764806400, owned_by: 'crew-proxy' })),
       ] });
       if (M === 'POST' && p === '/v1/chat/completions') return await oaiChat(req, res);
       throw httpErr(405, 'method not allowed');
@@ -1810,7 +1825,7 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
     }
     if (M === 'GET' && p === '/api/state') return send(res, 200, {
-      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, providers: state.providers.map(publicProvider), providerCatalog: catalog.publicCatalog(), webhookSecretSet: !!ENV.WEBHOOK_SECRET, setupCompleted: state.setupCompleted !== false, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
+      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, providers: state.providers.map(publicProvider), providerCatalog: catalog.publicCatalog(), webhookSecretSet: !!ENV.WEBHOOK_SECRET, notion: notionInfo(), setupCompleted: state.setupCompleted !== false, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
       warnings: costWarnings(), types: Object.values(CONNECTORS).map(c => ({ type: c.type, label: c.label, defaultModel: c.defaultModel })), running: [...active.keys()] });
     // ---- provider connections ----
     if (M === 'GET' && p === '/api/providers/catalog') return send(res, 200, { presets: catalog.publicCatalog() });
@@ -1899,7 +1914,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       for (const k of ['lang', 'ollamaUrl', 'webhookUrl']) if (typeof b[k] === 'string') state.settings[k] = b[k].trim();
       if (typeof b.globalPrompt === 'string') { if (b.globalPrompt.length > 20000) throw httpErr(400, 'Global prompt is too long (max 20000 chars)'); state.settings.globalPrompt = b.globalPrompt.trim(); }
-      for (const k of ['useMemory', 'autoMemory', 'localFallback', 'webhookLegacyFailed']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
+      for (const k of ['useMemory', 'autoMemory', 'localFallback', 'webhookLegacyFailed', 'notionOff']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
       if (Array.isArray(b.webhookEvents)) state.settings.webhookEvents = WEBHOOK_EVENTS.filter(e => b.webhookEvents.includes(e));
       if (Array.isArray(b.fallbackOrder)) state.settings.fallbackOrder = [...new Set(b.fallbackOrder.map(String))].filter(id => state.employees.some(e => e.id === id)).slice(0, 20);
       let newSecret; // signing secret: "generate" → new random secret (returned once), "" → signing off
@@ -1970,6 +1985,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, status: r.status, diff: r.diff, files: r.data.stats.files, ms: r.data.scanMs });
     }
     if (M === 'DELETE' && p === '/api/structure') { const name = String((await readBody(req)).name || '').trim(); if (!name) throw httpErr(400, 'name required'); deleteStructure(name); return send(res, 200, { ok: true }); }
+    if (M === 'DELETE' && p === '/api/notion-cache/all') { // "Clear all Notion caches": panel copies + docs/notion_cache.json entries; repo structure snapshots stay
+      const names = listNotionCache().filter(it => it.status === 'cached' || it.status === 'pending').map(it => it.name);
+      for (const n of names) deleteNotionCache(n);
+      return send(res, 200, { cleared: names.length, notion: notionInfo() });
+    }
     if (M === 'DELETE' && p === '/api/notion-cache') { const name = String((await readBody(req)).name || '').trim(); if (!name) throw httpErr(400, 'name required'); deleteNotionCache(name); return send(res, 200, { ok: true }); }
     // ---- projects / workspaces ----
     if (p === '/api/projects' && M === 'GET') return send(res, 200, projectsInfo());
@@ -2028,7 +2048,7 @@ const server = http.createServer(async (req, res) => {
       const k = crypto.randomBytes(24).toString('hex'); setEnvVar('LOCAL_API_KEY', k); API_KEY = k; log('LOCAL_API_KEY rotated');
       return send(res, 200, { apiKey: k });
     }
-    if (M === 'POST' && p === '/api/webhook/test') return send(res, 200, await postWebhook({ event: 'test', message: 'Hello from My Team' }));
+    if (M === 'POST' && p === '/api/webhook/test') return send(res, 200, await postWebhook({ event: 'test', message: 'Hello from CrewProxy' }));
     throw httpErr(404, 'not found');
   } catch (e) {
     if (!res.headersSent) send(res, e.status || 500, { error: e.message });
@@ -2049,7 +2069,7 @@ async function refineStarterModels(list) {
 }
 server.listen(PORT, HOST, () => {
   if (SEEDED && SEEDED.endpoint === 'ollama') refineStarterModels(SEEDED.employees);
-  log(`My Team panel on ${HOST}:${PORT} → ${baseUrl()}${LOCAL_ONLY ? ' (local only; set HOST=0.0.0.0 for LAN access)' : ''}`);
+  log(`CrewProxy panel on ${HOST}:${PORT} → ${baseUrl()}${LOCAL_ONLY ? ' (local only; set HOST=0.0.0.0 for LAN access)' : ''}`);
   if (ADMIN_GENERATED) log(`\n==================================================\n  First boot: web UI password generated\n  ADMIN_PASSWORD=${ENV.ADMIN_PASSWORD}\n  (stored in ${ADMIN_WHERE}; set ADMIN_PASSWORD in .env and restart to change it)\n==================================================`);
   log(`data: ${DATA_DIR} · agents work in: ${WORKDIR}`);
   log('bins', JSON.stringify(state.settings.bins));

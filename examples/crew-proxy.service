@@ -1,4 +1,4 @@
-# My Team panel as a systemd *user* service.
+# CrewProxy panel as a systemd *user* service.
 #
 #   1. Put the code in ~/crew-proxy   (or edit the paths below, e.g. /opt/crew-proxy for a system-wide install)
 #   2. cp examples/crew-proxy.service ~/.config/systemd/user/crew-proxy.service
@@ -8,7 +8,7 @@
 #
 # Configuration lives in ~/crew-proxy/.env (see .env.example) — HOST, PORT, DATA_DIR, ADMIN_PASSWORD, …
 [Unit]
-Description=My Team (AI crew panel)
+Description=CrewProxy (AI crew panel)
 After=network-online.target
 Wants=network-online.target
 # If Ollama runs as a service on this machine, start after it:

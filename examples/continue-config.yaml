@@ -1,16 +1,16 @@
 # ~/.continue/config.yaml — connect the Continue extension (VS Code / JetBrains) or the Continue CLI (`cn`)
-# to a My Team panel. Replace the two placeholders:
+# to a CrewProxy panel. Replace the two placeholders:
 #   http://YOUR-PANEL-HOST:3131  → the panel address (127.0.0.1 on the same machine, its LAN IP otherwise)
 #   YOUR_API_KEY                 → LOCAL_API_KEY from the panel's .env (or create one in the n8n / API tab)
 # The setup wizard (Settings → "Open setup guide") generates this file with your address and workflows filled in.
-name: My Team
+name: CrewProxy
 version: 1.0.0
 schema: v1
 models:
   # The manager: plans the task and delegates it to the employees.
-  - name: "My Team (manager)"
+  - name: "CrewProxy · manager"
     provider: openai
-    model: my-ai-team-manager
+    model: crew-proxy-manager
     apiBase: http://YOUR-PANEL-HOST:3131/v1
     apiKey: YOUR_API_KEY
     roles: [chat, edit, apply]
@@ -20,7 +20,7 @@ models:
 
   # Every saved workflow is available as "chain:<workflow name>".
   # With tool use on, the workflow's 🛠 step edits files in your editor through Continue's tools.
-  - name: "⛓ Feature Builder"
+  - name: "CrewProxy · Feature Builder"
     provider: openai
     model: "chain:Feature Builder"
     apiBase: http://YOUR-PANEL-HOST:3131/v1
@@ -30,7 +30,7 @@ models:
     requestOptions:
       timeout: 3600
 
-  - name: "⛓ Code Review Pipeline"
+  - name: "CrewProxy · Code Review Pipeline"
     provider: openai
     model: "chain:Code Review Pipeline"
     apiBase: http://YOUR-PANEL-HOST:3131/v1
