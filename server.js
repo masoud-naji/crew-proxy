@@ -1620,7 +1620,7 @@ const sign = (body) => crypto.createHmac('sha256', sessKey()).update(body).diges
 function makeSession() { const body = `${Date.now() + SESSION_DAYS * 864e5}.${crypto.randomBytes(9).toString('base64url')}`; return `${body}.${sign(body)}`; }
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 function validSession(tok) { const m = String(tok || '').match(/^(\d+)\.([\w-]+)\.([\w-]+)$/); return !!m && Number(m[1]) > Date.now() && safeEq(m[3], sign(`${m[1]}.${m[2]}`)); }
-function cookieOf(req, name) { for (const c of String(req.headers.cookie || '').split(';')) { const i = c.indexOf('='); if (i > 0 && c.slice(0, i).trim() === name) return decodeURIComponent(c.slice(i + 1).trim()); } return ''; }
+function cookieOf(req, name) { for (const c of String(req.headers.cookie || '').split(';')) { const i = c.indexOf('='); if (i > 0 && c.slice(0, i).trim() === name) { try { return decodeURIComponent(c.slice(i + 1).trim()); } catch { return ''; } } } return ''; } // malformed %-encoding = no cookie
 function hasApiKey(req) { const h = req.headers['x-api-key'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, ''); return !!h && safeEq(h, API_KEY); }
 const authed = (req) => validSession(cookieOf(req, SESSION_COOKIE)) || hasApiKey(req);
 const sessionCookie = (tok, maxAge) => `${SESSION_COOKIE}=${tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
