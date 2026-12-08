@@ -3,10 +3,10 @@
 #   1. Put the code in ~/crew-proxy   (or edit the paths below, e.g. /opt/crew-proxy for a system-wide install)
 #   2. cp examples/crew-proxy.service ~/.config/systemd/user/crew-proxy.service
 #   3. systemctl --user daemon-reload && systemctl --user enable --now crew-proxy
-#   4. journalctl --user -u crew-proxy   → shows the generated login password on first boot
+#   4. journalctl --user -u crew-proxy   -> shows the generated login password on first boot
 #   Keep it running after logout:  sudo loginctl enable-linger $USER
 #
-# Configuration lives in ~/crew-proxy/.env (see .env.example) — HOST, PORT, DATA_DIR, ADMIN_PASSWORD, …
+# Configuration lives in ~/crew-proxy/.env (see .env.example) - HOST, PORT, DATA_DIR, ADMIN_PASSWORD, ...
 [Unit]
 Description=CrewProxy (AI crew panel)
 After=network-online.target

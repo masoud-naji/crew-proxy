@@ -1,8 +1,8 @@
-# ~/.continue/config.yaml — connect the Continue extension (VS Code / JetBrains) or the Continue CLI (`cn`)
+# ~/.continue/config.yaml - connect the Continue extension (VS Code / JetBrains) or the Continue CLI (`cn`)
 # to a CrewProxy panel. Replace the two placeholders:
-#   http://YOUR-PANEL-HOST:3131  → the panel address (127.0.0.1 on the same machine, its LAN IP otherwise)
-#   YOUR_API_KEY                 → LOCAL_API_KEY from the panel's .env (or create one in the n8n / API tab)
-# The setup wizard (Settings → "Open setup guide") generates this file with your address and workflows filled in.
+#   http://YOUR-PANEL-HOST:3131  -> the panel address (127.0.0.1 on the same machine, its LAN IP otherwise)
+#   YOUR_API_KEY                 -> LOCAL_API_KEY from the panel's .env (or create one in the n8n / API tab)
+# The setup wizard (Settings -> "Open setup guide") generates this file with your address and workflows filled in.
 name: CrewProxy
 version: 1.0.0
 schema: v1
