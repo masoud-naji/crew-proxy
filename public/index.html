@@ -230,6 +230,16 @@ aside.rail+.vres{cursor:default;pointer-events:none}
 .lbox button{padding:9px}
 .lbox .lerr{min-height:18px;color:var(--err);font-size:12px}
 #logoutBtn{font-size:12px;padding:5px 9px}
+/* providers + ordered lists */
+.pvrow{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--p2);padding:5px 6px 5px 10px;margin-bottom:3px;font-size:13px}
+.pvrow b{min-width:90px}.pvrow .pi{flex:1;min-width:0;color:var(--mu);font-size:11px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvrow .r,.oe-row .r{font-size:11px;direction:ltr;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}.r.ok{color:var(--ok)}.r.rl{color:var(--gold)}.r.err{color:var(--err)}
+.pv-models{display:flex;flex-wrap:wrap;gap:3px;max-height:150px;overflow:auto;margin-top:6px}.pv-models span{font-size:11px;border:1px solid var(--line2);padding:1px 6px;direction:ltr;font-family:var(--mono,monospace)}
+.oe-row{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--p2);padding:3px 4px 3px 9px;margin-bottom:3px;font-size:13px}
+.oe-row .n{font-weight:700;min-width:110px}.oe-row .m{flex:1;min-width:0;color:var(--mu);font-size:11px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oe-row button{padding:1px 7px}.oe-add{margin-top:3px;width:auto;min-width:220px}
+details.adv summary{cursor:pointer;color:var(--mu);font-size:12px;margin-top:8px}
+.hk-ev{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 4px}
 /* first-run setup wizard */
 #setupModal .dlg{width:680px;max-height:92vh;overflow:auto;padding:0}
 .sw-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
@@ -382,6 +392,11 @@ aside.rail+.vres{cursor:default;pointer-events:none}
 <section class="view" id="settings"><div class="page">
   <h2 data-i18n="tab_settings"></h2>
   <div class="box">
+    <div class="row"><label style="margin:0" data-i18n="prov_title"></label><button class="auto sm" id="provAdd" data-i18n="prov_add"></button></div>
+    <div class="hint" data-i18n="prov_hint" style="margin:4px 0 8px"></div>
+    <div id="provList"></div>
+  </div>
+  <div class="box">
     <label data-i18n="ollama_url"></label>
     <div class="row"><input type="url" id="setOllama" class="mono"><button class="auto" id="testOllama" data-i18n="test"></button></div>
     <div class="hint" id="ollamaRes"></div>
@@ -390,6 +405,10 @@ aside.rail+.vres{cursor:default;pointer-events:none}
     <label data-i18n="webhook_url"></label>
     <div class="row"><input type="url" id="setHook" class="mono"><button class="auto" id="testHook" data-i18n="test"></button></div>
     <div class="hint" id="hookRes"></div>
+    <div class="hk-ev" id="hookEvents"></div>
+    <label class="chk"><input type="checkbox" id="hookLegacy"><span data-i18n="hook_legacy"></span></label>
+    <div class="row" style="justify-content:flex-start;margin-top:8px;gap:6px"><span class="hint" id="hookSecretState" style="flex:1"></span><button class="auto sm" id="hookSecretGen"></button><button class="auto sm danger" id="hookSecretOff" data-i18n="hook_secret_off"></button></div>
+    <div class="hint" data-i18n="hook_sign_hint"></div>
   </div>
   <div class="box">
     <label data-i18n="summarizer"></label>
@@ -400,6 +419,9 @@ aside.rail+.vres{cursor:default;pointer-events:none}
     <label data-i18n="fb_title"></label>
     <label class="chk"><input type="checkbox" id="localFb"><span data-i18n="fb_local"></span></label>
     <div class="hint" data-i18n="fb_hint"></div>
+    <label data-i18n="fb_global"></label>
+    <div id="fbGlobal"></div>
+    <div class="hint" data-i18n="fb_global_hint"></div>
   </div>
   <div class="box">
     <div class="row"><label style="margin:0" data-i18n="nc_title"></label><button class="auto sm" id="ncReload" data-i18n="reload"></button></div>
@@ -443,6 +465,25 @@ aside.rail+.vres{cursor:default;pointer-events:none}
   <div class="sw-body" id="swBody"></div>
   <div class="sw-foot"><button class="sm" id="swSkip"></button><span class="sp"></span><button id="swBack"></button><button class="pri" id="swNext"></button></div>
 </div></div>
+<div class="modal" id="provModal"><div class="dlg" style="width:600px">
+  <h3 id="provDlgTitle"></h3>
+  <label data-i18n="prov_preset"></label>
+  <select id="pvPreset"></select>
+  <div class="hint" id="pvPresetHint"></div>
+  <div class="grid2">
+    <div><label data-i18n="prov_name"></label><input type="text" id="pvName" maxlength="60"></div>
+    <div><label>Base URL</label><input type="url" id="pvBase" class="mono"></div>
+  </div>
+  <label>API Key <span class="hint" id="pvKeyOpt"></span></label>
+  <textarea id="pvKey" class="mono" spellcheck="false" autocomplete="off" style="min-height:50px" data-i18n-ph="ph_keys"></textarea>
+  <div class="hint" id="pvKeyHint"></div>
+  <details class="adv"><summary data-i18n="prov_auth"></summary>
+    <div class="row" style="margin-top:6px"><select id="pvAuth" class="auto" style="width:220px"></select><input type="text" id="pvAuthName" class="mono" placeholder="x-api-key / key"></div>
+  </details>
+  <div class="row" style="justify-content:flex-start;margin-top:10px;gap:8px"><button class="auto" id="pvFetch" data-i18n="prov_fetch"></button><span class="hint" id="pvRes"></span></div>
+  <div class="pv-models" id="pvModels"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><div></div><button class="auto" id="pvCancel" data-i18n="cancel"></button><button class="pri auto" id="pvSave" data-i18n="save"></button></div>
+</div></div>
 <div class="modal" id="empModal"><div class="dlg">
   <h3 id="empDlgTitle"></h3>
   <label data-i18n="step1_type"></label>
@@ -457,6 +498,11 @@ aside.rail+.vres{cursor:default;pointer-events:none}
     <textarea id="empKeys" class="mono" spellcheck="false" autocomplete="off" style="min-height:58px" data-i18n-ph="ph_keys"></textarea>
     <div class="hint" id="keysHint"></div>
   </div>
+  <div id="provBox" style="display:none">
+    <label data-i18n="prov_pick"></label>
+    <div class="row"><select id="empProv"></select><button class="auto sm" id="empProvNew" data-i18n="prov_add"></button></div>
+    <div class="hint" id="provHint"></div>
+  </div>
   <label data-i18n="step2_model"></label>
   <select id="empModel"></select>
   <input type="text" id="empModelCustom" class="mono" data-i18n-ph="ph_custom_model" style="margin-top:4px;display:none">
@@ -468,6 +514,10 @@ aside.rail+.vres{cursor:default;pointer-events:none}
   <label data-i18n="emp_sys_label"></label>
   <textarea id="empSys" spellcheck="false" style="min-height:120px" data-i18n-ph="ph_emp_sys"></textarea>
   <div class="hint" data-i18n="emp_sys_hint"></div>
+  <label data-i18n="fb_emp"></label>
+  <select id="empFbMode" class="auto" style="width:260px"></select>
+  <div id="empFbList" style="margin-top:6px"></div>
+  <div class="hint" id="empFbHint"></div>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><div></div><button class="auto" id="empCancel" data-i18n="cancel"></button><button class="pri auto" id="empSave" data-i18n="save"></button></div>
 </div></div>
 <!-- Project name dialog -->
@@ -495,7 +545,7 @@ aside.rail+.vres{cursor:default;pointer-events:none}
 const I18N = {
 fa: {
   app_title:'تیم من', tab_room:'اتاق کار', tab_memory:'حافظه پروژه', tab_settings:'تنظیمات', tab_api:'اتصال به n8n / API',
-  team:'کارمندها', setup_title:'راه‌اندازی تیم من', setup_s1:'زبان', setup_s2:'تیم', setup_s3:'اتصال VS Code', setup_welcome:'خوش آمدید 👋', setup_lang_hint:'زبان رابط کاربری را انتخاب کنید (بعداً هم از دکمهٔ FA / EN بالای صفحه قابل تغییر است).', setup_s1_more:'در قدم‌های بعد تیم آماده را تست می‌کنید و تنظیمات Continue را برای VS Code کپی می‌کنید. هر وقت خواستید این راهنما از تنظیمات دوباره باز می‌شود.', setup_team_hint:'این کارمندها خودکار ساخته شدند: ابزارهای CLI نصب‌شده (Claude / Codex / Gemini) و سه نقش Architect / Coder / Reviewer. هرکدام را تست کنید؛ کلیدها و مدل‌ها را بعداً با «ویرایش» در نوار کارمندها تغییر دهید.', setup_empty:'هنوز کارمندی ندارید — «بازگردانی قالب‌های آماده» تیم شروع را می‌سازد.', setup_ollama:'آدرس سرور Ollama / OpenAI-compatible پیش‌فرض', setup_keys_hint:'کلید NVIDIA یا هر API سازگار با OpenAI را در تنظیمات یا فایل ‎.env وارد کنید (راهنما: ‎.env.example).', setup_cont_hint:'این متن را در فایل ‎~/.continue/config.yaml قرار دهید. هر زنجیره (Workflow) به‌صورت یک مدل جدا در Continue دیده می‌شود.', setup_key_btn:'ساخت کلید API برای این تنظیمات', setup_key_hint:'به‌جای YOUR_API_KEY کلید API را بگذارید (LOCAL_API_KEY در ‎.env سرور) یا با دکمهٔ بالا یک کلید جدید بسازید.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  سپس  cn --config ~/.continue/config.yaml', setup_next:'بعدی', setup_back:'قبلی', setup_finish:'پایان', setup_skip:'رد کردن', setup_open:'باز کردن راهنمای راه‌اندازی', tpl_title:'قالب‌های آماده (تیم شروع)', tpl_hint:'کارمندهای آماده (CLIهای نصب‌شده + Architect / Coder / Reviewer) و دو زنجیرهٔ «Feature Builder» و «Code Review Pipeline» را دوباره می‌سازد. فقط موارد قالبی قبلی جایگزین می‌شوند؛ کارمندها و زنجیره‌های خودتان دست نمی‌خورند.', reset_tpl:'بازگردانی قالب‌های آماده', reset_tpl_confirm:'قالب‌های آماده دوباره ساخته شوند؟ کارمندها و زنجیره‌های قالبی قبلی (که ویرایششان نکرده‌اید) جایگزین می‌شوند؛ موارد خودتان دست نمی‌خورد.', reset_tpl_done:'{e} کارمند و {c} زنجیرهٔ آماده ساخته شد', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'⚠️ کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
+  team:'کارمندها', prov_name:'نام', prov_title:'ارائه‌دهنده‌ها (Providers)', prov_add:'+ افزودن ارائه‌دهنده', prov_edit:'ویرایش ارائه‌دهنده', prov_hint:'اتصال‌های نام‌دار به Ollama، LM Studio، OpenAI، Anthropic، OpenRouter، NVIDIA و… — کلیدها رمزنگاری‌شده روی سرور می‌مانند و هرگز کامل به مرورگر برنمی‌گردند. کارمند نوع «Provider (API)» یکی از این‌ها و یکی از مدل‌هایش را انتخاب می‌کند.', prov_empty:'هنوز ارائه‌دهنده‌ای اضافه نشده.', prov_none:'اول یک ارائه‌دهنده در تنظیمات اضافه کنید (دکمهٔ «+ افزودن ارائه‌دهنده»).', prov_pick:'ارائه‌دهنده', prov_preset:'نوع (پیش‌تنظیم)', prov_g_free:'رایگان / محلی', prov_g_paid:'ابری / پولی', prov_auth:'احراز هویت (پیشرفته)', prov_auth_preset:'پیش‌فرض همین نوع', prov_auth_header:'هدر سفارشی (نام هدر ←)', prov_auth_query:'پارامتر URL (نام پارامتر ←)', prov_auth_none:'بدون کلید', prov_fetch:'دریافت مدل‌ها', prov_used:'استفاده در: {n}', prov_nokey:'کلید ندارد', prov_del:'حذف ارائه‌دهنده', prov_del_confirm:'ارائه‌دهندهٔ «{n}» و کلیدش حذف شود؟', prov_envkey:'بدون کلید، از {k} در ‎.env استفاده می‌شود.', fb_global:'ترتیب پشتیبان سراسری', fb_global_hint:'خالی = ترتیب خودکار بر اساس نوع کارمند. اگر پر باشد، وقتی کارمندی خطا بدهد (سهمیه، قطعی، پاسخ ناقص) این‌ها به ترتیب امتحان می‌شوند — مگر کارمند ترتیب خودش را داشته باشد. مدل‌های محلی فقط وقتی گزینهٔ بالا روشن است.', fb_emp:'پشتیبان‌ها (Fallback)', fb_mode_auto:'سراسری / خودکار', fb_mode_custom:'ترتیب مخصوص این کارمند', fb_mode_none:'بدون پشتیبان', fb_mode_auto_hint:'ترتیب سراسری تنظیمات، یا اگر خالی است ترتیب خودکار.', fb_mode_custom_hint:'این کارمندها به همین ترتیب جایگزین می‌شوند.', fb_mode_none_hint:'خطای این کارمند مستقیم نشان داده می‌شود.', fb_add:'+ افزودن پشتیبان…', fb_local_tag:'محلی', fb_local_off:'(فعلاً رد می‌شود: fallback محلی خاموش است)', fb_now:'الان: {list} ({mode})', fb_nobody:'هیچ‌کس', fb_src_auto:'خودکار', fb_src_global:'سراسری', fb_src_employee:'مخصوص کارمند', fb_src_none:'خاموش', hook_legacy:'اجراهای ناموفق با نام رویداد قدیمی run.completed فرستاده شوند (سازگاری با Workflowهای قبلی n8n)', hook_signed:'🔒 امضای HMAC روشن است (X-Webhook-Signature).', hook_unsigned:'امضا خاموش است.', hook_secret_gen:'ساخت کلید امضا', hook_secret_rotate:'کلید امضای جدید', hook_secret_off:'خاموش کردن امضا', hook_secret_rotate_confirm:'کلید امضای جدید ساخته شود؟ n8n تا وقتی کلید جدید را نگذارید امضا را رد می‌کند.', hook_secret_off_confirm:'امضای وب‌هوک خاموش شود؟', hook_secret_once:'این کلید فقط یک بار نشان داده می‌شود (در کلیپ‌بورد هم کپی شد):', hook_sign_hint:'رویدادها فقط برای موارد تیک‌خورده فرستاده می‌شوند. با کلید امضا: X-Webhook-Timestamp و X-Webhook-Signature = sha256=HMAC_SHA256(کلید, "<timestamp>.<body>") — نمونهٔ بررسی در README.', setup_title:'راه‌اندازی تیم من', setup_s1:'زبان', setup_s2:'تیم', setup_s3:'اتصال VS Code', setup_welcome:'خوش آمدید 👋', setup_lang_hint:'زبان رابط کاربری را انتخاب کنید (بعداً هم از دکمهٔ FA / EN بالای صفحه قابل تغییر است).', setup_s1_more:'در قدم‌های بعد تیم آماده را تست می‌کنید و تنظیمات Continue را برای VS Code کپی می‌کنید. هر وقت خواستید این راهنما از تنظیمات دوباره باز می‌شود.', setup_team_hint:'این کارمندها خودکار ساخته شدند: ابزارهای CLI نصب‌شده (Claude / Codex / Gemini) و سه نقش Architect / Coder / Reviewer. هرکدام را تست کنید؛ کلیدها و مدل‌ها را بعداً با «ویرایش» در نوار کارمندها تغییر دهید.', setup_empty:'هنوز کارمندی ندارید — «بازگردانی قالب‌های آماده» تیم شروع را می‌سازد.', setup_ollama:'آدرس سرور Ollama / OpenAI-compatible پیش‌فرض', setup_keys_hint:'کلید NVIDIA یا هر API سازگار با OpenAI را در تنظیمات یا فایل ‎.env وارد کنید (راهنما: ‎.env.example).', setup_cont_hint:'این متن را در فایل ‎~/.continue/config.yaml قرار دهید. هر زنجیره (Workflow) به‌صورت یک مدل جدا در Continue دیده می‌شود.', setup_key_btn:'ساخت کلید API برای این تنظیمات', setup_key_hint:'به‌جای YOUR_API_KEY کلید API را بگذارید (LOCAL_API_KEY در ‎.env سرور) یا با دکمهٔ بالا یک کلید جدید بسازید.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  سپس  cn --config ~/.continue/config.yaml', setup_next:'بعدی', setup_back:'قبلی', setup_finish:'پایان', setup_skip:'رد کردن', setup_open:'باز کردن راهنمای راه‌اندازی', tpl_title:'قالب‌های آماده (تیم شروع)', tpl_hint:'کارمندهای آماده (CLIهای نصب‌شده + Architect / Coder / Reviewer) و دو زنجیرهٔ «Feature Builder» و «Code Review Pipeline» را دوباره می‌سازد. فقط موارد قالبی قبلی جایگزین می‌شوند؛ کارمندها و زنجیره‌های خودتان دست نمی‌خورند.', reset_tpl:'بازگردانی قالب‌های آماده', reset_tpl_confirm:'قالب‌های آماده دوباره ساخته شوند؟ کارمندها و زنجیره‌های قالبی قبلی (که ویرایششان نکرده‌اید) جایگزین می‌شوند؛ موارد خودتان دست نمی‌خورد.', reset_tpl_done:'{e} کارمند و {c} زنجیرهٔ آماده ساخته شد', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'⚠️ کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
   mode_single:'تکی', mode_workflow:'زنجیره', mode_manager:'مدیر', mode_debate:'گفتگو', use_memory:'استفاده از حافظهٔ مشترک',
   ph_task:'دستور کار برای این کارمند…', run:'اجرا', chain_name:'نام زنجیره', save_chain:'ذخیره زنجیره', delete:'حذف', add_step:'+ قدم', new_chain:'— زنجیرهٔ جدید —',
   ph_wf_input:'ورودی اولیه (اختیاری)…', run_chain:'اجرای زنجیره', ph_instruction:'دستور این قدم…', manager:'مدیر', max_steps:'سقف مرحله', goal:'هدف', ph_goal:'هدف نهایی رو بنویس…', assign:'بسپار به مدیر',
@@ -532,7 +582,7 @@ fa: {
 },
 en: {
   app_title:'My Team', tab_room:'Workroom', tab_memory:'Project Memory', tab_settings:'Settings', tab_api:'n8n / API',
-  team:'Employees', setup_title:'Set up My Team', setup_s1:'Language', setup_s2:'Team', setup_s3:'Connect VS Code', setup_welcome:'Welcome 👋', setup_lang_hint:'Choose the interface language (you can switch any time with FA / EN at the top).', setup_s1_more:'Next you will test your starter team and copy a ready-made Continue configuration for VS Code. You can reopen this guide from Settings at any time.', setup_team_hint:'These employees were created automatically: the agent CLIs found on this machine (Claude / Codex / Gemini) plus three roles — Architect, Coder, Reviewer. Test each one; change keys and models later with "Edit" in the sidebar.', setup_empty:'No employees yet — "Reset to Demo Templates" creates the starter team.', setup_ollama:'Default Ollama / OpenAI-compatible server', setup_keys_hint:'Add an NVIDIA or other OpenAI-compatible API key in Settings or in .env (see .env.example).', setup_cont_hint:'Put this into ~/.continue/config.yaml. Every workflow shows up as its own model in Continue.', setup_key_btn:'Create an API key for this config', setup_key_hint:'Replace YOUR_API_KEY with the API key (LOCAL_API_KEY in the server\'s .env) or create a new one with the button above.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  then  cn --config ~/.continue/config.yaml', setup_next:'Next', setup_back:'Back', setup_finish:'Finish', setup_skip:'Skip', setup_open:'Open setup guide', tpl_title:'Starter templates', tpl_hint:'Recreates the starter employees (installed CLIs + Architect / Coder / Reviewer) and the "Feature Builder" and "Code Review Pipeline" workflows. Only previous template items are replaced; your own employees and workflows are never touched.', reset_tpl:'Reset to Demo Templates', reset_tpl_confirm:'Recreate the starter templates? Previous template employees and workflows you have not edited are replaced; your own items stay untouched.', reset_tpl_done:'{e} starter employees and {c} workflows created', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'⚠️ New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
+  team:'Employees', prov_name:'Name', prov_title:'Providers', prov_add:'+ Add provider', prov_edit:'Edit provider', prov_hint:'Named connections to Ollama, LM Studio, OpenAI, Anthropic, OpenRouter, NVIDIA and more. Keys stay encrypted on the server and are never sent back to the browser in full. Employees of type "Provider (API)" pick one of these and one of its models.', prov_empty:'No providers yet.', prov_none:'Add a provider in Settings first ("+ Add provider").', prov_pick:'Provider', prov_preset:'Type (preset)', prov_g_free:'Free / Local', prov_g_paid:'Cloud / Paid', prov_auth:'Authentication (advanced)', prov_auth_preset:'Preset default', prov_auth_header:'Custom header (header name →)', prov_auth_query:'URL parameter (parameter name →)', prov_auth_none:'No key', prov_fetch:'Fetch models', prov_used:'used by: {n}', prov_nokey:'no key', prov_del:'Delete provider', prov_del_confirm:'Delete provider "{n}" and its key?', prov_envkey:'Without a key, {k} from .env is used.', fb_global:'Global fallback order', fb_global_hint:'Empty = automatic order by employee type. When set, a failing employee (quota, outage, incomplete answer) is retried with these, in order — unless the employee has its own order. Local models only when the option above is on.', fb_emp:'Backups (fallback)', fb_mode_auto:'Global / automatic', fb_mode_custom:'Custom order for this employee', fb_mode_none:'No backups', fb_mode_auto_hint:'Uses the global order from Settings, or the automatic order when that is empty.', fb_mode_custom_hint:'These employees take over, in this order.', fb_mode_none_hint:'Errors of this employee are shown as they are.', fb_add:'+ Add backup…', fb_local_tag:'local', fb_local_off:'(skipped now: local fallback is off)', fb_now:'now: {list} ({mode})', fb_nobody:'nobody', fb_src_auto:'automatic', fb_src_global:'global', fb_src_employee:'this employee', fb_src_none:'off', hook_legacy:'Send failed runs with the old event name run.completed (keeps existing n8n workflows working)', hook_signed:'🔒 HMAC signing is on (X-Webhook-Signature).', hook_unsigned:'Signing is off.', hook_secret_gen:'Create signing secret', hook_secret_rotate:'New signing secret', hook_secret_off:'Turn signing off', hook_secret_rotate_confirm:'Create a new signing secret? n8n rejects signatures until you update it there.', hook_secret_off_confirm:'Turn webhook signing off?', hook_secret_once:'This secret is shown only once (also copied to the clipboard):', hook_sign_hint:'Only the ticked events are sent. With a signing secret: X-Webhook-Timestamp and X-Webhook-Signature = sha256=HMAC_SHA256(secret, "<timestamp>.<body>") — verification example in the README.', setup_title:'Set up My Team', setup_s1:'Language', setup_s2:'Team', setup_s3:'Connect VS Code', setup_welcome:'Welcome 👋', setup_lang_hint:'Choose the interface language (you can switch any time with FA / EN at the top).', setup_s1_more:'Next you will test your starter team and copy a ready-made Continue configuration for VS Code. You can reopen this guide from Settings at any time.', setup_team_hint:'These employees were created automatically: the agent CLIs found on this machine (Claude / Codex / Gemini) plus three roles — Architect, Coder, Reviewer. Test each one; change keys and models later with "Edit" in the sidebar.', setup_empty:'No employees yet — "Reset to Demo Templates" creates the starter team.', setup_ollama:'Default Ollama / OpenAI-compatible server', setup_keys_hint:'Add an NVIDIA or other OpenAI-compatible API key in Settings or in .env (see .env.example).', setup_cont_hint:'Put this into ~/.continue/config.yaml. Every workflow shows up as its own model in Continue.', setup_key_btn:'Create an API key for this config', setup_key_hint:'Replace YOUR_API_KEY with the API key (LOCAL_API_KEY in the server\'s .env) or create a new one with the button above.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  then  cn --config ~/.continue/config.yaml', setup_next:'Next', setup_back:'Back', setup_finish:'Finish', setup_skip:'Skip', setup_open:'Open setup guide', tpl_title:'Starter templates', tpl_hint:'Recreates the starter employees (installed CLIs + Architect / Coder / Reviewer) and the "Feature Builder" and "Code Review Pipeline" workflows. Only previous template items are replaced; your own employees and workflows are never touched.', reset_tpl:'Reset to Demo Templates', reset_tpl_confirm:'Recreate the starter templates? Previous template employees and workflows you have not edited are replaced; your own items stay untouched.', reset_tpl_done:'{e} starter employees and {c} workflows created', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'⚠️ New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
   mode_single:'Single', mode_workflow:'Workflow', mode_manager:'Manager', mode_debate:'Debate', use_memory:'Use shared memory',
   ph_task:'Task for this employee…', run:'Run', chain_name:'Chain name', save_chain:'Save chain', delete:'Delete', add_step:'+ Step', new_chain:'— new chain —',
   ph_wf_input:'Initial input (optional)…', run_chain:'Run chain', ph_instruction:'Instruction for this step…', manager:'Manager', max_steps:'Max steps', goal:'Goal', ph_goal:'Describe the final goal…', assign:'Give to manager',
@@ -814,7 +864,7 @@ function renderSelects() {
   for (const id of ['#sEmp','#mEmp','#dA','#dB','#dJ']) fillSelect($(id), emps);
   if (!$('#dB').dataset.touched && S.employees[1]) $('#dB').value = $('#dB').value === $('#dA').value ? S.employees[1].id : $('#dB').value;
   fillSelect($('#chainSel'), [['', t('new_chain')], ...S.chains.map(c=>[c.id, c.name])]);
-  fillSelect($('#sumType'), S.types.map(x=>[x.type, x.label]));
+  fillSelect($('#sumType'), S.types.filter(x => x.type !== 'provider').map(x=>[x.type, x.label]));
   $('#sumType').value = (S.settings.summarizer||{}).type || 'gemini';
 }
 $('#dB').onchange = () => $('#dB').dataset.touched = 1;
@@ -1087,6 +1137,13 @@ function openEmp(e) {
   $('#empBaseUrl').value = (e && e.baseUrl) || '';
   $('#empKeys').value = (e && e.apiKey) || '';
   $('#empSys').value = (e && e.systemPrompt) || '';
+  fillProvSelect(e && e.providerId);
+  // backups (fallback order)
+  const fm = $('#empFbMode'); fillSelect(fm, [['auto', t('fb_mode_auto')], ['custom', t('fb_mode_custom')], ['none', t('fb_mode_none')]], false);
+  fm.value = e && e.fallback === 'none' ? 'none' : e && Array.isArray(e.fallback) && e.fallback.length ? 'custom' : 'auto';
+  empFb = orderEditor($('#empFbList'), e && Array.isArray(e.fallback) ? e.fallback : [], { selfId: e && e.id });
+  fm.onchange = () => { $('#empFbList').style.display = fm.value === 'custom' ? 'block' : 'none'; $('#empFbHint').textContent = fm.value === 'auto' ? t('fb_mode_auto_hint') : fm.value === 'none' ? t('fb_mode_none_hint') : t('fb_mode_custom_hint'); showFbNow(); };
+  fm.onchange();
   const tb = $('#typeBtns'); tb.textContent = '';
   for (const ty of S.types) { const b = el('button', ty.type===dlgType?'on':'', ty.label); b.onclick = () => { dlgType = ty.type; $$('#typeBtns button').forEach(x=>x.classList.toggle('on', x===b)); loadModels(); }; tb.append(b); }
   $('#empModal').classList.add('on'); loadModels(e ? e.model : undefined);
@@ -1095,6 +1152,9 @@ async function loadModels(current) {
   const sel = $('#empModel'), cus = $('#empModelCustom'), hint = $('#modelHint');
   hint.textContent = t('loading'); fillSelect(sel, []); cus.style.display = 'none';
   $('#baseUrlBox').style.display = dlgType === 'ollama' ? 'block' : 'none';
+  $('#provBox').style.display = dlgType === 'provider' ? 'block' : 'none';
+  if (dlgType === 'provider') { const pv = (S.providers || []).find(x => x.id === $('#empProv').value);
+    $('#provHint').textContent = !(S.providers || []).length ? t('prov_none') : pv ? `${pv.presetLabel} · ${pv.baseUrl}${pv.caps && pv.caps.tools ? ' · tools' : ''}${pv.local ? ' · ' + t('fb_local_tag') : ''}` : ''; }
   const keyType = dlgType === 'gemini' || dlgType === 'ollama' || dlgType === 'gemini-image';
   $('#keysBox').style.display = keyType ? 'block' : 'none';
   const nv = dlgType === 'ollama' && /(^|\.)nvidia\.com(?=[:/]|$)/i.test(($('#empBaseUrl').value.trim().match(/^https?:\/\/([^/]+)/i) || [])[1] || '');
@@ -1102,7 +1162,7 @@ async function loadModels(current) {
     + (nv && !$('#empKeys').value.trim() ? ' ' + (S.nvidiaKeyCount ? t('nv_emp_default') : t('nv_emp_missing')) : '');
   const bu = dlgType === 'ollama' ? $('#empBaseUrl').value.trim() : '';
   const kv = keyType ? $('#empKeys').value.trim() : '';
-  const r = await api('/api/models?type=' + dlgType + (bu ? '&baseUrl=' + encodeURIComponent(bu) : '') + (editing ? '&emp=' + encodeURIComponent(editing.id) : ''),
+  const r = dlgType === 'provider' && !$('#empProv').value ? { models: [], error: t('prov_none') } : await api('/api/models?type=' + dlgType + (dlgType === 'provider' ? '&provider=' + encodeURIComponent($('#empProv').value) : '') + (bu ? '&baseUrl=' + encodeURIComponent(bu) : '') + (editing ? '&emp=' + encodeURIComponent(editing.id) : ''),
     kv ? { headers: { 'X-Provider-Key': encodeURIComponent(kv) } } : {}).catch(e=>({ models:[], error:e.message }));
   const opts = r.models.map(m => [m.value, m.label === '__codex_default__' ? t('codex_default') : m.label]);
   opts.push(['__custom__', t('custom_model')]);
@@ -1113,12 +1173,118 @@ async function loadModels(current) {
   sel.onchange();
 }
 $('#newEmpBtn').onclick = () => openEmp();
+function fillProvSelect(sel) {
+  const list = S.providers || [];
+  fillSelect($('#empProv'), list.length ? list.map(p => [p.id, `${p.name} — ${p.presetLabel}`]) : [['', '—']], false);
+  if (sel && list.some(p => p.id === sel)) $('#empProv').value = sel;
+}
+$('#empProv').onchange = () => loadModels();
+$('#empProvNew').onclick = () => openProv(null, (pv) => { fillProvSelect(pv.id); loadModels(); });
+let empFb = null;
+async function showFbNow() { // resolved backup order of the saved employee (what a failure would use right now)
+  if (!editing) return; const h = $('#empFbHint');
+  try { const r = await api('/api/employees/' + editing.id + '/fallback'); h.textContent += ' — ' + tf('fb_now', { list: r.order.map(x => x.name).join(' → ') || t('fb_nobody'), mode: t('fb_src_' + r.mode) }); } catch {}
+}
+// ordered employee list: ↑ ↓ ✕ + "add" select
+const isLocalUI = (e) => (e.type === 'ollama' && !e.baseUrl) || (e.type === 'provider' && !!((S.providers || []).find(p => p.id === e.providerId) || {}).local);
+function orderEditor(box, ids, { selfId, onChange } = {}) {
+  let list = (ids || []).filter(id => S.employees.some(e => e.id === id));
+  const changed = () => { draw(); if (onChange) onChange(list.slice()); };
+  function draw() {
+    box.textContent = '';
+    list.forEach((id, i) => {
+      const e = S.employees.find(x => x.id === id), r = el('div', 'oe-row');
+      const up = el('button', 'sm', '↑'), dn = el('button', 'sm', '↓'), rm = el('button', 'sm danger', '✕');
+      up.disabled = i === 0; dn.disabled = i === list.length - 1;
+      up.onclick = () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; changed(); };
+      dn.onclick = () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; changed(); };
+      rm.onclick = () => { list.splice(i, 1); changed(); };
+      const local = isLocalUI(e);
+      r.append(el('span', 'n', `${i + 1}. ${e.name}`), el('span', 'm', e.type + (e.model ? ' · ' + e.model : '') + (local ? ' · ' + t('fb_local_tag') + (S.settings.localFallback ? '' : ' ' + t('fb_local_off')) : '')), up, dn, rm);
+      box.append(r);
+    });
+    const add = el('select', 'oe-add');
+    fillSelect(add, [['', t('fb_add')], ...S.employees.filter(e => e.id !== selfId && e.type !== 'gemini-image' && !list.includes(e.id)).map(e => [e.id, `${e.name} (${e.type}${e.model ? ' · ' + e.model : ''})`])], false);
+    add.onchange = () => { if (add.value) { list.push(add.value); changed(); } };
+    box.append(add);
+  }
+  draw(); return { get: () => list.slice() };
+}
+
+// ---------- providers (Settings → Providers) ----------
+let pvEditing = null, pvAfter = null;
+const presetOf = (id) => (S.providerCatalog || []).find(p => p.id === id) || {};
+const capsText = (c = {}) => [c.tools ? 'tools' : '', c.vision ? 'vision' : '', c.stream ? 'stream' : ''].filter(Boolean).join(' · ');
+function renderProviders() {
+  const box = $('#provList'); box.textContent = '';
+  if (!(S.providers || []).length) { box.append(el('div', 'hint', t('prov_empty'))); return; }
+  for (const pv of S.providers) {
+    const row = el('div', 'pvrow'), res = el('span', 'r');
+    const key = pv.apiKey ? `🔑 ${pv.apiKey}` : pv.keyFromEnv ? `🔑 ${pv.keyFromEnv} (.env)` : pv.needsKey ? '⚠ ' + t('prov_nokey') : '';
+    const info = el('span', 'pi', [pv.presetLabel, pv.baseUrl, key, pv.usedBy.length ? tf('prov_used', { n: pv.usedBy.join(', ') }) : ''].filter(Boolean).join(' · '));
+    info.title = info.textContent;
+    const test = el('button', 'sm', '↻ ' + t('test_short'));
+    test.onclick = async () => { res.className = 'r'; res.textContent = '…';
+      const r = await api('/api/providers/' + pv.id + '/test', { method: 'POST', body: {} }).catch(e => ({ status: 'error', detail: e.message }));
+      res.className = 'r ' + (r.status === 'ready' ? 'ok' : r.status === 'rate_limited' ? 'rl' : 'err');
+      res.textContent = r.status === 'ready' ? `✓ ${r.detail} · ${fmtDur(r.ms)}` : r.status === 'rate_limited' ? '429' : '✗ ' + (r.detail || ''); res.title = r.detail || ''; };
+    const ed = el('button', 'sm', t('edit')); ed.onclick = () => openProv(pv);
+    const del = el('button', 'sm danger', '✕'); del.title = t('prov_del');
+    del.onclick = async () => { if (!confirm(tf('prov_del_confirm', { n: pv.name }))) return; try { await api('/api/providers/' + pv.id, { method: 'DELETE' }); await loadState(); } catch (e) { toast(e.message); } };
+    row.append(el('b', null, pv.name), info, res, test, ed, del); box.append(row);
+  }
+}
+function openProv(pv, after) {
+  pvEditing = pv || null; pvAfter = after || null;
+  $('#provDlgTitle').textContent = pv ? t('prov_edit') : t('prov_add');
+  const sel = $('#pvPreset'); sel.textContent = '';
+  for (const [g, lab] of [['free', t('prov_g_free')], ['paid', t('prov_g_paid')]]) {
+    const og = document.createElement('optgroup'); og.label = lab;
+    for (const x of (S.providerCatalog || []).filter(y => y.group === g)) { const o = el('option', null, x.label); o.value = x.id; og.append(o); }
+    sel.append(og);
+  }
+  sel.value = pv ? pv.preset : 'ollama';
+  fillSelect($('#pvAuth'), [['', t('prov_auth_preset')], ['bearer', 'Authorization: Bearer <key>'], ['header', t('prov_auth_header')], ['query', t('prov_auth_query')], ['none', t('prov_auth_none')]], false);
+  $('#pvAuth').value = pv && pv.auth ? pv.auth.type : ''; $('#pvAuthName').value = pv && pv.auth ? (pv.auth.header || pv.auth.param || '') : '';
+  $('#pvName').value = pv ? pv.name : ''; $('#pvBase').value = pv ? pv.baseUrl : ''; $('#pvKey').value = pv ? pv.apiKey : '';
+  $('#pvModels').textContent = ''; $('#pvRes').textContent = '';
+  syncPreset(!pv); $('#provModal').classList.add('on');
+}
+function syncPreset(fill) {
+  const x = presetOf($('#pvPreset').value);
+  if (fill) { $('#pvBase').value = x.baseUrl || ''; $('#pvName').value = x.label || ''; }
+  $('#pvBase').placeholder = x.baseUrl || 'https://api.example.com/v1';
+  $('#pvKeyOpt').textContent = x.needsKey ? '' : t('optional');
+  $('#pvPresetHint').textContent = [x.group === 'free' ? t('prov_g_free') : t('prov_g_paid'), x.local ? t('fb_local_tag') : '', capsText(x.caps), x.keyUrl || ''].filter(Boolean).join(' · ');
+  $('#pvKeyHint').textContent = (x.envKey ? tf('prov_envkey', { k: x.envKey }) + ' ' : '') + (/••••/.test($('#pvKey').value) ? t('keys_saved') : '') ;
+}
+$('#pvPreset').onchange = () => syncPreset(!pvEditing);
+const pvBody = () => { const a = $('#pvAuth').value, n = $('#pvAuthName').value.trim();
+  return { id: pvEditing ? pvEditing.id : undefined, preset: $('#pvPreset').value, name: $('#pvName').value.trim(), baseUrl: $('#pvBase').value.trim(), apiKey: $('#pvKey').value,
+    auth: a ? { type: a, header: n, param: n } : null }; };
+$('#pvFetch').onclick = async () => {
+  $('#pvRes').textContent = t('loading'); const box = $('#pvModels'); box.textContent = '';
+  const r = await api('/api/providers/models', { method: 'POST', body: pvBody() }).catch(e => ({ models: [], error: e.message }));
+  $('#pvRes').textContent = r.error ? '✗ ' + r.error : tf('models_found', { n: r.models.length, list: '' }).replace(/[:：]\s*$/, '');
+  for (const m of r.models.slice(0, 300)) { const c = el('span', null, m.value); c.title = m.label; box.append(c); }
+};
+$('#pvSave').onclick = async () => {
+  const b = pvBody(); delete b.id;
+  try {
+    const r = await api(pvEditing ? '/api/providers/' + pvEditing.id : '/api/providers', { method: pvEditing ? 'PUT' : 'POST', body: b });
+    $('#provModal').classList.remove('on'); await loadState(); toast(t('saved')); if (pvAfter) pvAfter(r);
+  } catch (e) { toast(e.message); }
+};
+$('#pvCancel').onclick = () => $('#provModal').classList.remove('on');
+$('#provAdd').onclick = () => openProv(null);
 $('#empCancel').onclick = () => $('#empModal').classList.remove('on');
 $('#empKeys').onchange = () => $('#empBaseUrl').onchange();
 $('#empBaseUrl').onchange = () => { const sel = $('#empModel'); loadModels(sel.value === '__custom__' ? $('#empModelCustom').value.trim() : (sel.value || undefined)); };
 $('#empSave').onclick = async () => {
   const model = $('#empModel').value === '__custom__' ? $('#empModelCustom').value.trim() : $('#empModel').value;
-  const body = { type: dlgType, model, name: $('#empName').value.trim(), role: $('#empRole').value.trim(), baseUrl: dlgType === 'ollama' ? $('#empBaseUrl').value.trim() : '', systemPrompt: $('#empSys').value, ...((dlgType === 'gemini' || dlgType === 'ollama' || dlgType === 'gemini-image') ? { apiKey: $('#empKeys').value } : {}) };
+  const fbMode = $('#empFbMode').value, fbList = empFb ? empFb.get() : [];
+  const body = { type: dlgType, model, name: $('#empName').value.trim(), fallback: fbMode === 'none' ? 'none' : fbMode === 'custom' && fbList.length ? fbList : 'auto',
+    ...(dlgType === 'provider' ? { providerId: $('#empProv').value } : {}), role: $('#empRole').value.trim(), baseUrl: dlgType === 'ollama' ? $('#empBaseUrl').value.trim() : '', systemPrompt: $('#empSys').value, ...((dlgType === 'gemini' || dlgType === 'ollama' || dlgType === 'gemini-image') ? { apiKey: $('#empKeys').value } : {}) };
   if (!body.name) return toast(t('step3_name'));
   try { await api(editing ? '/api/employees/' + editing.id : '/api/employees', { method: editing ? 'PUT' : 'POST', body }); $('#empModal').classList.remove('on'); }
   catch (e) { toast(e.message); }
@@ -1161,18 +1327,33 @@ function fillSettings() {
   $('#sumModel').value = (S.settings.summarizer||{}).model || ''; $('#autoMem').checked = !!S.settings.autoMemory;
   $('#setGlobalPrompt').value = S.settings.globalPrompt || '';
   $('#localFb').checked = !!S.settings.localFallback;
+  orderEditor($('#fbGlobal'), S.settings.fallbackOrder || [], { onChange: async (l) => { await saveSettings({ fallbackOrder: l }); toast(t('saved')); } });
+  const ev = $('#hookEvents'); ev.textContent = '';
+  for (const k of ['run.completed', 'run.failed', 'memory.updated']) { const l = el('label', 'chk'), c = el('input'); c.type = 'checkbox'; c.value = k; c.checked = (S.settings.webhookEvents || ['run.completed', 'run.failed', 'memory.updated']).includes(k); l.append(c, el('span', 'mono', k)); ev.append(l); }
+  $('#hookLegacy').checked = !!S.settings.webhookLegacyFailed;
+  $('#hookSecretState').textContent = S.webhookSecretSet ? t('hook_signed') : t('hook_unsigned');
+  $('#hookSecretGen').textContent = S.webhookSecretSet ? t('hook_secret_rotate') : t('hook_secret_gen'); $('#hookSecretOff').style.display = S.webhookSecretSet ? '' : 'none';
+  renderProviders();
   $('#setRepos').value = S.repoDirs || '';
   $('#setNvidia').value = S.nvidiaKey || ''; $('#setNvidia').dataset.dirty = '';
   $('#nvidiaHint').textContent = (S.nvidiaKeyCount ? tf('nv_saved', { n: S.nvidiaKeyCount }) + ' ' : t('nv_none') + ' ') + t('nv_hint');
   $('#binsPre').textContent = Object.entries(S.settings.bins||{}).map(([k,v]) => `${k.padEnd(7)} ${v || '— not found —'}`).join('\n');
 }
 async function saveSettings(extra={}) {
+  const hookEv = $$('#hookEvents input'); if (hookEv.length) extra = { webhookEvents: hookEv.filter(c => c.checked).map(c => c.value), webhookLegacyFailed: $('#hookLegacy').checked, ...extra };
   const r = await api('/api/settings', { method:'PUT', body:{ ollamaUrl: $('#setOllama').value, webhookUrl: $('#setHook').value, autoMemory: $('#autoMem').checked, localFallback: $('#localFb').checked, globalPrompt: $('#setGlobalPrompt').value, summarizer:{ type: $('#sumType').value, model: $('#sumModel').value }, ...extra } });
-  const { nvidiaKey, nvidiaKeyCount, repoDirs, ...settings } = r; S.settings = settings; S.nvidiaKey = nvidiaKey; S.nvidiaKeyCount = nvidiaKeyCount; S.repoDirs = repoDirs;
-  fillSettings();
+  const { nvidiaKey, nvidiaKeyCount, repoDirs, webhookSecretSet, webhookSecret, ...settings } = r; S.settings = settings; S.nvidiaKey = nvidiaKey; S.nvidiaKeyCount = nvidiaKeyCount; S.repoDirs = repoDirs; S.webhookSecretSet = webhookSecretSet;
+  fillSettings(); return { webhookSecret };
 }
 $('#setNvidia').oninput = () => $('#setNvidia').dataset.dirty = '1';
 $('#localFb').onchange = async () => { await saveSettings(); toast(t('saved')); };
+$('#hookLegacy').onchange = async () => { await saveSettings(); toast(t('saved')); };
+$('#hookEvents').onchange = async () => { await saveSettings(); toast(t('saved')); };
+$('#hookSecretGen').onclick = async () => {
+  if (S.webhookSecretSet && !confirm(t('hook_secret_rotate_confirm'))) return;
+  try { const r = await saveSettings({ webhookSecret: 'generate' }); if (r.webhookSecret) { await copyText(r.webhookSecret); prompt(t('hook_secret_once'), r.webhookSecret); } } catch (e) { toast(e.message); }
+};
+$('#hookSecretOff').onclick = async () => { if (!confirm(t('hook_secret_off_confirm'))) return; try { await saveSettings({ webhookSecret: '' }); toast(t('saved')); } catch (e) { toast(e.message); } };
 // ---- Notion cache list (Settings) ----
 async function loadNotionCache() {
   const box = $('#ncList'); let r; try { r = await api('/api/notion-cache'); } catch (e) { box.textContent = e.message; return; }

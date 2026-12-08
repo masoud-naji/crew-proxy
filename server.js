@@ -8,6 +8,9 @@ const crypto = require('crypto');
 const structure = require('./lib/structure');
 const { execFile } = require('child_process');
 const { CONNECTORS, detectBins, runCli, STEP_TIMEOUT_MS, OLLAMA_STALL_MS: DEF_STALL, OLLAMA_MAX_MS: DEF_MAX, parseKeys, withKeys, ollamaBase, postNoTimeout, childEnv } = require('./lib/connectors');
+const { adapterOf, connOf, catalog } = require('./lib/providers');
+const { createKeyStore } = require('./lib/providers/store');
+const workspace = require('./lib/workspace');
 const imagegen = require('./lib/imagegen');
 const migrations = require('./lib/migrations');
 const templates = require('./lib/templates');
@@ -34,6 +37,14 @@ const SESSION_FILES_FILE = path.join(DATA_DIR, 'session-files.json'); // active 
 const WORKDIR = path.resolve(expandHome(ENV.AGENT_WORKDIR || path.join(DATA_DIR, 'workspace')));
 for (const d of [DATA_DIR, OUTPUT_DIR, WORKDIR]) fs.mkdirSync(d, { recursive: true });
 const insideWorkdir = (d) => d === WORKDIR || d.startsWith(WORKDIR + path.sep);
+workspace.assertAgentDir(WORKDIR); // never "/", the home folder itself or a system folder
+// Agents of a project work in its own folder: WORKDIR for the default project (and for every project when AGENT_WORKDIR
+// is set explicitly — then that one folder is the workspace), WORKDIR/projects/<id> otherwise.
+function agentDir(pid) {
+  if (ENV.AGENT_WORKDIR || !pid || pid === 'default') return WORKDIR;
+  const d = path.join(WORKDIR, 'projects', String(pid).replace(/[^\w-]/g, ''));
+  fs.mkdirSync(d, { recursive: true }); return d;
+}
 // One-time move: <repo>/MEMORY.md → DATA_DIR/MEMORY.md; a symlink keeps the old path working for tools that read it.
 (function migrateMemory() {
   const legacy = path.join(ROOT, 'MEMORY.md');
@@ -80,6 +91,70 @@ if (!state.firstRunCompleted && !state.employees.length) {
   console.log(`[first run] starter team: ${SEEDED.employees.map(e => e.name).join(', ')} · workflows: ${SEEDED.chains.map(c => c.name).join(', ')} · role models via ${SEEDED.endpoint}`);
 }
 state.firstRunCompleted = true;
+// ---------- provider connections (Settings → Providers) ----------
+// Records live in state.json (no keys); keys are encrypted in DATA_DIR/provider-keys.json (lib/providers/store.js).
+if (!ENV.PROVIDER_KEY_SECRET) setVar('PROVIDER_KEY_SECRET', crypto.randomBytes(32).toString('hex'));
+const provKeys = createKeyStore(path.join(DATA_DIR, 'provider-keys.json'), ENV.PROVIDER_KEY_SECRET);
+const findProvider = (id) => state.providers.find(p => p.id === id) || null;
+// plain key only inside the server: stored key, else the preset's .env variable (e.g. NVIDIA_API_KEY)
+function resolveProvider(id, draft) {
+  const p = draft || findProvider(id); if (!p) return null;
+  const pre = catalog.preset(p.preset);
+  const key = draft ? draft.apiKey : provKeys.get(p.id);
+  return { id: p.id, name: p.name || pre.label, preset: pre.id, adapter: pre.adapter, baseUrl: p.baseUrl || pre.baseUrl, auth: p.auth || pre.auth,
+    local: !!pre.local, caps: pre.caps, apiKey: key || (pre.envKey ? ENV[pre.envKey] || '' : '') };
+}
+function publicProvider(p) {
+  const pre = catalog.preset(p.preset), k = provKeys.get(p.id);
+  return { ...p, baseUrl: p.baseUrl || pre.baseUrl, presetLabel: pre.label, group: pre.group, local: !!pre.local, caps: pre.caps, needsKey: !!pre.needsKey,
+    apiKey: maskKeys(k), apiKeyCount: parseKeys(k).length, keyFromEnv: !k && pre.envKey && ENV[pre.envKey] ? pre.envKey : '',
+    usedBy: state.employees.filter(e => e.providerId === p.id).map(e => e.name) };
+}
+const AUTH_TYPES = ['bearer', 'header', 'query', 'none'];
+function cleanAuth(a) {
+  if (!a || !AUTH_TYPES.includes(a.type)) return undefined;
+  const id = (v, d) => String(v || d).replace(/[^\w-]/g, '').slice(0, 60) || d;
+  return { type: a.type, ...(a.type === 'header' ? { header: id(a.header, 'x-api-key') } : {}), ...(a.type === 'query' ? { param: id(a.param, 'key') } : {}) };
+}
+function cleanProvider(b, old = {}) {
+  const pre = catalog.PRESETS.find(x => x.id === (b.preset || old.preset)); if (!pre) throw httpErr(400, 'Unknown provider preset');
+  const name = String(b.name ?? old.name ?? '').trim().slice(0, 60) || pre.label;
+  if (state.providers.some(p => p.id !== old.id && p.name.toLowerCase() === name.toLowerCase())) throw httpErr(400, `A provider named "${name}" already exists`);
+  const bu = String(b.baseUrl ?? old.baseUrl ?? '').trim().replace(/\/+$/, '');
+  if (bu && !/^https?:\/\/[^\s/]+/i.test(bu)) throw httpErr(400, 'Base URL must start with http:// or https://');
+  if (!bu && !pre.baseUrl) throw httpErr(400, 'Base URL required');
+  const out = { id: old.id || uid('prov'), name, preset: pre.id, createdAt: old.createdAt || now() };
+  if (bu && bu !== pre.baseUrl) out.baseUrl = bu;
+  const auth = cleanAuth(b.auth !== undefined ? b.auth : old.auth);
+  if (auth && JSON.stringify(auth) !== JSON.stringify(pre.auth)) out.auth = auth;
+  return out;
+}
+// an unsaved provider form (Settings / wizard): list models / test before saving; masked keys reuse the stored key
+function draftProvider(b) {
+  const pre = catalog.PRESETS.find(x => x.id === b.preset); if (!pre) throw httpErr(400, 'Unknown provider preset');
+  const stored = b.id ? provKeys.get(b.id) : '';
+  const bu = String(b.baseUrl || '').trim().replace(/\/+$/, '');
+  if (bu && !/^https?:\/\/[^\s/]+/i.test(bu)) throw httpErr(400, 'Base URL must start with http:// or https://');
+  return resolveProvider(null, { id: b.id || 'draft', name: b.name || pre.label, preset: pre.id, baseUrl: bu || pre.baseUrl, auth: cleanAuth(b.auth),
+    apiKey: b.apiKey !== undefined ? mergeKeys(b.apiKey, stored) : stored });
+}
+async function testProvider(P) {
+  const t0 = Date.now();
+  try {
+    const models = await CONNECTORS.provider.listModels({ provider: P });
+    let host = P.baseUrl; try { host = new URL(P.baseUrl).host; } catch {}
+    return { status: 'ready', ms: Date.now() - t0, models: models.length, detail: `${models.length} model(s) @ ${host}` };
+  } catch (e) {
+    const msg = e.name === 'TimeoutError' ? 'timeout (no answer)' : (e.cause && e.cause.code) ? `${e.message} (${e.cause.code})` : e.message;
+    return { status: e.status === 429 || /\b429\b|rate.?limit|quota/i.test(msg) ? 'rate_limited' : 'error', ms: Date.now() - t0, detail: String(msg).slice(0, 300) };
+  }
+}
+// employee kinds
+const isApiEmp = (e) => e.type === 'ollama' || e.type === 'provider';                       // model over HTTP (system prompt, stall timer)
+const isLocalEmp = (e) => (e.type === 'ollama' && !e.baseUrl) || (e.type === 'provider' && !!(resolveProvider(e.providerId) || {}).local);
+const isCloudApiEmp = (e) => (e.type === 'ollama' && !!e.baseUrl) || (e.type === 'provider' && !isLocalEmp(e));
+// what a connector needs to run this employee
+const empConn = (emp) => ({ model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), provider: emp.type === 'provider' ? resolveProvider(emp.providerId) : undefined });
 for (const e of state.employees) { if (e.status === 'working') e.status = 'idle'; }
 const saveState = () => writeJson(STATE_FILE, state);
 saveState();
@@ -161,14 +236,27 @@ function setEmpStatus(emp, status, note = '', noteKey = '') {
 }
 
 // ---------- webhook ----------
+// Events: run.completed · run.failed · memory.updated (+ "test"), filtered by Settings → webhookEvents.
+// Signing (optional, WEBHOOK_SECRET): X-Webhook-Timestamp: <unix s>, X-Webhook-Signature: sha256=HMAC_SHA256(secret, "<timestamp>.<raw body>").
+// webhookLegacyFailed (installs from before v3): failed runs keep the event name "run.completed" (status: "error" / "stopped").
+const WEBHOOK_EVENTS = ['run.completed', 'run.failed', 'memory.updated'];
+const signWebhook = (secret, ts, body) => 'sha256=' + crypto.createHmac('sha256', secret).update(`${ts}.${body}`).digest('hex');
 async function postWebhook(payload) {
   const url = state.settings.webhookUrl;
   if (!url) return { skipped: true };
+  let event = payload.event;
+  if (event !== 'test') {
+    const evs = Array.isArray(state.settings.webhookEvents) ? state.settings.webhookEvents : WEBHOOK_EVENTS;
+    if (!evs.includes(event)) return { skipped: true, filtered: event };
+    if (event === 'run.failed' && state.settings.webhookLegacyFailed) event = 'run.completed';
+  }
+  const body = JSON.stringify({ source: 'ai-team', server: baseUrl(), sentAt: now(), ...payload, event });
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'X-Webhook-Event': event };
+  if (ENV.WEBHOOK_SECRET) { const ts = String(Math.floor(Date.now() / 1000)); headers['X-Webhook-Timestamp'] = ts; headers['X-Webhook-Signature'] = signWebhook(ENV.WEBHOOK_SECRET, ts, body); }
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ source: 'ai-team', server: baseUrl(), sentAt: now(), ...payload }), signal: AbortSignal.timeout(15000) });
-    log(`webhook ${payload.event} -> ${r.status}`); return { status: r.status };
-  } catch (e) { log(`webhook ${payload.event} failed: ${e.message}`); return { error: e.message }; }
+    const r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(15000) });
+    log(`webhook ${event} -> ${r.status}`); return { status: r.status, event, signed: !!ENV.WEBHOOK_SECRET };
+  } catch (e) { log(`webhook ${event} failed: ${e.message}`); return { error: e.message }; }
 }
 function log(...a) { console.log(new Date().toISOString(), ...a); }
 
@@ -215,18 +303,31 @@ function fallbackKind(e) {
 //   claude        → Gemini → Codex → remote Ollama (→ local)
 //   codex         → Gemini → Claude → remote Ollama (→ local)
 //   remote Ollama (NVIDIA…) → Codex → Claude (→ local); also on an empty / cut-off / blocked answer
-function fallbackCandidates(emp) {
+// Configurable: employee → "Backups" (Automatic / custom order / none), or Settings → global fallback order.
+// Local models (local Ollama, LM Studio, vLLM, llama.cpp providers) only with Settings → localFallback ON.
+// Empty lists = the automatic order below.
+function fallbackPlan(emp) {
+  const usable = (e) => e && e.id !== emp.id && e.type !== 'gemini-image' && (state.settings.localFallback || !isLocalEmp(e));
+  const pick = (ids) => { const seen = new Set(); return ids.map(id => state.employees.find(e => e.id === id)).filter(e => usable(e) && !seen.has(e.id) && seen.add(e.id)); };
+  if (emp.fallback === 'none') return { mode: 'none', list: [] };
+  if (Array.isArray(emp.fallback) && emp.fallback.length) return { mode: 'employee', list: pick(emp.fallback) };
+  const g = state.settings.fallbackOrder;
+  if (Array.isArray(g) && g.length) return { mode: 'global', list: pick(g) };
+  return { mode: 'auto', list: autoFallback(emp) };
+}
+const fallbackCandidates = (emp) => fallbackPlan(emp).list;
+function autoFallback(emp) {
   const E = state.employees.filter(e => e.id !== emp.id);
   const first = (type) => E.filter(e => e.type === type).slice(0, 1); // one per subscription is enough
   const wc = localCoder();
-  const remote = [wc, ...E.filter(e => e.type === 'ollama' && e.baseUrl)].filter(e => e && e.id !== emp.id && e.type === 'ollama');
+  const remote = [wc, ...E.filter(e => e.type === 'ollama' && e.baseUrl), ...E.filter(e => e.type === 'provider' && isCloudApiEmp(e))].filter(e => e && e.id !== emp.id && isApiEmp(e));
   // other local Ollama employees only when Settings → "Allow fallback to local models" is ON (default OFF: cloud errors surface)
-  const local = state.settings.localFallback ? E.filter(e => e.type === 'ollama' && !e.baseUrl) : [];
+  const local = state.settings.localFallback ? E.filter(e => isLocalEmp(e)) : [];
   let list = [];
   if (emp.type === 'gemini') list = [...first('claude'), ...first('codex'), ...remote, ...local];
   else if (emp.type === 'claude') list = [...first('gemini'), ...first('codex'), ...remote, ...local];
   else if (emp.type === 'codex') list = [...first('gemini'), ...first('claude'), ...remote, ...local];
-  else if (emp.type === 'ollama' && emp.baseUrl) list = [...first('codex'), ...first('claude'), ...local]; // NVIDIA → Codex → Claude (cloud)
+  else if (isCloudApiEmp(emp)) list = [...first('codex'), ...first('claude'), ...local]; // NVIDIA → Codex → Claude (cloud)
   const seen = new Set(); return list.filter(e => !seen.has(e.id) && seen.add(e.id));
 }
 // ---------- images mentioned in an employee's text answer ----------
@@ -235,7 +336,7 @@ function fallbackCandidates(emp) {
 // Allowed: the project folder + ~/.codex/generated_images (+ IMAGE_PATH_ROOTS in .env, comma-separated) — so a
 // model can never publish arbitrary private pictures from the disk to the LAN.
 const IMG_RE_EXT = '(?:png|jpe?g|webp)';
-const IMAGE_ROOTS = [ROOT, DATA_DIR, WORKDIR, OUTPUT_DIR, STORY_DIR, path.join(os.homedir(), '.codex', 'generated_images'),
+const IMAGE_ROOTS = [ROOT, DATA_DIR, WORKDIR, path.join(WORKDIR, 'projects'), OUTPUT_DIR, STORY_DIR, path.join(os.homedir(), '.codex', 'generated_images'),
   ...String(ENV.IMAGE_PATH_ROOTS || '').split(',').map(x => x.trim()).filter(Boolean).map(x => x.replace(/^~(?=\/|$)/, os.homedir()))]
   .map(r => { try { return fs.realpathSync(r); } catch { return null; } }).filter(Boolean);
 const IMAGE_SIG = (b) => { const s = b.subarray(0, 12).toString('latin1'); return s.startsWith('\x89PNG') ? '.png' : s.startsWith('\xFF\xD8\xFF') ? '.jpg' : (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') ? '.webp' : ''; };
@@ -259,7 +360,7 @@ function imageSink(run, m, since = Date.now()) {
   const hashes = new Set(), urls = [];
   const webOf = (abs) => '/storyboards/' + path.relative(STORY_DIR, abs).split(path.sep).join('/');
   const freeName = (prefix, ext) => { let n = urls.length + 1, f; do { f = path.join(dir, `${prefix}_${String(n).padStart(2, '0')}${ext}`); n++; } while (fs.existsSync(f)); return f; };
-  return { dir, urls, since,
+  return { dir, urls, since, cwd: agentDir(run.projectId),
     // a file already written into dir (Codex watcher copy): keep it unless its content is already here
     adopt(abs) {
       let buf; try { buf = fs.readFileSync(abs); } catch { return false; }
@@ -283,7 +384,7 @@ function collectImages(text, sink) {
     let abs;
     const web = cand.match(/^\/(storyboards|output)\/(.+)$/); // a panel URL (/storyboards/… or /output/…)
     if (web) { const base = web[1] === 'output' ? OUTPUT_DIR : STORY_DIR; abs = path.normalize(path.join(base, web[2])); if (!abs.startsWith(base + path.sep)) continue; }
-    else abs = cand.startsWith('~/') ? path.join(os.homedir(), cand.slice(2)) : path.isAbsolute(cand) ? cand : path.join(WORKDIR, cand);
+    else abs = cand.startsWith('~/') ? path.join(os.homedir(), cand.slice(2)) : path.isAbsolute(cand) ? cand : path.join(sink.cwd || WORKDIR, cand);
     let real; try { real = fs.realpathSync(abs); } catch { continue; }
     if (!IMAGE_ROOTS.some(r => real === r || real.startsWith(r + path.sep))) { log(`image path ignored (outside allowed folders): ${cand}`); continue; }
     if (real.startsWith(sink.dir + path.sep)) continue; // already one of this message's images
@@ -401,7 +502,7 @@ const withEmployeeRules = (emp, p) => {
   const mp = masterPrompt(emp);
   // Ollama: master prompts are in the system message AND repeated atop the user message —
   // small local models follow them far more reliably that way (tested with qwen2.5-coder:7b).
-  if (emp.type === 'ollama') return mp ? `Follow these master prompts strictly:\n${mp}\n\n---\n\n${p}` : p;
+  if (isApiEmp(emp)) return mp ? `Follow these master prompts strictly:\n${mp}\n\n---\n\n${p}` : p;
   return [emp.type === 'gemini' ? GEMINI_NO_FILES_RULE : '', mp, p].filter(Boolean).join('\n\n');
 };
 const ollamaSystem = (emp) => [OLLAMA_WORKER_SYSTEM, masterPrompt(emp)].filter(Boolean).join('\n\n');
@@ -416,7 +517,7 @@ const SHORT_REPLY_RE = /^\W*(ok(ay)?|done|sure|understood|ready|yes|got it|با�
 // Claude / Codex in a non-default project: keep the files they create in that project's own folders.
 function projectNote(run, emp) {
   if (!run.projectId || run.projectId === DEFAULT_PID || !['claude', 'codex'].includes(emp.type)) return '';
-  const P = proj(run.projectId), rel = (d) => (insideWorkdir(d) ? path.relative(WORKDIR, d).split(path.sep).join('/') : d);
+  const P = proj(run.projectId), cwd = agentDir(run.projectId), rel = (d) => (workspace.isInside(cwd, d) ? path.relative(cwd, d).split(path.sep).join('/') : d);
   const nm = projName(run.projectId).replace(/[&"<>]/g, '');
   return `<workspace project="${nm}">This task belongs to the project "${nm}". Save any files you create under ${rel(P.paths.output)}/ ` +
     `(images: ${rel(P.paths.story)}/), not in other projects' folders.</workspace>\n\n`;
@@ -441,30 +542,30 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
   };
   try {
     const res = await conn.run({ imageDir: sink.dir, onImage,
-      prompt: withEmployeeRules(emp, projectNote(run, emp) + (run.structure || '') + withMemory(prompt, useMem, run.projectId)), model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: WORKDIR, signal: run.ctrl.signal, settings: state.settings,
+      prompt: withEmployeeRules(emp, projectNote(run, emp) + (run.structure || '') + withMemory(prompt, useMem, run.projectId)), ...empConn(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: agentDir(run.projectId), signal: run.ctrl.signal, settings: state.settings,
       bins: state.settings.bins, outputDir: OUTPUT_DIR,
       // Codex sandbox: the project's output folders stay writable when they are outside the agents' working folder
-      writableDirs: [proj(run.projectId).paths.output, proj(run.projectId).paths.story].filter(d => !insideWorkdir(d)),
+      writableDirs: [proj(run.projectId).paths.output, proj(run.projectId).paths.story].filter(d => !workspace.isInside(agentDir(run.projectId), d) && [DATA_DIR, OUTPUT_DIR, STORY_DIR].some(r => workspace.isInside(r, d))),
       // Ollama: stall timeout + 45-min cap; CLIs (Claude / Codex / Gemini): 30-min step timeout (STEP_TIMEOUT_MIN in .env)
-      timeoutMs: emp.type === 'ollama' ? OLLAMA_MAX_MS : CLI_STEP_MS, stallMs: OLLAMA_STALL_MS,
-      system: emp.type === 'ollama' ? ollamaSystem(emp) : undefined,
+      timeoutMs: isApiEmp(emp) ? OLLAMA_MAX_MS : CLI_STEP_MS, stallMs: OLLAMA_STALL_MS,
+      system: isApiEmp(emp) ? ollamaSystem(emp) : undefined,
       onDelta: (t) => { m.text += t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); },
     });
     // Guard: a local model that still answers "OK" to a real task gets one firmer retry in the same bubble.
-    if (emp.type === 'ollama' && prompt.length > 300 && (SHORT_REPLY_RE.test(String(res.text || '').trim()) || String(res.text || '').trim().length < 15)) {
+    if (isApiEmp(emp) && prompt.length > 300 && (SHORT_REPLY_RE.test(String(res.text || '').trim()) || String(res.text || '').trim().length < 15)) {
       log(`${emp.name}: too-short reply ${JSON.stringify(String(res.text || '').slice(0, 30))} → retrying once`);
       const sep = '\n\n— ↻ —\n\n'; m.text += sep; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: sep });
       const again = await conn.run({
         prompt: (run.structure || '') + withMemory(prompt, useMem, run.projectId) + '\n\nIMPORTANT: Your previous reply was only an acknowledgement. That is not acceptable. ' +
           'Do the task above NOW and output the complete deliverable (full, runnable code for every file if code is involved).',
-        model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: WORKDIR, signal: run.ctrl.signal, settings: state.settings, bins: state.settings.bins,
+        ...empConn(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: agentDir(run.projectId), signal: run.ctrl.signal, settings: state.settings, bins: state.settings.bins,
         outputDir: OUTPUT_DIR, timeoutMs: OLLAMA_MAX_MS, stallMs: OLLAMA_STALL_MS, system: ollamaSystem(emp),
         onDelta: (t) => { m.text += t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); },
       });
       if (String(again.text || '').trim()) res.text = again.text;
     }
     // a cloud model (NVIDIA…) that ends empty, cut off or blocked → treated as a failure so a cloud backup takes over
-    if (emp.type === 'ollama' && emp.baseUrl) {
+    if (isCloudApiEmp(emp)) {
       const tx = String(res.text || '').trim();
       const why = res.finish === 'content_filter' ? 'blocked by the provider (content_filter)' : res.finish === 'length' ? 'cut off (max tokens reached)'
         : !tx ? 'empty response' : (prompt.length > 300 && (SHORT_REPLY_RE.test(tx) || tx.length < 15)) ? 'only an acknowledgement, no deliverable' : '';
@@ -506,7 +607,7 @@ async function finishRun(run, err) {
   else sysMsg(run, 'sys_done', {});
   broadcast('run.end', { run: { ...run, messages: undefined } }); saveHistory();
   const imgs = run.images.map(u => baseUrl() + u);
-  postWebhook({ event: 'run.completed', runId: run.id, mode: run.mode, title: run.title, status: run.status, error: run.error, output: run.output, images: imgs, startedAt: run.startedAt, finishedAt: run.finishedAt, trigger: run.source });
+  postWebhook({ event: run.status === 'done' ? 'run.completed' : 'run.failed', runId: run.id, mode: run.mode, title: run.title, status: run.status, error: run.error, output: run.output, images: imgs, startedAt: run.startedAt, finishedAt: run.finishedAt, trigger: run.source });
   if (!err && state.settings.autoMemory) commitMemory(run).catch(e => log('memory failed', e.message));
 }
 
@@ -886,21 +987,26 @@ function oaiMessages(messages) {
   });
 }
 const toolDefsOf = (tools) => tools.map(t => t && t.function ? { name: t.function.name, description: t.function.description || '', parameters: t.function.parameters || {} } : null).filter(Boolean);
+const toolCapable = (emp) => emp.type === 'ollama' || (emp.type === 'provider' && !!((resolveProvider(emp.providerId) || {}).caps || {}).tools);
 async function nativeToolCall(emp, { messages, tools, tool_choice }, context, signal) {
-  const base = ollamaBase(state.settings, emp.baseUrl);
+  const P = emp.type === 'provider' ? resolveProvider(emp.providerId) : null;
+  if (emp.type === 'provider' && !P) throw new Error('Provider connection not found');
+  const base = P ? P.baseUrl : ollamaBase(state.settings, emp.baseUrl);
   const editorSys = (Array.isArray(messages) ? messages : []).filter(m => m && m.role === 'system').map(m => partText(m.content)).join('\n\n').slice(-12000);
   const sys = [CLIENT_TOOL_RULES, masterPrompt(emp), emp.role ? `Your role in the team: ${emp.role}` : '',
     context ? `TEAM CONTEXT (analysis from the earlier chain steps — apply it with the tools):\n${String(context).slice(0, 40000)}` : '',
     editorSys ? `EDITOR SYSTEM PROMPT:\n${editorSys}` : ''].filter(Boolean).join('\n\n');
-  const body = JSON.stringify({ model: emp.model, messages: [{ role: 'system', content: sys }, ...oaiMessages(messages)], tools, ...(tool_choice ? { tool_choice } : {}), stream: false, temperature: 0.2 });
+  const bodyObj = { model: emp.model, messages: [{ role: 'system', content: sys }, ...oaiMessages(messages)], tools, ...(tool_choice ? { tool_choice } : {}), stream: false, temperature: 0.2 };
+  const body = JSON.stringify(bodyObj);
   const once = async (key) => {
     const sig = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(OLLAMA_MAX_MS)]);
+    if (P) return adapterOf(P).toolCall({ conn: connOf(P), key, body: bodyObj, signal: sig });
     const r = await postNoTimeout(base + '/chat/completions', body, sig, key ? { Authorization: `Bearer ${key}` } : {});
     const t = await r.text(); if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}: ${t.slice(0, 300)}`), { status: r.status });
     let j; try { j = JSON.parse(t); } catch { throw new Error('invalid JSON from ' + base); }
     const ch = (j.choices || [])[0] || {}; return { msg: ch.message || {}, finish: ch.finish_reason || '' };
   };
-  const { msg, finish } = await withKeys(parseKeys(empKeys(emp)), () => {}, once, (m) => log(`${emp.name}: ${m}`));
+  const { msg, finish } = await withKeys(parseKeys(P ? P.apiKey : empKeys(emp)), () => {}, once, (m) => log(`${emp.name}: ${m}`));
   const names = new Set(toolDefsOf(tools).map(t => t.name));
   const calls = (Array.isArray(msg.tool_calls) ? msg.tool_calls : []).filter(tc => tc && tc.function && names.has(tc.function.name)).map(tc => ({
     id: tc.id || 'call_' + crypto.randomBytes(9).toString('hex'), type: 'function',
@@ -914,7 +1020,7 @@ async function jsonToolCall(emp, ct, context, signal) { // Codex / Gemini CLI: s
   const { prompt, toolDefs } = agentPrompt({ messages: ct.messages, tools: ct.tools, teamText: context });
   const conn = CONNECTORS[emp.type];
   const r = await conn.run({ prompt: prompt + '\n\nReply with ONLY that JSON object — no prose, no code fences. Do not run commands or touch files on this machine.',
-    model: emp.model, cwd: WORKDIR, signal, onDelta: () => {}, bins: state.settings.bins, settings: state.settings, timeoutMs: CLI_STEP_MS, apiKey: empKeys(emp) });
+    ...empConn(emp), cwd: WORKDIR, signal, onDelta: () => {}, bins: state.settings.bins, settings: state.settings, timeoutMs: CLI_STEP_MS, system: isApiEmp(emp) ? masterPrompt(emp) : undefined });
   const txt = String(r.text || '');
   let j = null; for (let i = txt.indexOf('{'); i >= 0 && !j; i = txt.indexOf('{', i + 1)) { const e = txt.lastIndexOf('}'); try { const x = JSON.parse(txt.slice(i, e + 1)); if (x && ('tool_calls' in x || 'content' in x)) j = x; } catch {} }
   if (!j) throw Object.assign(new Error(`${emp.name}: no JSON tool answer`), { code: 'incomplete' });
@@ -927,9 +1033,9 @@ async function clientToolTurn(run, emp, ct, context, { label = '🛠 client tool
     m.text = t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); endMsg(run, m); };
   setEmpStatus(emp, 'working');
   try {
-    const r = emp.type === 'ollama' ? await nativeToolCall(emp, ct, context, signal)
+    const r = toolCapable(emp) ? await nativeToolCall(emp, ct, context, signal)
       : emp.type === 'claude' ? await agentToolStep({ messages: ct.messages, tools: ct.tools, teamText: context, signal, model: emp.model || undefined })
-      : (emp.type === 'codex' || emp.type === 'gemini') ? await jsonToolCall(emp, ct, context, signal)
+      : (emp.type === 'codex' || emp.type === 'gemini' || emp.type === 'provider') ? await jsonToolCall(emp, ct, context, signal)
       : await agentToolStep({ messages: ct.messages, tools: ct.tools, teamText: context, signal });
     log(`client tools [${emp.name}]: ${r.tool_calls.map(c => c.function.name).join(', ') || 'final answer'}`);
     setEmpStatus(emp, 'done'); show(r); return r;
@@ -1502,8 +1608,8 @@ function checkKey(req) {
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
 function serveFile(res, dir, rel) {
-  const p = path.normalize(path.join(dir, rel));
-  if (!p.startsWith(dir + path.sep) && p !== dir) return send(res, 403, { error: 'forbidden' });
+  const p = workspace.safeJoin(dir, rel); // no "../", no symlink out of dir
+  if (!p || p === workspace.realish(dir)) return send(res, 403, { error: 'forbidden' });
   fs.readFile(p, (err, data) => { if (err) return send(res, 404, { error: 'not found' }); send(res, 200, data, MIME[path.extname(p).toLowerCase()] || 'application/octet-stream'); });
 }
 // ---- provider API keys (Gemini / OpenAI-compatible e.g. NVIDIA): "k1, k2, …" → round-robin + 429 retry ----
@@ -1525,6 +1631,12 @@ async function testEmployee(emp) {
   const httpFail = (status, body, what) => { let m = body; try { const j = JSON.parse(body); m = (j.error && (j.error.message || j.error.status || j.error)) || j.detail || j.message || body; } catch {}
     return Object.assign(new Error(`${what} HTTP ${status}: ${String(typeof m === 'string' ? m : JSON.stringify(m)).slice(0, 240)}`), { status }); };
   try {
+    if (emp.type === 'provider') {
+      const P = resolveProvider(emp.providerId); if (!P) throw new Error('Provider connection not found');
+      if (!emp.model) throw new Error('No model selected');
+      await adapterOf(P).ping({ conn: connOf(P), key: parseKeys(P.apiKey)[0], model: emp.model });
+      return ok(`${emp.model} @ ${P.name}`);
+    }
     if (emp.type === 'ollama') {
       const base = ollamaBase(state.settings, emp.baseUrl), host = (() => { try { return new URL(base).host; } catch { return base; } })();
       const key = parseKeys(empKeys(emp))[0];
@@ -1582,6 +1694,18 @@ function cleanEmp(b, old = {}) {
   const ak = KEY_TYPES.includes(type) && b.apiKey !== undefined ? mergeKeys(b.apiKey, old.apiKey) : (KEY_TYPES.includes(type) ? old.apiKey || '' : '');
   if (ak.length > 5000) throw httpErr(400, 'Too many API keys');
   if (ak) out.apiKey = ak; else delete out.apiKey;
+  // provider employees: a provider connection from Settings → Providers (its key lives with the provider)
+  if (type === 'provider') {
+    const pid = String(b.providerId ?? old.providerId ?? ''); if (!findProvider(pid)) throw httpErr(400, 'Choose a provider');
+    out.providerId = pid;
+  } else delete out.providerId;
+  // backups: undefined = keep, 'auto' / null = automatic, 'none' = never, [ids] = this order
+  if (b.fallback !== undefined) {
+    if (b.fallback === 'none') out.fallback = 'none';
+    else if (Array.isArray(b.fallback) && b.fallback.length) out.fallback = [...new Set(b.fallback.map(String))].filter(id => id !== old.id && state.employees.some(e => e.id === id)).slice(0, 20);
+    else delete out.fallback;
+    if (Array.isArray(out.fallback) && !out.fallback.length) delete out.fallback;
+  }
   return out;
 }
 function runSummary(run) { return { runId: run.id, status: run.status, mode: run.mode, title: run.title, output: run.output, error: run.error, images: run.images.map(u => baseUrl() + u), messages: run.messages.filter(m => m.kind !== 'system').map(m => ({ name: m.name || 'user', type: m.type, text: m.text, images: (m.images || []).map(u => baseUrl() + u), status: m.status })) }; }
@@ -1686,10 +1810,43 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
     }
     if (M === 'GET' && p === '/api/state') return send(res, 200, {
-      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, setupCompleted: state.setupCompleted !== false, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
+      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, providers: state.providers.map(publicProvider), providerCatalog: catalog.publicCatalog(), webhookSecretSet: !!ENV.WEBHOOK_SECRET, setupCompleted: state.setupCompleted !== false, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
       warnings: costWarnings(), types: Object.values(CONNECTORS).map(c => ({ type: c.type, label: c.label, defaultModel: c.defaultModel })), running: [...active.keys()] });
+    // ---- provider connections ----
+    if (M === 'GET' && p === '/api/providers/catalog') return send(res, 200, { presets: catalog.publicCatalog() });
+    if (p === '/api/providers') {
+      if (M === 'GET') return send(res, 200, { providers: state.providers.map(publicProvider) });
+      if (M === 'POST') {
+        const b = await readBody(req), pv = cleanProvider(b);
+        state.providers.push(pv); if (typeof b.apiKey === 'string' && b.apiKey.trim()) provKeys.set(pv.id, mergeKeys(b.apiKey, ''));
+        saveState(); broadcast('state', {}); log(`provider added: ${pv.name} (${pv.preset})`); return send(res, 200, publicProvider(pv));
+      }
+    }
+    if (M === 'POST' && p === '/api/providers/models') { // unsaved form: models for the entered URL / key
+      const P = draftProvider(await readBody(req));
+      try { return send(res, 200, { models: await CONNECTORS.provider.listModels({ provider: P }) }); } catch (e) { return send(res, 200, { models: [], error: e.message }); }
+    }
+    if (M === 'POST' && p === '/api/providers/test') return send(res, 200, await testProvider(draftProvider(await readBody(req))));
+    { const pm = p.match(/^\/api\/providers\/([\w-]+)(\/models|\/test)?$/);
+      if (pm) {
+        const i = state.providers.findIndex(x => x.id === pm[1]); if (i < 0) throw httpErr(404, 'provider not found');
+        if (M === 'GET' && pm[2] === '/models') { try { return send(res, 200, { models: await CONNECTORS.provider.listModels({ provider: resolveProvider(pm[1]) }) }); } catch (e) { return send(res, 200, { models: [], error: e.message }); } }
+        if (M === 'POST' && pm[2] === '/test') return send(res, 200, await testProvider(resolveProvider(pm[1])));
+        if (M === 'PUT' && !pm[2]) {
+          const b = await readBody(req), pv = cleanProvider(b, state.providers[i]); state.providers[i] = pv;
+          if (typeof b.apiKey === 'string') provKeys.set(pv.id, mergeKeys(b.apiKey, provKeys.get(pv.id)));
+          saveState(); broadcast('state', {}); log(`provider updated: ${pv.name}`); return send(res, 200, publicProvider(pv));
+        }
+        if (M === 'DELETE' && !pm[2]) {
+          const users = state.employees.filter(e => e.providerId === pm[1]).map(e => e.name);
+          if (users.length) throw httpErr(409, `In use by: ${users.join(', ')} — change those employees first`);
+          provKeys.del(pm[1]); const [gone] = state.providers.splice(i, 1); saveState(); broadcast('state', {}); log(`provider removed: ${gone.name}`); return send(res, 200, { ok: true });
+        }
+      } }
     if (M === 'GET' && p === '/api/models') {
       const c = CONNECTORS[url.searchParams.get('type')]; if (!c) throw httpErr(400, 'Unknown type');
+      if (c.type === 'provider') { const P = resolveProvider(url.searchParams.get('provider')); if (!P) return send(res, 200, { models: [], error: 'Choose a provider' });
+        try { return send(res, 200, { models: await c.listModels({ provider: P }) }); } catch (e) { return send(res, 200, { models: [], error: e.message }); } }
       const bu = (url.searchParams.get('baseUrl') || '').trim();
       if (bu && !/^https?:\/\//i.test(bu)) return send(res, 200, { models: [], error: 'Base URL must start with http:// or https://' });
       // keys for the model list: newly typed ones (X-Provider-Key header) or the stored ones of ?emp=<id>
@@ -1700,6 +1857,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (M === 'POST' && p === '/api/employees') { const e = { id: uid('emp'), status: 'idle', note: '', ...cleanEmp(await readBody(req)) }; state.employees.push(e); saveState(); broadcast('state', {}); return send(res, 200, publicEmp(e)); }
     let m;
+    if (M === 'GET' && (m = p.match(/^\/api\/employees\/([\w-]+)\/fallback$/))) { // resolved backup order (preview / check)
+      const emp = findEmp(m[1]); if (!emp) throw httpErr(404, 'not found');
+      const plan = fallbackPlan(emp); return send(res, 200, { mode: plan.mode, order: plan.list.map(e => ({ id: e.id, name: e.name, type: e.type })) });
+    }
     if (M === 'POST' && (m = p.match(/^\/api\/employees\/([\w-]+)\/test$/))) {
       const emp = findEmp(m[1]); if (!emp) throw httpErr(404, 'not found');
       const r = await testEmployee(emp); log(`test ${emp.name}: ${r.status} ${r.ms}ms`); return send(res, 200, r);
@@ -1738,7 +1899,16 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       for (const k of ['lang', 'ollamaUrl', 'webhookUrl']) if (typeof b[k] === 'string') state.settings[k] = b[k].trim();
       if (typeof b.globalPrompt === 'string') { if (b.globalPrompt.length > 20000) throw httpErr(400, 'Global prompt is too long (max 20000 chars)'); state.settings.globalPrompt = b.globalPrompt.trim(); }
-      for (const k of ['useMemory', 'autoMemory', 'localFallback']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
+      for (const k of ['useMemory', 'autoMemory', 'localFallback', 'webhookLegacyFailed']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
+      if (Array.isArray(b.webhookEvents)) state.settings.webhookEvents = WEBHOOK_EVENTS.filter(e => b.webhookEvents.includes(e));
+      if (Array.isArray(b.fallbackOrder)) state.settings.fallbackOrder = [...new Set(b.fallbackOrder.map(String))].filter(id => state.employees.some(e => e.id === id)).slice(0, 20);
+      let newSecret; // signing secret: "generate" → new random secret (returned once), "" → signing off
+      if (typeof b.webhookSecret === 'string') {
+        const v = b.webhookSecret === 'generate' ? (newSecret = crypto.randomBytes(24).toString('base64url')) : b.webhookSecret.trim();
+        if (v && v.length < 16) throw httpErr(400, 'Signing secret: at least 16 characters');
+        if (v !== (ENV.WEBHOOK_SECRET || '')) { setVar('WEBHOOK_SECRET', v); log(`webhook signing ${v ? 'secret set' : 'turned off'}`); }
+      }
+      res.newWebhookSecret = newSecret;
       if (b.summarizer && CONNECTORS[b.summarizer.type]) state.settings.summarizer = { type: b.summarizer.type, model: String(b.summarizer.model || '') };
       if (b.redetect) state.settings.bins = detectBins();
       if (typeof b.repoDirs === 'string') { // "Name=/abs/path" per line → NOTION_REPO_DIRS in .env
@@ -1751,7 +1921,7 @@ const server = http.createServer(async (req, res) => {
         const v = mergeKeys(b.nvidiaKey, ENV.NVIDIA_API_KEY || '');
         if (v !== (ENV.NVIDIA_API_KEY || '')) { setEnvVar('NVIDIA_API_KEY', v); log(`NVIDIA_API_KEY ${v ? 'updated (' + parseKeys(v).length + ' key(s))' : 'removed'} via Settings`); }
       }
-      saveState(); return send(res, 200, { ...state.settings, ...nvidiaInfo() });
+      saveState(); return send(res, 200, { ...state.settings, ...nvidiaInfo(), webhookSecretSet: !!ENV.WEBHOOK_SECRET, ...(res.newWebhookSecret ? { webhookSecret: res.newWebhookSecret } : {}) });
     }
     if (p === '/api/memory') {
       if (M === 'GET') return send(res, 200, { project: projReg.active, content: readMemory() });

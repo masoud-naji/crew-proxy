@@ -47,7 +47,11 @@ flowchart LR
 |---|---|
 | HTTP server, orchestration, API | `server.js` |
 | Configuration (`.env` + environment + `DATA_DIR/secrets.json`) | `lib/config.js` |
-| Provider connectors (CLIs, Ollama / OpenAI-compatible) | `lib/connectors.js` |
+| Provider plugin registry (employee types + API adapters) | `lib/providers/index.js` |
+| Provider presets (Ollama, OpenAI, Anthropic, OpenRouter, NVIDIA, …) | `lib/providers/catalog.js` |
+| Adapters: agent CLIs · Ollama · OpenAI-compatible · Anthropic · Gemini API | `lib/providers/{cli,ollama,openai-compat,anthropic,google-gemini}.js` |
+| Encrypted provider keys | `lib/providers/store.js` |
+| Workspace scoping / path-traversal guard | `lib/workspace.js` |
 | Image generation (Gemini) | `lib/imagegen.js` |
 | Repo structure scanner (runs in a child process) | `lib/structure.js` |
 | `state.json` schema migrations | `lib/migrations.js` |
@@ -103,11 +107,38 @@ All settings are optional; see [`.env.example`](.env.example) for the full, comm
 | `OPENAI_COMPAT_BASE_URL` / `_API_KEY` / `_MODEL` | — | Endpoint for the starter role employees |
 | `STARTER_MODEL` | `qwen2.5-coder:7b` | Model for the starter role employees |
 | `GEMINI_API_KEYS` | — | Keys for the Gemini image generator |
-| `N8N_WEBHOOK_URL` | — | Outbound webhook for `run.completed` / `memory.updated` (empty = off) |
+| `N8N_WEBHOOK_URL` | — | Outbound webhook for `run.completed` / `run.failed` / `memory.updated` (empty = off) |
+| `WEBHOOK_SECRET` | — | HMAC-SHA256 signing of outbound webhooks (see below) |
+| `PROVIDER_KEY_SECRET` | generated | Encrypts `DATA_DIR/provider-keys.json` — keep it with your backups |
+| `GROQ_API_KEY`, `OPENAI_PROVIDER_KEY`, `ANTHROPIC_PROVIDER_KEY`, `OPENROUTER_API_KEY`, `TOGETHER_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY` | — | Fallback key for a provider of that type without its own key |
+| `ANTHROPIC_MAX_TOKENS` | `8192` | Max answer length for Anthropic API employees |
 | `NOTION_PROJECT_URL`, `N8N_AUTOMATION_HEADER`, `N8N_AUTOMATION_TOKEN`, `NOTION_PROJECTS` | — | Optional Notion project reports via an n8n webhook |
 | `STEP_TIMEOUT_MIN`, `OLLAMA_STALL_SEC`, `OLLAMA_MAX_MIN`, `OLLAMA_NUM_CTX` | `30`, `120`, `45`, `16384` | Limits |
 
-Data layout (`DATA_DIR`): `state.json` (employees, workflows, settings — with `schemaVersion`), `projects.json`, `history.json`, `projects/<id>/…`, `MEMORY.md`, `notion-cache/`, `secrets.json`, `workspace/`, `output/`.
+Data layout (`DATA_DIR`): `state.json` (employees, workflows, settings — with `schemaVersion`), `projects.json`, `history.json`, `projects/<id>/…`, `MEMORY.md`, `notion-cache/`, `secrets.json`, `provider-keys.json` (encrypted), `workspace/` (+ `workspace/projects/<id>/` per project), `output/`.
+
+---
+
+## Providers, models and fallback
+
+**Settings → Providers** holds named connections. Pick a preset, enter the key (if any), press *Fetch models*:
+
+| Free / Local | Cloud / Paid |
+|---|---|
+| Ollama · LM Studio · vLLM · llama.cpp server · Groq · Google Gemini API | OpenAI · Anthropic API · OpenRouter · NVIDIA NIM · Together AI · Mistral · DeepSeek · Custom OpenAI-compatible |
+
+Each preset defines the base URL, the auth style (`Authorization: Bearer`, a header such as `x-api-key`, or a `?key=` parameter — overridable per provider), its capabilities (tools, vision, streaming, models endpoint) and how to list models. Keys are stored encrypted (AES-256-GCM) in `DATA_DIR/provider-keys.json` and only ever shown masked (`••••abcd`).
+
+An employee of type **Provider (API)** chooses a provider and one of its models from a dropdown. The older employee types (Claude / Codex / Gemini CLI, *Ollama / OpenAI-compatible* with a Base URL and keys) keep working unchanged.
+
+Adding a provider in code: a new entry in `lib/providers/catalog.js` (if an existing adapter fits), or a new adapter file with `listModels`, `chat`, `ping` (and optionally `toolCall`) registered in `ADAPTERS` in `lib/providers/index.js`.
+
+**Fallback:** when an employee fails (rate limit / quota, outage, stall, empty or cut-off answer) the same step is retried with a backup:
+1. the employee's own order (employee dialog → *Backups*: custom order or *none*),
+2. otherwise *Settings → Global fallback order*,
+3. otherwise the automatic order by type (Gemini → Claude → Codex → API models; API models → Codex → Claude).
+
+Local models (local Ollama, LM Studio, vLLM, llama.cpp) are skipped unless *Allow fallback to local models* is on. `GET /api/employees/<id>/fallback` shows the order that applies right now.
 
 ---
 
@@ -152,7 +183,24 @@ curl -s -X POST http://<panel>:3131/api/n8n/trigger \
 
 `"wait": false` returns `{runId}` at once; poll `GET /api/n8n/runs/<runId>`. `GET /api/n8n/status` lists employees, workflows and running jobs.
 
-**Receive results:** set *Settings → Webhook URL* (or `N8N_WEBHOOK_URL`). The panel POSTs `{source, event: "run.completed" | "memory.updated", runId, mode, title, status, output, images[], …}`.
+**Receive results:** set *Settings → Webhook URL* (or `N8N_WEBHOOK_URL`). The panel POSTs `{source, event, runId, mode, title, status, output, images[], …}` with header `X-Webhook-Event`. Tick which events are sent: `run.completed` (successful run), `run.failed` (error or stopped), `memory.updated`. Installs upgraded from an older version keep sending failed runs as `run.completed` (with `status: "error"`) until you untick *Send failed runs with the old event name*.
+
+**Signing:** with a signing secret (*Settings → Create signing secret*, or `WEBHOOK_SECRET`) every request carries
+
+```
+X-Webhook-Timestamp: 1765156800
+X-Webhook-Signature: sha256=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>
+```
+
+Verify it in n8n (Webhook node → *Raw Body* on, then a Code node):
+
+```js
+const crypto = require('crypto');
+const h = $input.first().json.headers, raw = $input.first().binary.data ? Buffer.from($input.first().binary.data.data, 'base64').toString() : JSON.stringify($input.first().json.body);
+const want = 'sha256=' + crypto.createHmac('sha256', 'YOUR_SIGNING_SECRET').update(h['x-webhook-timestamp'] + '.' + raw).digest('hex');
+if (want !== h['x-webhook-signature'] || Math.abs(Date.now() / 1000 - Number(h['x-webhook-timestamp'])) > 300) throw new Error('bad signature');
+return $input.all();
+```
 
 Import [`examples/n8n-webhook-sample.json`](examples/n8n-webhook-sample.json) into n8n for a ready-made trigger + receiver.
 
@@ -179,7 +227,9 @@ Adjust `WorkingDirectory`, `ExecStart` and `PATH` in the unit if you installed e
 
 - Every page and API call needs the login session (HttpOnly, SameSite=Strict cookie) or the API key; only `/api/health` and the login endpoint are open. Failed logins are rate-limited per IP.
 - Keys are never returned by the API (shown masked); a rotated API key is shown once.
-- Agent CLIs run with their normal approval / sandbox modes (Codex: `workspace-write`); nothing that disables approvals is used.
+- Agent CLIs run with their normal approval / sandbox modes (Codex: `workspace-write`); nothing that disables approvals is used. They work in the project's workspace folder (`AGENT_WORKDIR`, or `DATA_DIR/workspace/projects/<id>`); only that project's output folders are added as writable. `/`, the home folder itself and system folders are refused as a workspace.
+- Files served by the panel (`/output/…`, `/storyboards/…`) are resolved with symlinks followed and must stay inside their folder — `../` or a symlink pointing elsewhere gets 403.
+- Provider keys are encrypted at rest; outbound webhooks can be HMAC-signed.
 - Local Ollama models are **not** used as automatic fallback unless you enable it in Settings.
 - The repo structure scanner refuses network shares and system folders and never reads `.env`, keys or credential files.
 
