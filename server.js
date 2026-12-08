@@ -9,6 +9,8 @@ const structure = require('./lib/structure');
 const { execFile } = require('child_process');
 const { CONNECTORS, detectBins, runCli, STEP_TIMEOUT_MS, OLLAMA_STALL_MS: DEF_STALL, OLLAMA_MAX_MS: DEF_MAX, parseKeys, withKeys, ollamaBase, postNoTimeout, childEnv } = require('./lib/connectors');
 const imagegen = require('./lib/imagegen');
+const migrations = require('./lib/migrations');
+const templates = require('./lib/templates');
 // Image Generator (Gemini): a panel-side employee type (Gemini API, not the CLI) — runs are handled by runImageStep.
 CONNECTORS['gemini-image'] = {
   type: 'gemini-image', label: 'Image Generator (Gemini)', defaultModel: 'gemini-2.5-flash-image',
@@ -64,9 +66,20 @@ const DEFAULT_SETTINGS = {
 };
 function readJson(f, def) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } }
 function writeJson(f, v) { const tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(v, null, 2), 'utf8'); fs.renameSync(tmp, f); }
+const STATE_EXISTED = fs.existsSync(STATE_FILE);
 const state = readJson(STATE_FILE, { employees: [], chains: [], settings: {} });
+// schema migrations (idempotent; only add missing fields — never drop or overwrite employees, workflows or settings)
+migrations.migrate(state, { file: STATE_EXISTED ? STATE_FILE : null, log: (m) => console.log('[migrate] ' + m) });
 state.settings = { ...DEFAULT_SETTINGS, ...state.settings, summarizer: { ...DEFAULT_SETTINGS.summarizer, ...(state.settings || {}).summarizer } };
 state.settings.bins = detectBins();
+// first run (no employees yet): starter team = detected CLIs + Architect / Coder / Reviewer + two sample workflows
+let SEEDED = null;
+if (!state.firstRunCompleted && !state.employees.length) {
+  SEEDED = templates.buildStarter({ bins: state.settings.bins, ENV });
+  state.employees.push(...SEEDED.employees); state.chains.push(...SEEDED.chains);
+  console.log(`[first run] starter team: ${SEEDED.employees.map(e => e.name).join(', ')} · workflows: ${SEEDED.chains.map(c => c.name).join(', ')} · role models via ${SEEDED.endpoint}`);
+}
+state.firstRunCompleted = true;
 for (const e of state.employees) { if (e.status === 'working') e.status = 'idle'; }
 const saveState = () => writeJson(STATE_FILE, state);
 saveState();
@@ -1673,7 +1686,7 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
     }
     if (M === 'GET' && p === '/api/state') return send(res, 200, {
-      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
+      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, setupCompleted: state.setupCompleted !== false, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
       warnings: costWarnings(), types: Object.values(CONNECTORS).map(c => ({ type: c.type, label: c.label, defaultModel: c.defaultModel })), running: [...active.keys()] });
     if (M === 'GET' && p === '/api/models') {
       const c = CONNECTORS[url.searchParams.get('type')]; if (!c) throw httpErr(400, 'Unknown type');
@@ -1700,7 +1713,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req); const name = String(b.name || '').trim(); if (!name) throw httpErr(400, 'Name required');
       const steps = (b.steps || []).filter(s => s.employeeId).map(s => ({ employeeId: s.employeeId, instruction: String(s.instruction || ''), ...(s.useClientTools ? { useClientTools: true } : {}) }));
       let ch = b.id && state.chains.find(c => c.id === b.id);
-      if (ch) Object.assign(ch, { name, steps }); else { ch = { id: uid('chain'), name, steps }; state.chains.push(ch); }
+      if (ch) { Object.assign(ch, { name, steps }); delete ch.template; } else { ch = { id: uid('chain'), name, steps }; state.chains.push(ch); }
       saveState(); broadcast('state', {}); return send(res, 200, ch);
     }
     if (M === 'POST' && p === '/api/chains/import') {
@@ -1825,6 +1838,22 @@ const server = http.createServer(async (req, res) => {
           saveProjects(); log(`project deleted (archived): ${meta.name} (${meta.id})`); broadcast('project', projectsInfo()); return send(res, 200, projectsInfo());
         }
       } }
+    if (M === 'POST' && p === '/api/setup/complete') { state.setupCompleted = true; saveState(); broadcast('state', {}); return send(res, 200, { ok: true }); }
+    if (M === 'POST' && p === '/api/templates/reset') { // "Reset to Demo Templates": replaces only template items
+      if (active.size) throw httpErr(409, 'A run is in progress — stop it first');
+      const usedByUser = new Set(state.chains.filter(c => !c.template).flatMap(c => c.steps.map(st => st.employeeId)));
+      const keep = state.employees.filter(e => !e.template || usedByUser.has(e.id));
+      for (const e of keep) if (e.template) delete e.template; // a template employee used in your own workflow becomes yours
+      const st = templates.buildStarter({ bins: state.settings.bins, ENV, skipCliTypes: [...new Set(keep.map(e => e.type))] });
+      const uniq = (list, taken) => { const names = new Set(taken.map(x => x.name.toLowerCase()));
+        for (const x of list) { let n = x.name, k = 2; while (names.has(n.toLowerCase())) n = `${x.name} ${k++}`; x.name = n; names.add(n.toLowerCase()); } };
+      const userChains = state.chains.filter(c => !c.template);
+      uniq(st.employees, keep); uniq(st.chains, userChains);
+      state.employees = [...keep, ...st.employees]; state.chains = [...userChains, ...st.chains];
+      saveState(); broadcast('state', {}); log(`templates reset: ${st.employees.length} employees, ${st.chains.length} workflows`);
+      if (st.endpoint === 'ollama') refineStarterModels(st.employees);
+      return send(res, 200, { employees: st.employees.map(e => e.name), chains: st.chains.map(c => c.name), endpoint: st.endpoint });
+    }
     if (M === 'POST' && p === '/api/key/rotate') { // new LOCAL_API_KEY → returned ONCE; old key stops working immediately
       const k = crypto.randomBytes(24).toString('hex'); setEnvVar('LOCAL_API_KEY', k); API_KEY = k; log('LOCAL_API_KEY rotated');
       return send(res, 200, { apiKey: k });
@@ -1840,7 +1869,16 @@ server.requestTimeout = 0; // long n8n waits
 server.headersTimeout = 60000;
 // safety net: a stray rejected promise must never take the whole panel down
 process.on('unhandledRejection', (e) => log('unhandledRejection: ' + ((e && e.stack) || e)));
+// starter Ollama employees: if the default model is not installed, use one that is
+async function refineStarterModels(list) {
+  for (const e of list.filter(x => x.type === 'ollama' && !x.baseUrl && x.model === templates.DEFAULT_OLLAMA_MODEL)) {
+    const m = await templates.pickOllamaModel(state.settings.ollamaUrl, e.model);
+    if (m !== e.model) { log(`starter ${e.name}: ${e.model} not installed → ${m}`); e.model = m; }
+  }
+  saveState(); broadcast('state', {});
+}
 server.listen(PORT, HOST, () => {
+  if (SEEDED && SEEDED.endpoint === 'ollama') refineStarterModels(SEEDED.employees);
   log(`My Team panel on ${HOST}:${PORT} → ${baseUrl()}${LOCAL_ONLY ? ' (local only; set HOST=0.0.0.0 for LAN access)' : ''}`);
   if (ADMIN_GENERATED) log(`\n==================================================\n  First boot: web UI password generated\n  ADMIN_PASSWORD=${ENV.ADMIN_PASSWORD}\n  (stored in ${ADMIN_WHERE}; set ADMIN_PASSWORD in .env and restart to change it)\n==================================================`);
   log(`data: ${DATA_DIR} · agents work in: ${WORKDIR}`);

@@ -230,6 +230,21 @@ aside.rail+.vres{cursor:default;pointer-events:none}
 .lbox button{padding:9px}
 .lbox .lerr{min-height:18px;color:var(--err);font-size:12px}
 #logoutBtn{font-size:12px;padding:5px 9px}
+/* first-run setup wizard */
+#setupModal .dlg{width:680px;max-height:92vh;overflow:auto;padding:0}
+.sw-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.sw-head h3{margin:0;flex:1}
+.sw-steps{display:flex;gap:0}.sw-steps span{font-size:11px;padding:2px 9px;border:1px solid var(--line2);color:var(--mu);margin-inline-start:-1px}
+.sw-steps span.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+.sw-body{padding:16px 18px;min-height:250px}
+.sw-body h4{margin:0 0 6px;font-size:15px;color:var(--gold)}
+.sw-foot{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+.sw-langs{display:flex;gap:0;margin:12px 0}.sw-langs button{min-width:120px;padding:10px;margin-inline-end:-1px}.sw-langs button.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+.sw-emps{display:flex;flex-direction:column;gap:3px;margin:8px 0 12px;max-height:240px;overflow:auto}
+.sw-emp{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--p2);padding:4px 6px 4px 9px;font-size:13px}
+.sw-emp .n{font-weight:700;min-width:96px}.sw-emp .m{flex:1;min-width:0;color:var(--mu);font-size:11px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-emp .r{font-size:11px;direction:ltr;white-space:nowrap}.sw-emp .r.ok{color:var(--ok)}.sw-emp .r.rl{color:var(--gold)}.sw-emp .r.err{color:var(--err)}
+#swYaml{max-height:260px;font-size:12px}
 </style>
 </head>
 <body>
@@ -411,6 +426,11 @@ aside.rail+.vres{cursor:default;pointer-events:none}
     <pre id="binsPre"></pre>
     <button class="sm" id="redetect" data-i18n="redetect"></button>
   </div>
+  <div class="box">
+    <label data-i18n="tpl_title"></label>
+    <div class="hint" data-i18n="tpl_hint" style="margin-bottom:8px"></div>
+    <div class="row" style="justify-content:flex-start"><button class="auto danger" id="resetTpl" data-i18n="reset_tpl"></button><button class="auto" id="openSetup" data-i18n="setup_open"></button></div>
+  </div>
   <button class="pri" id="setSave" data-i18n="save"></button>
 </div></section>
 
@@ -418,6 +438,11 @@ aside.rail+.vres{cursor:default;pointer-events:none}
 <section class="view" id="api"><div class="page" id="apiPage"></div></section>
 
 <!-- New employee dialog -->
+<div class="modal" id="setupModal"><div class="dlg">
+  <div class="sw-head"><h3 id="swTitle"></h3><div class="sw-steps" id="swSteps"></div></div>
+  <div class="sw-body" id="swBody"></div>
+  <div class="sw-foot"><button class="sm" id="swSkip"></button><span class="sp"></span><button id="swBack"></button><button class="pri" id="swNext"></button></div>
+</div></div>
 <div class="modal" id="empModal"><div class="dlg">
   <h3 id="empDlgTitle"></h3>
   <label data-i18n="step1_type"></label>
@@ -470,7 +495,7 @@ aside.rail+.vres{cursor:default;pointer-events:none}
 const I18N = {
 fa: {
   app_title:'تیم من', tab_room:'اتاق کار', tab_memory:'حافظه پروژه', tab_settings:'تنظیمات', tab_api:'اتصال به n8n / API',
-  team:'کارمندها', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'⚠️ کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
+  team:'کارمندها', setup_title:'راه‌اندازی تیم من', setup_s1:'زبان', setup_s2:'تیم', setup_s3:'اتصال VS Code', setup_welcome:'خوش آمدید 👋', setup_lang_hint:'زبان رابط کاربری را انتخاب کنید (بعداً هم از دکمهٔ FA / EN بالای صفحه قابل تغییر است).', setup_s1_more:'در قدم‌های بعد تیم آماده را تست می‌کنید و تنظیمات Continue را برای VS Code کپی می‌کنید. هر وقت خواستید این راهنما از تنظیمات دوباره باز می‌شود.', setup_team_hint:'این کارمندها خودکار ساخته شدند: ابزارهای CLI نصب‌شده (Claude / Codex / Gemini) و سه نقش Architect / Coder / Reviewer. هرکدام را تست کنید؛ کلیدها و مدل‌ها را بعداً با «ویرایش» در نوار کارمندها تغییر دهید.', setup_empty:'هنوز کارمندی ندارید — «بازگردانی قالب‌های آماده» تیم شروع را می‌سازد.', setup_ollama:'آدرس سرور Ollama / OpenAI-compatible پیش‌فرض', setup_keys_hint:'کلید NVIDIA یا هر API سازگار با OpenAI را در تنظیمات یا فایل ‎.env وارد کنید (راهنما: ‎.env.example).', setup_cont_hint:'این متن را در فایل ‎~/.continue/config.yaml قرار دهید. هر زنجیره (Workflow) به‌صورت یک مدل جدا در Continue دیده می‌شود.', setup_key_btn:'ساخت کلید API برای این تنظیمات', setup_key_hint:'به‌جای YOUR_API_KEY کلید API را بگذارید (LOCAL_API_KEY در ‎.env سرور) یا با دکمهٔ بالا یک کلید جدید بسازید.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  سپس  cn --config ~/.continue/config.yaml', setup_next:'بعدی', setup_back:'قبلی', setup_finish:'پایان', setup_skip:'رد کردن', setup_open:'باز کردن راهنمای راه‌اندازی', tpl_title:'قالب‌های آماده (تیم شروع)', tpl_hint:'کارمندهای آماده (CLIهای نصب‌شده + Architect / Coder / Reviewer) و دو زنجیرهٔ «Feature Builder» و «Code Review Pipeline» را دوباره می‌سازد. فقط موارد قالبی قبلی جایگزین می‌شوند؛ کارمندها و زنجیره‌های خودتان دست نمی‌خورند.', reset_tpl:'بازگردانی قالب‌های آماده', reset_tpl_confirm:'قالب‌های آماده دوباره ساخته شوند؟ کارمندها و زنجیره‌های قالبی قبلی (که ویرایششان نکرده‌اید) جایگزین می‌شوند؛ موارد خودتان دست نمی‌خورد.', reset_tpl_done:'{e} کارمند و {c} زنجیرهٔ آماده ساخته شد', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'⚠️ کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
   mode_single:'تکی', mode_workflow:'زنجیره', mode_manager:'مدیر', mode_debate:'گفتگو', use_memory:'استفاده از حافظهٔ مشترک',
   ph_task:'دستور کار برای این کارمند…', run:'اجرا', chain_name:'نام زنجیره', save_chain:'ذخیره زنجیره', delete:'حذف', add_step:'+ قدم', new_chain:'— زنجیرهٔ جدید —',
   ph_wf_input:'ورودی اولیه (اختیاری)…', run_chain:'اجرای زنجیره', ph_instruction:'دستور این قدم…', manager:'مدیر', max_steps:'سقف مرحله', goal:'هدف', ph_goal:'هدف نهایی رو بنویس…', assign:'بسپار به مدیر',
@@ -507,7 +532,7 @@ fa: {
 },
 en: {
   app_title:'My Team', tab_room:'Workroom', tab_memory:'Project Memory', tab_settings:'Settings', tab_api:'n8n / API',
-  team:'Employees', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'⚠️ New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
+  team:'Employees', setup_title:'Set up My Team', setup_s1:'Language', setup_s2:'Team', setup_s3:'Connect VS Code', setup_welcome:'Welcome 👋', setup_lang_hint:'Choose the interface language (you can switch any time with FA / EN at the top).', setup_s1_more:'Next you will test your starter team and copy a ready-made Continue configuration for VS Code. You can reopen this guide from Settings at any time.', setup_team_hint:'These employees were created automatically: the agent CLIs found on this machine (Claude / Codex / Gemini) plus three roles — Architect, Coder, Reviewer. Test each one; change keys and models later with "Edit" in the sidebar.', setup_empty:'No employees yet — "Reset to Demo Templates" creates the starter team.', setup_ollama:'Default Ollama / OpenAI-compatible server', setup_keys_hint:'Add an NVIDIA or other OpenAI-compatible API key in Settings or in .env (see .env.example).', setup_cont_hint:'Put this into ~/.continue/config.yaml. Every workflow shows up as its own model in Continue.', setup_key_btn:'Create an API key for this config', setup_key_hint:'Replace YOUR_API_KEY with the API key (LOCAL_API_KEY in the server\'s .env) or create a new one with the button above.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  then  cn --config ~/.continue/config.yaml', setup_next:'Next', setup_back:'Back', setup_finish:'Finish', setup_skip:'Skip', setup_open:'Open setup guide', tpl_title:'Starter templates', tpl_hint:'Recreates the starter employees (installed CLIs + Architect / Coder / Reviewer) and the "Feature Builder" and "Code Review Pipeline" workflows. Only previous template items are replaced; your own employees and workflows are never touched.', reset_tpl:'Reset to Demo Templates', reset_tpl_confirm:'Recreate the starter templates? Previous template employees and workflows you have not edited are replaced; your own items stay untouched.', reset_tpl_done:'{e} starter employees and {c} workflows created', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'⚠️ New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
   mode_single:'Single', mode_workflow:'Workflow', mode_manager:'Manager', mode_debate:'Debate', use_memory:'Use shared memory',
   ph_task:'Task for this employee…', run:'Run', chain_name:'Chain name', save_chain:'Save chain', delete:'Delete', add_step:'+ Step', new_chain:'— new chain —',
   ph_wf_input:'Initial input (optional)…', run_chain:'Run chain', ph_instruction:'Instruction for this step…', manager:'Manager', max_steps:'Max steps', goal:'Goal', ph_goal:'Describe the final goal…', assign:'Give to manager',
@@ -580,6 +605,68 @@ function applyLang() {
   const em = $('#chat .empty'); if (em) em.textContent = t('empty_chat');
   renderProjects(); renderWarnings(); renderCards(); renderSelects(); renderSteps(); renderApi(); renderConn();
 }
+// ---------- first-run setup wizard (only when there are no employees or setup was never completed) ----------
+let swStep = 0, swKey = '';
+const swTest = new Map();
+function continueYaml(key) {
+  const B = (S.baseUrl || location.origin) + '/v1', K = key || 'YOUR_API_KEY';
+  const m = (name, model) => `  - name: ${JSON.stringify(name)}\n    provider: openai\n    model: ${JSON.stringify(model)}\n    apiBase: ${B}\n    apiKey: ${K}\n    roles: [chat, edit, apply]\n    capabilities: [tool_use]\n    requestOptions:\n      timeout: 3600`;
+  return `# ~/.continue/config.yaml  (VS Code Continue extension and the Continue CLI "cn")\nname: My Team\nversion: 1.0.0\nschema: v1\nmodels:\n` +
+    [m('My Team (manager)', 'my-ai-team-manager'), ...S.chains.map(c => m('⛓ ' + c.name, 'chain:' + c.name))].join('\n') + '\n';
+}
+function openSetup() { swStep = 0; $('#setupModal').classList.add('on'); renderSetup(); }
+function renderSetup() {
+  const B = $('#swBody'); B.textContent = '';
+  $('#swTitle').textContent = t('setup_title');
+  $('#swSteps').textContent = ''; [t('setup_s1'), t('setup_s2'), t('setup_s3')].forEach((x, i) => $('#swSteps').append(el('span', i === swStep ? 'on' : '', `${i + 1} · ${x}`)));
+  $('#swBack').textContent = t('setup_back'); $('#swBack').style.visibility = swStep ? 'visible' : 'hidden';
+  $('#swNext').textContent = swStep === 2 ? t('setup_finish') : t('setup_next'); $('#swSkip').textContent = t('setup_skip');
+  if (swStep === 0) {
+    B.append(el('h4', null, t('setup_welcome')), el('p', 'hint', t('setup_lang_hint')));
+    const L = el('div', 'sw-langs');
+    for (const [code, label] of [['en', 'English'], ['fa', 'فارسی']]) { const b = el('button', lang === code ? 'on' : '', label); b.onclick = () => { if (lang !== code) $('#langBtn').click(); renderSetup(); }; L.append(b); }
+    B.append(L, el('p', 'hint', t('setup_s1_more')));
+  } else if (swStep === 1) {
+    B.append(el('h4', null, t('setup_s2')), el('p', 'hint', S.employees.length ? t('setup_team_hint') : t('setup_empty')));
+    const list = el('div', 'sw-emps');
+    for (const e of S.employees) {
+      const r = el('div', 'sw-emp'), res = swTest.get(e.id);
+      const out = el('span', 'r' + (res ? (res.busy ? '' : res.status === 'ready' ? ' ok' : res.status === 'rate_limited' ? ' rl' : ' err') : ''),
+        res ? (res.busy ? '…' : res.status === 'ready' ? `✓ ${fmtDur(res.ms)}` : res.status === 'rate_limited' ? '429' : '✗') : '');
+      if (res && res.detail) out.title = res.detail;
+      const tb = el('button', 'sm', '↻ ' + t('test_short'));
+      tb.onclick = async () => { swTest.set(e.id, { busy: true }); renderSetup(); let x; try { x = await api('/api/employees/' + e.id + '/test', { method:'POST', body:{} }); } catch (er) { x = { status:'error', detail: er.message }; } swTest.set(e.id, x); empTest.set(e.id, x); renderSetup(); };
+      r.append(el('span', 'n', e.name), el('span', 'm', e.type + (e.model ? ' · ' + e.model : '') + (e.baseUrl ? ' @ ' + e.baseUrl.replace(/^https?:\/\//, '') : '')), out, tb); list.append(r);
+    }
+    B.append(list);
+    const row = el('div', 'row'), url = el('input'); url.type = 'url'; url.className = 'mono'; url.value = S.settings.ollamaUrl || '';
+    const ot = el('button', 'auto', t('test')), ores = el('div', 'hint');
+    ot.onclick = async () => { ores.textContent = '…'; try { await api('/api/settings', { method:'PUT', body:{ ollamaUrl: url.value.trim() } }); S.settings.ollamaUrl = url.value.trim(); const r = await api('/api/models?type=ollama'); ores.textContent = r.errorKey ? t(r.errorKey) + ' — ' + r.error : tf('models_found', { n: r.models.length }) + (r.models.length ? ': ' + r.models.slice(0, 6).map(x => x.value).join(', ') : ''); } catch (er) { ores.textContent = er.message; } };
+    row.append(url, ot);
+    const rt = el('button', 'sm', t('reset_tpl')); rt.onclick = resetTemplates;
+    B.append(el('label', null, t('setup_ollama')), row, ores, el('p', 'hint', t('setup_keys_hint')), rt);
+  } else {
+    B.append(el('h4', null, t('setup_s3')), el('p', 'hint', t('setup_cont_hint')));
+    const y = continueYaml(swKey), pre = el('pre', null, y); pre.id = 'swYaml'; B.append(pre);
+    const row = el('div', 'row'); row.style.justifyContent = 'flex-start';
+    const cp = el('button', 'auto pri', t('copy')); cp.onclick = () => copyText(continueYaml(swKey));
+    const kb = el('button', 'auto', t('setup_key_btn'));
+    kb.onclick = async () => { if (!confirm(t('api_rotate_confirm'))) return; try { swKey = (await api('/api/key/rotate', { method:'POST', body:{} })).apiKey; S.newApiKey = swKey; renderSetup(); } catch (er) { toast(er.message); } };
+    row.append(cp, kb); B.append(row);
+    B.append(el('p', 'hint', swKey ? t('api_key_once') : t('setup_key_hint')), el('p', 'hint', t('setup_cn_hint')));
+  }
+}
+async function resetTemplates() {
+  if (!confirm(t('reset_tpl_confirm'))) return;
+  try { const r = await api('/api/templates/reset', { method:'POST', body:{} }); await loadState(); toast(tf('reset_tpl_done', { e: r.employees.length, c: r.chains.length })); if ($('#setupModal').classList.contains('on')) renderSetup(); }
+  catch (e) { toast(e.message); }
+}
+async function finishSetup() { $('#setupModal').classList.remove('on'); try { await api('/api/setup/complete', { method:'POST', body:{} }); S.setupCompleted = true; } catch {} }
+$('#swNext').onclick = () => { if (swStep < 2) { swStep++; renderSetup(); } else finishSetup(); };
+$('#swBack').onclick = () => { if (swStep > 0) { swStep--; renderSetup(); } };
+$('#swSkip').onclick = finishSetup;
+$('#resetTpl').onclick = resetTemplates;
+$('#openSetup').onclick = openSetup;
 $('#logoutBtn').onclick = async () => { try { await fetch('/api/logout', { method:'POST' }); } catch {} location.reload(); };
 $('#langBtn').onclick = () => { lang = lang === 'fa' ? 'en' : 'fa'; localStorage.setItem('lang', lang); applyLang(); api('/api/settings', { method:'PUT', body:{ lang } }).catch(()=>{}); };
 
@@ -1228,7 +1315,7 @@ $('#projDel').onclick = async () => {
 };
 
 // ---------- boot ----------
-(async () => { if (!localStorage.getItem('lang')) { try { const ss = await (await fetch('/api/session')).json(); if (ss.lang) lang = ss.lang; } catch {} } try { await loadState(); } catch (e) { if (e.status === 401) return; throw e; } renderSteps(); await enterProject(); connect(); })();
+(async () => { if (!localStorage.getItem('lang')) { try { const ss = await (await fetch('/api/session')).json(); if (ss.lang) lang = ss.lang; } catch {} } try { await loadState(); } catch (e) { if (e.status === 401) return; throw e; } renderSteps(); await enterProject(); connect(); if (S.setupCompleted === false || !S.employees.length) openSetup(); })();
 </script>
 </body>
 </html>
