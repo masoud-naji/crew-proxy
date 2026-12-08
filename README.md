@@ -1,14 +1,14 @@
-# My Team — your own AI dev team in one local panel
+# CrewProxy — Self-Hosted Multi-Agent Orchestrator & OpenAI-Compatible Proxy
 
-**My Team** (تیم من) is a small, self-hosted web panel that turns the AI tools you already have — **Claude Code, Codex, Gemini CLI, Ollama, NVIDIA NIM or any OpenAI-compatible API** — into a team of "employees" you can run alone, chain into workflows, put under a manager, or let debate each other. It exposes the whole team as an **OpenAI-compatible endpoint**, so VS Code (Continue) and n8n can use it like a single model.
+**CrewProxy** is a lightweight, self-hosted web panel that turns the AI tools you already have — **Claude Code, Codex CLI, Gemini CLI, Ollama, NVIDIA NIM, or any OpenAI-compatible API** — into a team of "employees" you can run alone, chain into multi-step workflows, put under an autonomous manager, or let debate each other. It exposes the whole team as a drop-in **OpenAI-compatible endpoint**, so VS Code (Continue), CLI agents, and n8n can use it like a single model.
 
 - Bilingual UI (English / فارسی), dark and minimal, works on desktop and tablet
 - Modes: **Single** employee · **Workflow** (chain of steps) · **Manager** (plans and delegates) · **Debate** (two sides + judge)
-- Per-project workspaces: separate chat history, memory (`MEMORY.md`), files and outputs
-- Automatic fallback between providers on rate limits / outages (local models only if you allow it)
-- Continue integration with real tool calls: a workflow's 🛠 step edits files in *your* editor
-- n8n: trigger runs over HTTP, receive results by webhook
-- No database server, one dependency (`mammoth`), plain Node.js — data is JSON files under `DATA_DIR`
+- Per-project workspaces: separate chat history, memory (`MEMORY.md`), files, and outputs
+- Automatic fallback between providers on rate limits or outages (local models only if you allow it)
+- Continue integration with real tool calls: a workflow's designated tool step edits files directly in *your* editor
+- n8n integration: trigger runs over HTTP and receive results via HMAC-signed webhooks
+- Zero external database server — plain Node.js with JSON storage under `DATA_DIR`
 
 ---
 
@@ -17,30 +17,30 @@
 ```mermaid
 flowchart LR
   subgraph Clients
-    B[Browser UI<br/>login + SSE live updates]
-    C[VS Code · Continue<br/>or Continue CLI cn]
-    N[n8n]
+    B["Browser UI<br/>login + SSE live updates"]
+    C["VS Code · Continue<br/>or Continue CLI (cn)"]
+    N["n8n"]
   end
-  subgraph Panel["My Team panel (Node.js, :3131)"]
-    A[Auth<br/>session cookie / API key]
-    O[Orchestrator<br/>single · workflow · manager · debate<br/>fallback · memory · projects]
+  subgraph Panel["CrewProxy (Node.js, :3131)"]
+    A["Auth<br/>session cookie / API key"]
+    O["Orchestrator<br/>single · workflow · manager · debate<br/>fallback · memory · projects"]
     V["/v1/chat/completions<br/>OpenAI-compatible"]
     T["/api/n8n/*"]
-    D[(DATA_DIR<br/>state · history · projects<br/>MEMORY.md · secrets)]
+    D[("DATA_DIR<br/>state · history · projects<br/>MEMORY.md · secrets")]
   end
   subgraph Employees
-    CL[Claude Code CLI]
-    CX[Codex CLI]
-    GM[Gemini CLI]
-    OL[Ollama / NVIDIA NIM /<br/>OpenAI-compatible APIs]
-    IG[Gemini image API]
+    CL["Claude Code CLI"]
+    CX["Codex CLI"]
+    GM["Gemini CLI"]
+    OL["Ollama / NVIDIA NIM /<br/>OpenAI-compatible APIs"]
+    IG["Gemini Image API"]
   end
   B --> A --> O
   C --> V --> O
   N --> T --> O
   O --> CL & CX & GM & OL & IG
   O --> D
-  O -. run.completed webhook .-> N
+  O -.->|"run.completed webhook"| N
 ```
 
 | Piece | Where |
