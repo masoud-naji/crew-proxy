@@ -12,6 +12,10 @@
 
 ---
 
+<img width="1918" height="973" alt="image" src="https://github.com/user-attachments/assets/b10415c9-8f0f-4f86-8320-c17a560c7e78" />
+
+
+
 ## Architecture
 
 ```mermaid
