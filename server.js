@@ -67,7 +67,9 @@ const ADMIN_WHERE = ADMIN_GENERATED ? setVar('ADMIN_PASSWORD', crypto.randomByte
 // Ollama limits (override in .env): OLLAMA_STALL_SEC=120, OLLAMA_MAX_MIN=45
 const OLLAMA_STALL_MS = (Number(ENV.OLLAMA_STALL_SEC) || DEF_STALL / 1000) * 1000;
 const OLLAMA_MAX_MS = (Number(ENV.OLLAMA_MAX_MIN) || DEF_MAX / 60000) * 60000;
-if (!fs.existsSync(MEMORY_FILE)) fs.writeFileSync(MEMORY_FILE, '# MEMORY.md — حافظهٔ پروژه / Project Memory\n\n', 'utf8'); // default project's memory
+// New MEMORY.md files start with a header in the panel's language (existing files are never rewritten).
+const MEMORY_HEADERS = { en: '# MEMORY.md — Project Memory\n\n', fa: '# MEMORY.md — حافظهٔ پروژه\n\n' };
+const memoryHeader = (lang) => MEMORY_HEADERS[lang === 'fa' ? 'fa' : 'en'];
 
 // ---------- state ----------
 const DEFAULT_SETTINGS = {
@@ -83,6 +85,11 @@ const state = readJson(STATE_FILE, { employees: [], chains: [], settings: {} });
 migrations.migrate(state, { file: STATE_EXISTED ? STATE_FILE : null, log: (m) => console.log('[migrate] ' + m) });
 state.settings = { ...DEFAULT_SETTINGS, ...state.settings, summarizer: { ...DEFAULT_SETTINGS.summarizer, ...(state.settings || {}).summarizer } };
 state.settings.bins = detectBins();
+if (!fs.existsSync(MEMORY_FILE)) fs.writeFileSync(MEMORY_FILE, memoryHeader(state.settings.lang), 'utf8'); // default project's memory
+// Name under which this panel's own folder appears in Project caches / structure snapshots. Fresh installs: "crew-proxy";
+// installs that existed before keep "ai-team" so their saved snapshots and caches still match. Both names map to this folder.
+if (!state.selfRepo) state.selfRepo = STATE_EXISTED ? 'ai-team' : 'crew-proxy';
+const SELF_REPO = state.selfRepo;
 // first run (no employees yet): starter team = detected CLIs + Architect / Coder / Reviewer + two sample workflows
 let SEEDED = null;
 if (!state.firstRunCompleted && !state.employees.length) {
@@ -166,7 +173,6 @@ saveState();
 const PROJECTS_FILE = path.join(DATA_DIR, 'projects.json');
 const PROJ_DIR = path.join(DATA_DIR, 'projects');
 const DEFAULT_PID = 'default';
-const MEMORY_HEADER = '# MEMORY.md — حافظهٔ پروژه / Project Memory\n\n';
 const projReg = readJson(PROJECTS_FILE, null) || { active: DEFAULT_PID, list: [] };
 if (!projReg.list.some(p => p.id === DEFAULT_PID)) projReg.list.unshift({ id: DEFAULT_PID, name: 'Default', createdAt: new Date().toISOString() });
 if (!projReg.list.some(p => p.id === projReg.active)) projReg.active = DEFAULT_PID;
@@ -179,6 +185,15 @@ function projPaths(pid) {
   return { dir, history: path.join(dir, 'history.json'), files: path.join(dir, 'session-files.json'), memory: path.join(dir, 'MEMORY.md'),
     ui: path.join(dir, 'ui.json'), output: path.join(OUTPUT_DIR, 'projects', pid), story: path.join(STORY_DIR, 'projects', pid) };
 }
+// Language switch (e.g. in the setup wizard): a MEMORY.md that still holds only the other language's header is
+// re-created in the new language. Anything else in the file (notes, entries, the old bilingual header) is left alone.
+function relocalizeBlankMemories(lang) {
+  const want = memoryHeader(lang);
+  for (const p of projReg.list) {
+    const f = projPaths(p.id).memory;
+    try { const cur = fs.readFileSync(f, 'utf8'); if (cur !== want && Object.values(MEMORY_HEADERS).includes(cur)) fs.writeFileSync(f, want, 'utf8'); } catch {}
+  }
+}
 const loadedProjects = new Map(); // pid -> { id, paths, history, sessionFiles }
 function proj(pid = projReg.active) {
   if (!projReg.list.some(p => p.id === pid)) pid = DEFAULT_PID;
@@ -186,7 +201,7 @@ function proj(pid = projReg.active) {
   if (!P) {
     const paths = projPaths(pid);
     for (const d of [paths.dir, paths.output]) fs.mkdirSync(d, { recursive: true });
-    if (!fs.existsSync(paths.memory)) fs.writeFileSync(paths.memory, MEMORY_HEADER, 'utf8');
+    if (!fs.existsSync(paths.memory)) fs.writeFileSync(paths.memory, memoryHeader(state.settings.lang), 'utf8');
     P = { id: pid, paths, history: readJson(paths.history, []), sessionFiles: readJson(paths.files, []) };
     loadedProjects.set(pid, P);
   }
@@ -1155,7 +1170,7 @@ async function fetchNotionReport(name, { force = false } = {}) {
 const NOTION_CACHE_DIR = path.join(DATA_DIR, 'notion-cache');
 const REPO_NOTION_FILE = path.join(ROOT, 'docs', 'notion_cache.json');
 // project → repo path: NOTION_REPO_DIRS in .env (editable in Settings) — "Name=/abs/path;Other=/path2".
-// Built-in: "ai-team" = this panel's own folder. A name without a mapping that matches ~/<name>/ (a git or
+// Built-in: SELF_REPO ("crew-proxy", or "ai-team" on older installs) = this panel's own folder. A name without a mapping that matches ~/<name>/ (a git or
 // package repo in the home folder) is used too.
 const parseRepoDirs = (v) => String(v || '').split(/[;\n]/).map(x => x.split('=')).filter(x => x.length >= 2 && x[0].trim())
   .map(([n, ...d]) => [n.trim(), d.join('=').trim().replace(/^~(?=\/|$)/, os.homedir())]).filter(([, d]) => d);
@@ -1166,7 +1181,7 @@ function repoDirFor(name) {
   const local = (d) => { try { return structure.assertLocalDir(d); } catch (e) { log(`repo path refused for "${name}": ${e.message}`); return null; } };
   const ws = projReg.list.find(p => p.repo && p.name.toLowerCase() === k); if (ws) return local(ws.repo);
   const m = repoDirsList().find(([n]) => n.toLowerCase() === k); if (m) return local(m[1]);
-  if (k === 'ai-team' || k === 'ai team') return ROOT;
+  if (k === SELF_REPO.toLowerCase() || ['crew-proxy', 'crew proxy', 'crewproxy', 'ai-team', 'ai team'].includes(k)) return ROOT;
   const guess = path.join(os.homedir(), String(name).trim());
   try { if (path.dirname(guess) === os.homedir() && !structure.IGNORE_DIRS.has(path.basename(guess)) && fs.lstatSync(guess).isDirectory()
     && ['.git', 'package.json', 'pyproject.toml', 'go.mod', 'Cargo.toml'].some(f => fs.existsSync(path.join(guess, f)))) return local(guess); } catch {}
@@ -1215,7 +1230,7 @@ function listNotionCache() {
   try { for (const f of fs.readdirSync(NOTION_CACHE_DIR).filter(f => f.endsWith('.json'))) { const j = readJson(path.join(NOTION_CACHE_DIR, f), null);
     if (j && j.project) out.set(j.project.toLowerCase(), { name: j.project, fetchedAt: j.fetchedAt, savedAt: j.savedAt, chars: String(j.report || '').length, summary: notionSummary(j.report), status: 'cached' }); } } catch {}
   for (const p of notionPending.values()) if (!out.has(p.name.toLowerCase())) out.set(p.name.toLowerCase(), { name: p.name, fetchedAt: p.fetchedAt, chars: p.report.length, summary: notionSummary(p.report), status: 'pending' });
-  for (const n of ['ai-team', ...repoDirsList().map(([x]) => x)]) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, status: 'none' });
+  for (const n of [SELF_REPO, ...repoDirsList().map(([x]) => x)]) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, status: 'none' });
   for (const st of listStructures()) if (!out.has(st.name.toLowerCase())) out.set(st.name.toLowerCase(), { name: st.name, status: 'none' });
   for (const it of out.values()) {
     it.repo = repoDirFor(it.name) || '';
@@ -1351,7 +1366,7 @@ function listStructures(pid = projReg.active) {
   const out = files.map(f => { const j = readJson(path.join(structDir(pid), f), null); return j && { name: j.project || f.replace(/\.json$/, ''), root: j.root, files: j.stats && j.stats.files, dirs: j.stats && j.stats.dirs,
     scannedAt: j.scannedAt, scanMs: j.scanMs, skipped: j.skipped, file: path.relative(ROOT, path.join(structDir(pid), f)) }; }).filter(Boolean);
   // repos known to this project that have no snapshot yet
-  for (const n of [...workspaceRepoNames(pid), ...repoDirsList().map(([x]) => x), 'ai-team']) if (!out.some(o => o.name.toLowerCase() === n.toLowerCase())) out.push({ name: n, root: repoDirFor(n) || '', missing: true });
+  for (const n of [...workspaceRepoNames(pid), ...repoDirsList().map(([x]) => x), SELF_REPO]) if (!out.some(o => o.name.toLowerCase() === n.toLowerCase())) out.push({ name: n, root: repoDirFor(n) || '', missing: true });
   return out;
 }
 // the question / confirmation appended to the answer Continue receives
@@ -1825,7 +1840,7 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n'); clients.add(res); req.on('close', () => clients.delete(res)); return;
     }
     if (M === 'GET' && p === '/api/state') return send(res, 200, {
-      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, providers: state.providers.map(publicProvider), providerCatalog: catalog.publicCatalog(), webhookSecretSet: !!ENV.WEBHOOK_SECRET, notion: notionInfo(), setupCompleted: state.setupCompleted !== false, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
+      employees: state.employees.map(publicEmp), ...nvidiaInfo(), projects: projectsInfo(), sessionFiles: sessionMeta(), chains: state.chains, settings: state.settings, providers: state.providers.map(publicProvider), providerCatalog: catalog.publicCatalog(), webhookSecretSet: !!ENV.WEBHOOK_SECRET, notion: notionInfo(), selfRepo: SELF_REPO, setupCompleted: state.setupCompleted !== false, apiKeySet: !!API_KEY, apiKey: '••••••••', host: HOST, baseUrl: baseUrl(), lanIp: LOCAL_ONLY ? '' : lanIp(), port: PORT,
       warnings: costWarnings(), types: Object.values(CONNECTORS).map(c => ({ type: c.type, label: c.label, defaultModel: c.defaultModel })), running: [...active.keys()] });
     // ---- provider connections ----
     if (M === 'GET' && p === '/api/providers/catalog') return send(res, 200, { presets: catalog.publicCatalog() });
@@ -1912,7 +1927,9 @@ const server = http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/chains\/([\w-]+)$/)) && M === 'DELETE') { state.chains = state.chains.filter(c => c.id !== m[1]); saveState(); broadcast('state', {}); return send(res, 200, { ok: true }); }
     if (M === 'PUT' && p === '/api/settings') {
       const b = await readBody(req);
+      const oldLang = state.settings.lang;
       for (const k of ['lang', 'ollamaUrl', 'webhookUrl']) if (typeof b[k] === 'string') state.settings[k] = b[k].trim();
+      if (state.settings.lang !== oldLang) relocalizeBlankMemories(state.settings.lang);
       if (typeof b.globalPrompt === 'string') { if (b.globalPrompt.length > 20000) throw httpErr(400, 'Global prompt is too long (max 20000 chars)'); state.settings.globalPrompt = b.globalPrompt.trim(); }
       for (const k of ['useMemory', 'autoMemory', 'localFallback', 'webhookLegacyFailed', 'notionOff']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
       if (Array.isArray(b.webhookEvents)) state.settings.webhookEvents = WEBHOOK_EVENTS.filter(e => b.webhookEvents.includes(e));
