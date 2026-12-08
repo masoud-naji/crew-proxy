@@ -1,0 +1,16 @@
+{
+  "name": "ai-team",
+  "version": "1.0.0",
+  "description": "تیم من / My Team — local multi-AI team panel",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "mammoth": "^1.13.0"
+  }
+}

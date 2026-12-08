@@ -1,0 +1,15 @@
+[Unit]
+Description=My Team (ai-team) panel on 0.0.0.0:3131
+After=network-online.target ollama.service
+
+[Service]
+WorkingDirectory=%h/ai-team
+ExecStart=/usr/bin/node %h/ai-team/server.js
+Environment=NODE_ENV=production
+Environment=LANG=C.UTF-8
+Environment=PATH=%h/.local/bin:%h/.npm-global/bin:%h/.local/ollama/bin:/usr/local/bin:/usr/bin:/bin
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

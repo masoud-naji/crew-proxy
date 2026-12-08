@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تیم من · My Team</title>
+<style>
+:root{--bg:#0d0d0b;--p1:#14130f;--p2:#1b1a14;--line:#2b2920;--line2:#3a3729;--tx:#e9e5d6;--mu:#8d8873;--gold:#f2b705;--gold2:#c98f00;--ok:#7fb069;--err:#e5533d;--work:#f2b705}
+*{box-sizing:border-box;border-radius:0!important;box-shadow:none!important;transition:none!important;animation:none!important}
+html,body{margin:0;height:100%;}body{display:flex;flex-direction:column;height:100vh;height:100dvh}html,body{background:var(--bg);color:var(--tx);font:14px/1.6 Vazirmatn,"Vazir","Noto Sans Arabic",Tahoma,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:var(--tx);background:var(--p2);border:1px solid var(--line2);padding:7px 10px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+textarea{width:100%;resize:vertical;min-height:70px}
+select,input[type=text],input[type=number],input[type=url]{width:100%}
+button{cursor:pointer;background:var(--p2);white-space:nowrap}
+button:hover{border-color:var(--gold);color:var(--gold)}
+button.pri{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+button.pri:hover{background:#ffcc33;color:#000}
+button.danger:hover{border-color:var(--err);color:var(--err)}
+button.sm{padding:3px 8px;font-size:12px}
+label{display:block;color:var(--mu);font-size:12px;margin:8px 0 3px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.auto{flex:0 0 auto}
+header{flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;height:52px;border-bottom:1px solid var(--line);background:var(--p1)}
+.logo{font-weight:800;font-size:17px;display:flex;gap:8px;align-items:center}
+.logo .hex{color:var(--gold);font-size:20px}
+nav{display:flex;height:100%}
+nav button{border:0;border-bottom:2px solid transparent;background:none;height:100%;padding:0 14px;color:var(--mu)}
+nav button.on{color:var(--gold);border-bottom-color:var(--gold)}
+.sp{flex:1}
+#langBtn{font-weight:700;letter-spacing:1px}
+#langBtn b{color:var(--gold)}
+.warn{background:#2a1a0a;border-bottom:1px solid #6b3b0a;color:#ffb366;padding:6px 16px;font-size:13px}
+.view{display:none;flex:1 1 auto;min-height:0}.view.on{display:flex}
+/* project / workspace switcher (header) */
+.proj{display:flex;align-items:stretch;height:32px;border:1px solid var(--line2);background:#161616;min-width:0;flex:0 1 auto}
+.proj .pl{display:flex;align-items:center;padding:0 9px;font-size:11px;color:var(--mu);border-inline-end:1px solid var(--line2);white-space:nowrap}
+.proj select{width:auto;min-width:140px;max-width:260px;height:100%;border:0;background:#161616;color:var(--gold);font-weight:700;padding:0 8px;cursor:pointer;text-overflow:ellipsis}
+.proj select:focus{outline:1px solid var(--gold);outline-offset:-1px}
+.proj button{height:100%;border:0;border-inline-start:1px solid var(--line2);background:#161616;color:var(--mu);padding:0 10px;font-size:12px}
+.proj button:hover{color:var(--gold);background:#1d1b12}.proj button.del:hover{color:var(--err)}
+.proj button.nw{color:var(--gold)}
+.proj .busy{display:none;align-items:center;padding:0 7px;color:var(--work);font-size:11px;border-inline-start:1px solid var(--line2)}.proj .busy.on{display:flex}
+@media (max-width:1024px){
+  header{flex-wrap:wrap;height:auto;min-height:52px;padding:6px 10px;gap:6px 10px}
+  header .sp{display:none} #conn{margin-inline-start:auto}
+  .proj{order:5;flex:1 1 100%;height:40px}
+  .proj select{flex:1;max-width:none;font-size:15px}
+  .proj button{padding:0 14px;font-size:13px;min-width:44px}
+  nav{order:6;flex:1 1 100%;height:40px;overflow-x:auto;border-top:1px solid var(--line)}
+  aside{width:240px;flex-basis:240px}
+}
+@media (max-width:700px){
+  .proj .pl,.proj .bt{display:none}
+  #room{flex-direction:column} aside{width:auto;flex:0 0 auto;max-height:28vh;border-inline-end:0;border-bottom:1px solid var(--line)}
+  .grid3{grid-template-columns:1fr} #chat{padding:10px}
+}
+#room{gap:0}
+aside{width:var(--sideW,300px);flex:0 0 var(--sideW,300px);border-inline-end:1px solid var(--line);background:var(--p1);display:flex;flex-direction:column;min-height:0}
+.ahead{padding:12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.ahead h3{margin:0;font-size:14px;flex:1}
+#cards{overflow:auto;padding:6px;display:flex;flex-direction:column;gap:3px;flex:1;min-height:0}
+.card{border:1px solid var(--line2);background:var(--p2);padding:10px;border-inline-start:3px solid var(--line2)}
+.card.working{border-inline-start-color:var(--work)}.card.done{border-inline-start-color:var(--ok)}.card.error{border-inline-start-color:var(--err)}
+.card .nm{font-weight:700}.card .rl{color:var(--mu);font-size:12px}
+.card .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;gap:6px}
+.attbtn{flex:0 0 auto;padding:7px 10px;background:#161616;border:1px solid var(--line2);color:var(--mu);font-size:15px;line-height:1.2}
+.attbtn:hover{color:var(--gold);border-color:var(--gold)}
+.droptarget.drag{outline:1px dashed var(--gold);outline-offset:3px;background:rgba(242,183,5,.04)}
+.attlist{display:flex;flex-wrap:wrap;gap:6px}
+.actbar{display:none;align-items:center;gap:8px;background:#161616;border:1px solid var(--line);padding:5px 8px;margin-bottom:8px}.actbar.on{display:flex}
+.actbar .al{flex:0 0 auto;font-size:11px;color:var(--gold);white-space:nowrap}
+.att{display:inline-flex;align-items:center;gap:8px;background:#161616;border:1px solid var(--line2);border-inline-start:3px solid var(--gold);padding:3px 4px 3px 9px;font-size:12px;max-width:100%}
+.att .an{direction:ltr;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:280px}
+.att .as{color:var(--mu);direction:ltr;font-size:11px}.att.busy{border-inline-start-color:var(--mu);opacity:.75}.att.warn .as{color:var(--gold)}
+.att button{padding:0 7px;font-size:12px;line-height:18px;background:transparent;border:1px solid transparent;color:var(--mu)}
+.att button:hover{border-color:var(--err);color:var(--err)}
+.tag{border:1px solid var(--line2);padding:0 6px;font-size:11px;color:var(--mu);direction:ltr;display:inline-block}
+.st{font-size:11px;padding:1px 7px;border:1px solid var(--line2)}
+.st.idle{color:var(--mu)}.st.working{color:#111;background:var(--work);border-color:var(--work)}.st.done{color:var(--ok);border-color:var(--ok)}.st.error{color:var(--err);border-color:var(--err)}
+.card .note{color:var(--err);font-size:12px;margin-top:5px;word-break:break-word}
+.card .acts{display:flex;gap:4px;margin-top:6px}
+.center{flex:1;display:flex;flex-direction:column;min-width:0}
+.tbar{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:center;background:var(--p1)}
+.tbar .ttl{flex:1;color:var(--mu);font-size:13px}
+#chat{flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:10px;align-items:center;min-height:80px}
+#chat>*{width:100%;max-width:960px;flex:none}
+.msg{border:1px solid var(--line);border-inline-start:3px solid var(--line2);background:var(--p1);max-width:960px;width:100%;min-width:0}
+.msg .mh{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mu)}
+.msg .mh .who{color:var(--gold);font-weight:700;font-size:13px}
+.msg,.msg *{-webkit-user-select:text;user-select:text}
+.msg .mh .hacts{margin-inline-start:auto;display:flex;gap:4px;flex:none}
+.msg .mh .hb{font-size:11px;line-height:18px;padding:0 8px;background:#161616;border:1px solid var(--line2);color:var(--mu);-webkit-user-select:none;user-select:none}
+.msg .mh .hb:hover{color:var(--gold);border-color:var(--gold)}.msg .mh .hb.ok{color:var(--ok);border-color:var(--ok)}
+.msg .mh .hb.tg{width:24px;padding:0;font-weight:700;font-size:13px}
+.msg .mh .sum{display:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);unicode-bidi:plaintext}
+.msg .mh .nimg{display:none;flex:none;font-size:11px;border:1px solid var(--line2);padding:0 6px}
+.msg.min .mh{border-bottom:0}.msg.min .mh .sum{display:block}.msg.min .mh .nimg.has{display:inline-block}
+.msg.min .mb,.msg.min .imgwrap,.msg.min .er{display:none}
+.msg .mb{padding:9px 12px;white-space:pre-wrap;word-wrap:break-word;unicode-bidi:plaintext}
+.msg.user{border-color:var(--line);border-inline-start-color:var(--gold2);background:#17150e}
+.msg.user .mh .who{color:var(--tx)}
+.msg.final{border-color:var(--gold2);border-inline-start-color:var(--gold)}
+.msg .er{color:var(--err);padding:0 12px 8px;font-size:13px}
+.msg .imgs{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 10px}.msg .imgs img{max-width:320px;max-height:320px;border:1px solid var(--line2);display:block}
+.msg .fig{display:flex;flex-direction:column;gap:3px}.msg .fig img{cursor:zoom-in}
+#lightbox{display:none;position:fixed;inset:0;z-index:100;background:rgba(5,5,4,.92);flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}#lightbox.on{display:flex}
+#lightbox img{max-width:96vw;max-height:calc(100vh - 80px);border:1px solid var(--line2);background:#161616;object-fit:contain;cursor:zoom-out}
+#lightbox .lbbar{display:flex;align-items:center;gap:8px;background:#161616;border:1px solid var(--line2);padding:5px 8px;max-width:96vw}
+#lightbox .lbn{direction:ltr;font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
+#lightbox .dl{font-size:12px;color:var(--gold);text-decoration:none;border:1px solid var(--line2);padding:2px 9px}#lightbox .dl:hover{border-color:var(--gold)}
+.msg .fig .dl,.msg .zip{font-size:11px;color:var(--mu);text-decoration:none;border:1px solid var(--line2);background:#161616;padding:1px 7px;direction:ltr;align-self:flex-start}
+.msg .fig .dl:hover,.msg .zip:hover{color:var(--gold);border-color:var(--gold)}
+.msg .zip{display:inline-block;margin:0 12px 10px;font-size:12px;padding:4px 10px;color:var(--gold);border-color:var(--gold2)}
+.sys{color:var(--mu);font-size:12px;text-align:center;border-top:1px dashed var(--line);padding-top:4px}
+.sys.run{color:var(--gold);border-top:1px solid var(--gold2);margin-top:8px}
+.sys.err{color:var(--err)}
+.sys .sa{display:inline-flex;gap:6px;margin-inline-start:8px;vertical-align:middle}
+.sys .sa button{font-size:11px;padding:1px 9px;background:#161616;border:1px solid var(--line2);color:var(--mu)}
+.sys .sa button.pri{background:var(--gold);color:#111;border-color:var(--gold)}
+.nclist{display:flex;flex-direction:column;gap:6px}
+.ncrow{display:flex;gap:8px;align-items:center;border:1px solid var(--line2);background:#161616;padding:6px 8px;border-inline-start:3px solid var(--ok)}
+.ncrow.pending{border-inline-start-color:var(--gold)}
+.ncrow{flex-wrap:wrap}.ncrow .ni2{flex:1 1 100%;font-size:11px;color:var(--mu);direction:ltr;text-align:start;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ncrow .nn{font-weight:700;color:var(--gold);white-space:nowrap}.ncrow .ni{flex:1;min-width:0;font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.composer{border-top:1px solid var(--line);background:var(--p1);padding:10px 12px;position:relative;flex:none}
+.modes{display:flex;gap:0;margin-bottom:8px}
+.modes button{border-inline-end-width:0}.modes button:last-child{border-inline-end-width:1px}
+.modes button.on{background:var(--gold);color:#111;border-color:var(--gold)}
+.mode{display:none}.mode.on{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.step{border:1px solid var(--line);padding:6px;margin-bottom:6px;display:grid;grid-template-columns:30px 200px 1fr 34px 30px;gap:6px;align-items:start}
+.step .ct{padding:5px 0;font-size:14px;background:#161616;color:var(--mu);opacity:.55}.step .ct.on{opacity:1;color:#111;background:var(--gold);border-color:var(--gold)}.step .ct.auto{opacity:1;border-style:dashed;color:var(--gold)}
+.step .n{color:var(--gold);font-weight:700;text-align:center;padding-top:6px}
+.step textarea{min-height:38px}
+#steps{max-height:190px;overflow:auto}
+.chk{display:flex;align-items:center;gap:6px;color:var(--mu);font-size:13px}
+.chk input{width:auto}
+.page{flex:1;overflow:auto;padding:20px 24px;max-width:1100px}
+.page h2{margin:0 0 12px;font-size:18px;color:var(--gold)}
+.page h3{font-size:14px;margin:18px 0 6px}
+.box{border:1px solid var(--line2);background:var(--p1);padding:12px;margin-bottom:12px}
+pre,code,.mono{font-family:ui-monospace,"DejaVu Sans Mono",monospace;direction:ltr;text-align:left}
+pre{background:var(--bg);border:1px solid var(--line);padding:10px;overflow:auto;margin:6px 0;white-space:pre}
+code{color:var(--gold)}
+#memText{min-height:60vh;font-family:ui-monospace,"DejaVu Sans Mono",monospace;unicode-bidi:plaintext}
+.ep{display:flex;gap:8px;align-items:center;margin:4px 0}.ep .mth{background:var(--gold);color:#111;font-weight:700;padding:0 6px;font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:9}
+.modal.on{display:flex}
+.dlg{background:var(--p1);border:1px solid var(--gold);width:520px;max-width:94vw;padding:16px}
+.dlg h3{margin:0 0 10px;color:var(--gold)}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.types button.on{border-color:var(--gold);color:var(--gold)}
+.hint{color:var(--mu);font-size:12px}
+.toast{position:fixed;bottom:14px;inset-inline-start:14px;background:var(--gold);color:#111;padding:8px 14px;font-weight:700;display:none;z-index:10}
+.empty{color:var(--mu);text-align:center;margin:auto;font-size:13px}
+/* ---- Workroom layout: resizable / collapsible sidebar, compact agent rows, resizable composer ---- */
+.vres{flex:0 0 5px;margin-inline-start:-1px;cursor:col-resize;background:transparent;border-inline-start:1px solid var(--line);touch-action:none;z-index:2}
+.vres:hover,.vres.drag{background:var(--gold2);border-color:var(--gold2)}
+body.rs-col,body.rs-col *{cursor:col-resize!important;-webkit-user-select:none!important;user-select:none!important}
+body.rs-row,body.rs-row *{cursor:row-resize!important;-webkit-user-select:none!important;user-select:none!important}
+.ahead{padding:8px 8px 8px 12px;gap:6px}
+.ahead h3{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden}.ahead .cnt{flex:none}
+.ahead .cnt{color:var(--mu);font-weight:400;font-size:11px;border:1px solid var(--line2);padding:0 5px;direction:ltr}
+.ahead button{flex:none}#railBtn{width:28px;padding:3px 0}
+.asrch{padding:6px;border-bottom:1px solid var(--line)}
+.asrch input{padding:5px 8px;font-size:12px;background:#161616;border-color:var(--line)}
+.ecard{border:1px solid var(--line);background:var(--p2);flex:none}
+.ecard:hover{border-color:var(--line2)}.ecard.open{border-color:var(--gold2)}
+.ecard .er1{display:flex;align-items:center;gap:6px;height:32px;padding:0 4px 0 8px;cursor:pointer;min-width:0}
+.dot{flex:none;width:8px;height:8px;background:#4a4636}
+.dot.working{background:var(--work)}.dot.done{background:var(--ok)}.dot.error{background:var(--err)}
+.ecard .ini{display:none}
+.ecard .en{flex:1 1 0;min-width:64px;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ecard .eb{flex:0 1 auto;max-width:40%;min-width:0;font-size:10.5px;line-height:16px;color:var(--mu);border:1px solid var(--line2);padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
+.ecard .ib{flex:none;height:22px;min-width:24px;padding:0 5px;font-size:11px;line-height:20px;background:#161616;border:1px solid var(--line2);color:var(--mu);direction:ltr}
+.ecard .ib:hover{color:var(--gold);border-color:var(--gold)}
+.ecard .ib.busy{color:var(--work)}.ecard .ib.ready{color:var(--ok);border-color:#3e5a33}.ecard .ib.rl{color:var(--gold);border-color:var(--gold)}.ecard .ib.err{color:var(--err);border-color:var(--err)}
+.ecard .ed{display:none;border-top:1px solid var(--line);padding:6px 8px 8px;font-size:12px}
+.ecard.open .ed{display:block}
+.ed .kv{display:flex;gap:6px;color:var(--mu);margin:1px 0;min-width:0}.ed .kv>span:first-child{flex:none;min-width:58px}
+.ed .kv b{font-weight:400;color:var(--tx);direction:ltr;unicode-bidi:plaintext;word-break:break-all;min-width:0}
+.ed .pp{color:var(--mu);white-space:pre-wrap;max-height:96px;overflow:auto;border:1px solid var(--line);background:var(--bg);padding:4px 6px;margin-top:4px;unicode-bidi:plaintext;word-break:break-word}
+.ed .tr{margin-top:4px;font-size:11px;word-break:break-word}.ed .tr.ready{color:var(--ok)}.ed .tr.rl{color:var(--gold)}.ed .tr.err{color:var(--err)}
+.ed .nerr{color:var(--err);margin-top:4px;word-break:break-word}
+.ed .acts{display:flex;gap:4px;margin-top:7px}
+/* collapsed rail */
+aside.rail{width:46px;flex-basis:46px}
+aside.rail .ahead{padding:8px 0;justify-content:center}
+aside.rail .ahead h3,aside.rail #newEmpBtn,aside.rail .asrch{display:none}
+aside.rail #cards{padding:4px;gap:4px}
+aside.rail .ecard .er1{flex-direction:column;justify-content:center;gap:3px;height:36px;padding:0}
+aside.rail .ecard .ini{display:block;font-size:10px;font-weight:700;line-height:1;max-width:34px;overflow:hidden;white-space:nowrap}
+aside.rail .ecard .en,aside.rail .ecard .eb,aside.rail .ecard .ib,aside.rail .ecard .ed{display:none!important}
+aside.rail+.vres{cursor:default;pointer-events:none}
+/* composer: drag handle on the top edge + minimize */
+.hres{position:absolute;inset-inline:0;top:-4px;height:8px;cursor:row-resize;z-index:3;touch-action:none}
+.hres::after{content:"";position:absolute;left:50%;top:3px;width:44px;height:2px;margin-left:-22px;background:var(--line2)}
+.hres:hover::after,.hres.drag::after{background:var(--gold);width:80px;margin-left:-40px}
+.hres:hover,.hres.drag{border-top:1px solid var(--gold2)}
+#sInput,#wInput,#mGoal,#dTopic{height:var(--cmpH,48px);min-height:38px;resize:none}
+#steps{max-height:max(190px,calc(var(--cmpH,48px) * 2.5))}
+.composer.min{padding-top:6px;padding-bottom:6px}
+.composer.min .mode,.composer.min .actbar{display:none!important}
+.composer.min>.row{margin-bottom:0!important}
+#cmpMin{width:28px;padding:3px 0}
+/* agent response header */
+.msg .mh{white-space:nowrap;min-width:0}.msg .mh .who{flex:none}
+.msg .mh .mt{flex:0 1 auto;min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg .mh .rl2{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg.min .mh .rl2,.msg.min .mh .lb{display:none}
+.msg .mh .sb{flex:none;font-size:11px;line-height:16px;padding:0 6px;border:1px solid var(--line2);direction:ltr}
+.msg .mh .sb.run{color:var(--work);border-color:var(--work)}.msg .mh .sb.ok{color:var(--ok);border-color:#3e5a33}.msg .mh .sb.err{color:var(--err);border-color:var(--err)}
+@media (max-width:700px){
+  #room aside,#room aside.rail{width:auto;flex:0 0 auto;max-height:30vh;border-inline-end:0;border-bottom:1px solid var(--line)}
+  .vres,#railBtn{display:none}
+  aside.rail .ahead h3,aside.rail #newEmpBtn,aside.rail .asrch{display:flex}
+  aside.rail .ecard .en,aside.rail .ecard .eb,aside.rail .ecard .ib{display:block!important}
+  aside.rail .ecard .ini{display:none}
+  aside.rail .ecard .er1{flex-direction:row;height:32px;padding:0 4px 0 8px;gap:6px;justify-content:flex-start}
+  #chat{padding:10px 8px}
+}
+/* login */
+.login{position:fixed;inset:0;z-index:300;background:var(--bg);display:none;align-items:center;justify-content:center;padding:16px}
+.login.on{display:flex}
+.lbox{width:360px;max-width:100%;border:1px solid var(--line2);border-top:2px solid var(--gold);background:var(--p1);padding:22px 22px 18px;display:flex;flex-direction:column;gap:10px}
+.lbox .logo{font-size:19px;margin-bottom:4px}
+.lbox label{margin:0}
+.lbox input{width:100%;padding:9px 10px;font-size:15px;direction:ltr}
+.lbox button{padding:9px}
+.lbox .lerr{min-height:18px;color:var(--err);font-size:12px}
+#logoutBtn{font-size:12px;padding:5px 9px}
+</style>
+</head>
+<body>
+<div class="login" id="login"><form class="lbox" id="loginForm" autocomplete="on">
+  <div class="logo"><span class="hex">⬢</span><span id="lgTitle">My Team</span></div>
+  <label for="loginPw" id="lgLabel">Password</label>
+  <input type="password" id="loginPw" name="password" autocomplete="current-password" required>
+  <button class="pri" type="submit" id="lgBtn">Sign in</button>
+  <div class="lerr" id="loginErr"></div>
+  <div class="hint" id="lgHint"></div>
+</form></div>
+<header>
+  <div class="logo"><span class="hex">⬢</span><span data-i18n="app_title"></span></div>
+  <div class="proj" id="projBox">
+    <span class="pl" data-i18n="proj_label"></span>
+    <select id="projSel" data-i18n-title="proj_label"></select>
+    <span class="busy" id="projBusy"></span>
+    <button class="nw" id="projNew"><span>+</span><span class="bt" data-i18n="proj_new"></span></button>
+    <button id="projRen" data-i18n-title="proj_rename">✎</button>
+    <button class="del" id="projDel" data-i18n-title="proj_delete">🗑</button>
+  </div>
+  <nav>
+    <button data-view="room" class="on" data-i18n="tab_room"></button>
+    <button data-view="memory" data-i18n="tab_memory"></button>
+    <button data-view="settings" data-i18n="tab_settings"></button>
+    <button data-view="api" data-i18n="tab_api"></button>
+  </nav>
+  <div class="sp"></div>
+  <span class="hint" id="conn"></span>
+  <button id="langBtn" title="FA / EN"></button>
+  <button id="logoutBtn" data-i18n="logout"></button>
+</header>
+<div id="warns"></div>
+
+<!-- ROOM -->
+<section class="view on" id="room">
+  <aside id="side">
+    <div class="ahead"><h3><span data-i18n="team"></span><span class="cnt" id="empCount"></span></h3><button class="pri sm" id="newEmpBtn" data-i18n="new_emp_short" data-i18n-title="new_employee"></button><button class="sm" id="railBtn"></button></div>
+    <div class="asrch"><input type="text" id="empQ" data-i18n-ph="emp_search" spellcheck="false" autocomplete="off"></div>
+    <div id="cards"></div>
+  </aside>
+  <div class="vres" id="vres" data-i18n-title="side_resize"></div>
+  <div class="center">
+    <div class="tbar">
+      <div class="ttl" data-i18n="chat_room"></div>
+      <button class="sm" id="commitBtn" data-i18n="commit_memory"></button>
+      <button class="sm danger" id="stopBtn" data-i18n="stop"></button>
+      <button class="sm" id="clearBtn" data-i18n="clear_history"></button>
+    </div>
+    <div id="chat"></div>
+    <div class="composer" id="composer">
+      <div class="hres" id="hres" data-i18n-title="cmp_resize"></div>
+      <div class="actbar" id="actBar"><span class="al" data-i18n="active_files"></span><div class="attlist" id="actFiles"></div></div>
+      <div class="row" style="margin-bottom:8px">
+        <div class="modes auto">
+          <button data-mode="single" class="on" data-i18n="mode_single"></button>
+          <button data-mode="workflow" data-i18n="mode_workflow"></button>
+          <button data-mode="manager" data-i18n="mode_manager"></button>
+          <button data-mode="debate" data-i18n="mode_debate"></button>
+        </div>
+        <div></div>
+        <label class="chk auto" style="margin:0"><input type="checkbox" id="useMem"><span data-i18n="use_memory"></span></label>
+        <button class="auto sm" id="cmpMin"></button>
+      </div>
+
+      <div class="mode on droptarget" data-mode="single" id="sDrop">
+        <div class="row"><div class="auto" style="width:240px"><select id="sEmp"></select></div>
+          <div><textarea id="sInput" data-i18n-ph="ph_task" style="min-height:44px"></textarea></div>
+          <button class="attbtn" id="sAttBtn" data-i18n-title="attach_title">📎</button>
+          <button class="pri auto" id="sRun" data-i18n="run"></button></div>
+      </div>
+
+      <div class="mode droptarget" data-mode="workflow" id="wDrop">
+        <div class="row">
+          <select id="chainSel"></select>
+          <input type="text" id="chainName" data-i18n-ph="chain_name">
+          <button class="auto sm" id="chainSave" data-i18n="save_chain"></button>
+          <button class="auto sm" id="chainImport">Import JSON</button>
+          <button class="auto sm danger" id="chainDel" data-i18n="delete"></button>
+        </div>
+        <div id="steps" style="margin-top:8px"></div>
+        <div class="row" style="margin-top:4px">
+          <button class="auto sm" id="addStep" data-i18n="add_step"></button>
+          <textarea id="wInput" data-i18n-ph="ph_wf_input" style="min-height:38px"></textarea>
+          <button class="attbtn" id="wAttBtn" data-i18n-title="attach_title">📎</button>
+          <button class="pri auto" id="wRun" data-i18n="run_chain"></button>
+        </div>
+
+      </div>
+
+      <div class="mode" data-mode="manager">
+        <div class="row">
+          <div class="auto" style="width:240px"><label data-i18n="manager"></label><select id="mEmp"></select></div>
+          <div class="auto" style="width:110px"><label data-i18n="max_steps"></label><input type="number" id="mMax" value="6" min="1" max="20"></div>
+          <div><label data-i18n="goal"></label><textarea id="mGoal" data-i18n-ph="ph_goal" style="min-height:44px"></textarea></div>
+          <button class="pri auto" id="mRun" style="align-self:flex-end" data-i18n="assign"></button>
+        </div>
+      </div>
+
+      <div class="mode" data-mode="debate">
+        <div class="grid3">
+          <div><label data-i18n="side_a"></label><select id="dA"></select><input type="text" id="dRA" data-i18n-ph="ph_role_a" style="margin-top:4px"></div>
+          <div><label data-i18n="side_b"></label><select id="dB"></select><input type="text" id="dRB" data-i18n-ph="ph_role_b" style="margin-top:4px"></div>
+          <div class="grid2"><div><label data-i18n="rounds"></label><input type="number" id="dRounds" value="3" min="1" max="6"></div><div><label data-i18n="judge"></label><select id="dJ"></select></div></div>
+        </div>
+        <div class="row" style="margin-top:6px"><textarea id="dTopic" data-i18n-ph="ph_topic" style="min-height:40px"></textarea><button class="pri auto" id="dRun" data-i18n="start_debate"></button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MEMORY -->
+<section class="view" id="memory"><div class="page" style="max-width:none">
+  <h2 data-i18n="project_memory"></h2>
+  <p class="hint" data-i18n="memory_hint"></p>
+  <div class="row" style="margin-bottom:8px;justify-content:flex-start">
+    <button class="pri auto" id="memSave" data-i18n="save"></button>
+    <button class="auto" id="memCopy" data-i18n="copy"></button>
+    <button class="auto" id="memReload" data-i18n="reload"></button>
+    <button class="auto" id="memCommit" data-i18n="commit_memory"></button>
+    <div></div>
+  </div>
+  <div class="box" id="structBox">
+    <div class="row"><label style="margin:0" data-i18n="ps_title"></label><button class="auto sm" id="psReload" data-i18n="reload"></button></div>
+    <div class="hint" data-i18n="ps_hint" style="margin:4px 0 8px"></div>
+    <div id="psList" class="nclist"></div>
+    <pre id="psView" style="display:none;max-height:50vh"></pre>
+  </div>
+  <textarea id="memText" spellcheck="false"></textarea>
+  <div id="lightbox" role="dialog" aria-modal="true"><div class="lbbar"><span class="lbn" id="lbName"></span><a id="lbDl" class="dl">⬇</a><a id="lbOpen" target="_blank" class="dl">↗</a><button id="lbClose" class="sm">✕</button></div><img id="lbImg" alt=""></div>
+  <input type="file" id="filePick" accept=".docx,.txt,.md,.json,.png,.jpg,.jpeg,.webp" multiple style="display:none">
+</div></section>
+
+<!-- SETTINGS -->
+<section class="view" id="settings"><div class="page">
+  <h2 data-i18n="tab_settings"></h2>
+  <div class="box">
+    <label data-i18n="ollama_url"></label>
+    <div class="row"><input type="url" id="setOllama" class="mono"><button class="auto" id="testOllama" data-i18n="test"></button></div>
+    <div class="hint" id="ollamaRes"></div>
+  </div>
+  <div class="box">
+    <label data-i18n="webhook_url"></label>
+    <div class="row"><input type="url" id="setHook" class="mono"><button class="auto" id="testHook" data-i18n="test"></button></div>
+    <div class="hint" id="hookRes"></div>
+  </div>
+  <div class="box">
+    <label data-i18n="summarizer"></label>
+    <div class="row"><select id="sumType" class="auto" style="width:180px"></select><input type="text" id="sumModel" class="mono" placeholder="gemini-3.5-flash-lite"></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="autoMem"><span data-i18n="auto_memory"></span></label>
+  </div>
+  <div class="box">
+    <label data-i18n="fb_title"></label>
+    <label class="chk"><input type="checkbox" id="localFb"><span data-i18n="fb_local"></span></label>
+    <div class="hint" data-i18n="fb_hint"></div>
+  </div>
+  <div class="box">
+    <div class="row"><label style="margin:0" data-i18n="nc_title"></label><button class="auto sm" id="ncReload" data-i18n="reload"></button></div>
+    <div class="hint" data-i18n="nc_hint" style="margin:4px 0 8px"></div>
+    <div id="ncList" class="nclist"></div>
+  </div>
+  <div class="box">
+    <label data-i18n="repo_title"></label>
+    <textarea id="setRepos" class="mono" spellcheck="false" style="min-height:70px" placeholder="Poonel=/home/masoud/poonel&#10;mxdps-gallery=/home/masoud/mxdps-gallery"></textarea>
+    <div class="row" style="margin-top:6px"><div class="hint" data-i18n="repo_hint"></div><button class="auto sm" id="repoSave" data-i18n="save"></button></div>
+  </div>
+  <div class="box">
+    <label>NVIDIA_API_KEY (NVIDIA NIM · integrate.api.nvidia.com)</label>
+    <input type="text" id="setNvidia" class="mono" spellcheck="false" autocomplete="off" placeholder="nvapi-…  (key1, key2)">
+    <div class="hint" id="nvidiaHint"></div>
+  </div>
+  <div class="box">
+    <label>Global Master Prompt</label>
+    <textarea id="setGlobalPrompt" spellcheck="false" style="min-height:140px" data-i18n-ph="ph_global_prompt"></textarea>
+    <div class="hint" data-i18n="global_prompt_hint"></div>
+  </div>
+  <div class="box">
+    <label data-i18n="cli_paths"></label>
+    <pre id="binsPre"></pre>
+    <button class="sm" id="redetect" data-i18n="redetect"></button>
+  </div>
+  <button class="pri" id="setSave" data-i18n="save"></button>
+</div></section>
+
+<!-- API -->
+<section class="view" id="api"><div class="page" id="apiPage"></div></section>
+
+<!-- New employee dialog -->
+<div class="modal" id="empModal"><div class="dlg">
+  <h3 id="empDlgTitle"></h3>
+  <label data-i18n="step1_type"></label>
+  <div class="types" id="typeBtns"></div>
+  <div id="baseUrlBox" style="display:none">
+    <label>Base URL <span class="hint" data-i18n="optional"></span></label>
+    <input type="url" id="empBaseUrl" class="mono" placeholder="http://192.168.1.105:11434">
+    <div class="hint" data-i18n="base_url_hint"></div>
+  </div>
+  <div id="keysBox" style="display:none">
+    <label>API Keys <span class="hint" data-i18n="optional"></span></label>
+    <textarea id="empKeys" class="mono" spellcheck="false" autocomplete="off" style="min-height:58px" data-i18n-ph="ph_keys"></textarea>
+    <div class="hint" id="keysHint"></div>
+  </div>
+  <label data-i18n="step2_model"></label>
+  <select id="empModel"></select>
+  <input type="text" id="empModelCustom" class="mono" data-i18n-ph="ph_custom_model" style="margin-top:4px;display:none">
+  <div class="hint" id="modelHint"></div>
+  <div class="grid2">
+    <div><label data-i18n="step3_name"></label><input type="text" id="empName"></div>
+    <div><label data-i18n="role"></label><input type="text" id="empRole" data-i18n-ph="ph_role"></div>
+  </div>
+  <label data-i18n="emp_sys_label"></label>
+  <textarea id="empSys" spellcheck="false" style="min-height:120px" data-i18n-ph="ph_emp_sys"></textarea>
+  <div class="hint" data-i18n="emp_sys_hint"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><div></div><button class="auto" id="empCancel" data-i18n="cancel"></button><button class="pri auto" id="empSave" data-i18n="save"></button></div>
+</div></div>
+<!-- Project name dialog -->
+<div class="modal" id="projModal"><div class="dlg" style="width:420px">
+  <h3 id="projDlgTitle"></h3>
+  <input type="text" id="projName" maxlength="60" data-i18n-ph="proj_name_ph">
+  <label data-i18n="proj_repo"></label>
+  <input type="text" id="projRepo" class="mono" spellcheck="false" placeholder="/home/masoud/my-app">
+  <div class="hint" data-i18n="proj_hint" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><div></div><button class="auto" id="projCancel" data-i18n="cancel"></button><button class="pri auto" id="projOk" data-i18n="save"></button></div>
+</div></div>
+<!-- Import chain dialog -->
+<div class="modal" id="impModal"><div class="dlg" style="width:640px">
+  <h3>Import JSON</h3>
+  <div class="hint" data-i18n="imp_hint"></div>
+  <textarea id="impText" class="mono" spellcheck="false" style="min-height:260px;margin-top:8px"></textarea>
+  <div class="hint" id="impErr" style="color:var(--err);white-space:pre-wrap"></div>
+  <div class="row" style="margin-top:12px"><button class="auto sm" id="impSample" data-i18n="imp_sample"></button><div></div>
+    <button class="auto" id="impCancel" data-i18n="cancel"></button><button class="pri auto" id="impOk" data-i18n="imp_ok"></button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const I18N = {
+fa: {
+  app_title:'تیم من', tab_room:'اتاق کار', tab_memory:'حافظه پروژه', tab_settings:'تنظیمات', tab_api:'اتصال به n8n / API',
+  team:'کارمندها', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'⚠️ کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
+  mode_single:'تکی', mode_workflow:'زنجیره', mode_manager:'مدیر', mode_debate:'گفتگو', use_memory:'استفاده از حافظهٔ مشترک',
+  ph_task:'دستور کار برای این کارمند…', run:'اجرا', chain_name:'نام زنجیره', save_chain:'ذخیره زنجیره', delete:'حذف', add_step:'+ قدم', new_chain:'— زنجیرهٔ جدید —',
+  ph_wf_input:'ورودی اولیه (اختیاری)…', run_chain:'اجرای زنجیره', ph_instruction:'دستور این قدم…', manager:'مدیر', max_steps:'سقف مرحله', goal:'هدف', ph_goal:'هدف نهایی رو بنویس…', assign:'بسپار به مدیر',
+  side_a:'طرف اول', side_b:'طرف دوم', ph_role_a:'نقش/موضع طرف اول', ph_role_b:'نقش/موضع طرف دوم', rounds:'تعداد دور', judge:'جمع‌بندی‌کننده', ph_topic:'موضوع گفتگو…', start_debate:'شروع گفتگو',
+  project_memory:'حافظه پروژه (MEMORY.md)', memory_hint:'این متن (اگر «استفاده از حافظهٔ مشترک» روشن باشد) به ابتدای دستور همهٔ کارمندها اضافه می‌شود. خلاصهٔ ۵ خطی هر اجرا خودکار اینجا ثبت می‌شود.',
+  save:'ذخیره', copy:'کپی', reload:'بارگذاری مجدد', cancel:'انصراف', test:'تست', edit:'ویرایش',
+  ollama_url:'آدرس سرور Ollama (سازگار با OpenAI)', webhook_url:'آدرس Webhook خروجی n8n', summarizer:'مدل خلاصه‌ساز حافظه (سریع)', auto_memory:'ثبت خودکار خلاصه در حافظه در پایان هر اجرا',
+  cli_paths:'مسیر ابزارهای ترمینالی', redetect:'شناسایی دوباره',
+  att_ref:'تصویر مرجع', img_download:'دانلود همین تصویر', img_zip:'دانلود یکجای فصل ({n} تصویر، ZIP)', nv_saved:'✓ {n} کلید در ‎.env ذخیره است (برای امنیت فقط ۴ رقم آخر نمایش داده می‌شود).', nv_none:'⚠ کلیدی تنظیم نشده.', nv_hint:'کلید پیش‌فرض همهٔ کارمندان NVIDIA NIM (آدرس ‎*.nvidia.com) که کادر API Keys آن‌ها خالی است. برای تغییر، کلید جدید را جایگزین کنید (چند کلید با کاما = Round-Robin) و «ذخیره» بزنید؛ خالی کردن کادر کلید را از ‎.env حذف می‌کند.', nv_emp_default:'(خالی ⇒ از NVIDIA_API_KEY تنظیمات استفاده می‌شود)', nv_emp_missing:'⚠ NVIDIA_API_KEY در تنظیمات خالی است — کلید را این‌جا یا در تب تنظیمات وارد کنید.', proj_label:'پروژه', proj_new:' پروژه جدید', proj_rename:'تغییر نام پروژه', proj_delete:'حذف پروژه', proj_new_title:'پروژهٔ جدید', proj_name_ph:'نام پروژه (مثلاً توسعه نرم‌افزار)', proj_hint:'هر پروژه چت، فایل‌های فعال، حافظه و خروجی‌های خودش را دارد؛ کارمندان و Workflowها بین همه مشترک‌اند.', proj_confirm_del:'پروژهٔ «{name}» حذف شود؟ تاریخچه، فایل‌های فعال و حافظه‌اش به data/projects/_deleted منتقل می‌شوند (قابل بازگردانی) و تصاویر/خروجی‌ها روی دیسک می‌مانند.', proj_no_del_default:'پروژهٔ پیش‌فرض قابل حذف نیست', proj_switched:'پروژه: {name}', proj_running:'{n} در حال اجرا', msg_min:'جمع کردن پیام', msg_expand:'باز کردن پیام', keys_hint_img:'کلید API جمینای (Google AI Studio) — چند کلید با کاما: Round-Robin + تکرار فوری روی 429. خالی = GEMINI_API_KEYS در ‎.env. تصاویر مرجع شخصیت‌ها (‎.png ‎.jpg ‎.webp) را در نوار فایل‌های فعال چت پیوست کنید؛ نام فایل = نام شخصیت (مثلاً max.png). System Prompt این کارمند = راهنمای سبک همهٔ تصاویر.',
+  active_files:'📎 فایل‌های فعال چت:', att_removed:'«{name}» از حافظهٔ چت خارج شد.', att_remove_title:'خارج کردن از حافظهٔ چت',
+  attach_title:'پیوست فایل (‎.docx ‎.txt ‎.md ‎.json + تصویر مرجع ‎.png ‎.jpg ‎.webp — حداکثر ۲۰ مگابایت) — یا فایل را روی همین بخش رها کنید', att_bad_type:'فرمت «{ext}» پشتیبانی نمی‌شود. فقط ‎.docx، ‎.txt، ‎.md، ‎.json و تصاویر ‎.png، ‎.jpg، ‎.webp مجاز است.', att_too_big:'«{name}» بزرگ‌تر از ۲۰ مگابایت است.', att_reading:'در حال خواندن…', att_chars:'{n} کاراکتر', att_trunc:'(کوتاه‌شده)', att_wait:'صبر کنید تا خواندن فایل تمام شود.', att_remove:'حذف',
+  ph_keys:'key1, key2, key3', keys_hint_gemini:'چند کلید Gemini را با کاما جدا کنید: هر درخواست کلید بعدی را برمی‌دارد (Round-Robin) و اگر کلیدی 429 / Quota بدهد، فوراً با کلید بعدی تکرار می‌شود. خالی = کلید/ورود خود Gemini CLI (یا GEMINI_API_KEYS در ‎.env).', keys_hint_oai:'برای سرورهای OpenAI-compatible مثل انویدیا (Base URL: https://integrate.api.nvidia.com/v1). چند کلید با کاما: Round-Robin + تکرار فوری با کلید بعدی روی 429. خالی = Ollama بدون کلید.', keys_saved:'کلید ذخیره‌شده — فقط ۴ رقم آخر نمایش داده می‌شود.',
+  optional:'(اختیاری)', base_url_hint:'خالی = سرور Ollama پیش‌فرض (تب تنظیمات). بعد از تغییر آدرس، لیست مدل‌ها از همان سرور خوانده می‌شود.',
+  emp_sys_label:'System / Master Prompt (اختیاری)', ph_emp_sys:'قوانین و نقش دقیق این کارمند… مثلاً: همیشه TypeScript strict بنویس و برای هر تابع تست Vitest بده.', emp_sys_hint:'برای Ollama به‌عنوان پیام system و برای Claude / Codex / Gemini در ابتدای پرامپت تزریق می‌شود (بعد از Global Master Prompt).',
+  ph_global_prompt:'قوانین مشترک کل تیم… مثلاً: پاسخ‌ها فارسی، کدها با کامنت انگلیسی، بدون over-engineering.', global_prompt_hint:'برای همهٔ کارمندها اعمال می‌شود؛ قبل از Master Prompt اختصاصی هر کارمند قرار می‌گیرد. خالی = غیرفعال.', has_prompt:'⚙ پرامپت',
+  step1_type:'۱. نوع کارمند', step2_model:'۲. مدل', step3_name:'۳. اسم', role:'نقش', ph_role:'مثلاً: برنامه‌نویس بک‌اند', ph_custom_model:'اسم مدل رو دستی بنویس…',
+  custom_model:'✎ نوشتن دستی…', codex_default:'پیش‌فرض اکانت (بدون --model)', loading:'در حال بارگذاری…', no_models:'مدلی پیدا نشد',
+  st_idle:'بیکار', st_working:'در حال کار', st_done:'تموم', st_error:'خطا',
+  ollama_off:'سرور محلی رو روشن کن', stopped:'متوقف شد', timeout:'تایم‌اوت (۳۰ دقیقه)', bin_missing:'ابزار ترمینالی پیدا نشد',
+  sys_run_start:'▶ شروع {mode}: {title}', sys_done:'✔ اجرا تموم شد', sys_error:'✖ خطا: {error}', sys_stopped:'■ اجرا متوقف شد', sys_step:'قدم {n} از {total} — {name}',
+  sys_delegate:'{mgr} کار رو سپرد به {name}', sys_bad_employee:'مدیر کارمند ناموجود «{name}» رو انتخاب کرد', sys_limit:'به سقف {n} مرحله رسیدیم؛ مدیر جمع‌بندی می‌کنه',
+  sys_round:'دور {n} از {total}', sys_summary:'جمع‌بندی توسط {name}', sys_fallback_quota:'⚠️ {from} به محدودیت سهمیه/سرعت رسید؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_conn:'⚠️ {from} در دسترس نیست (خطای اتصال)؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_none:'⚠️ {from} خطا داد و کارمند بک‌آپ دیگری باقی نمانده', sys_notion:'📓 ریپورت زنده Notion برای پروژه {name} به کانتکست اضافه شد', sys_notion_cache:'📓 Notion «{name}» از کش محلی ({at}) استفاده شد — بدون درخواست به Notion', sys_notion_ask:'📋 Notion «{name}» برای اولین بار دریافت شد: {summary} — این کش Notion در پروژه ذخیره شود تا از این به بعد استفاده شود؟', sys_notion_saved:'✅ کش Notion «{name}» ذخیره شد ({src})', sys_notion_synced:'🔄 Notion «{name}» دوباره دریافت و هر دو نسخهٔ کش بازنویسی شد', sys_notion_sync_failed:'⚠ Sync Notion برای «{name}» ناموفق بود؛ از کش قبلی ({at}) استفاده شد', fb_title:'Fallback خودکار', fb_local:'اجازهٔ Fallback به مدل‌های محلی (Ollama روی همین سرور، مثل Qwen)', fb_hint:'خاموش (پیش‌فرض): اگر مدل ابری به محدودیت / 503 / قطعی بخورد، فقط به کارمند ابری دیگری سوئیچ می‌شود و اگر نبود، خطا واضح نمایش داده می‌شود — بی‌صدا به مدل محلی کند نمی‌رود. خلاصه‌ساز حافظه هم از Ollama محلی استفاده نمی‌کند مگر این‌که خودش Ollama انتخاب شده باشد.', nc_title:'کش پروژه‌ها (notion_cache.json + project_structure.json)', nc_hint:'با وجود کش، Notion دیگر پرسیده نمی‌شود. فقط پیام شامل «Sync Notion» یا «Update Notion» دوباره دریافت می‌کند و هر دو نسخه (data/notion-cache و docs/notion_cache.json) را بازنویسی می‌کند. برای ذخیره بعد از اولین دریافت، «Save Notion cache» بنویسید یا دکمهٔ ذخیره را بزنید.', nc_empty:'هنوز کشی ذخیره نشده.', nc_pending:'⏳ دریافت‌شده، منتظر تأیید ذخیره', nc_cached:'✓ کش‌شده — {at}', nc_save:'ذخیرهٔ کش', nc_later:'فعلاً نه', nc_saved_short:'کش ذخیره شد', nc_synced:'دوباره دریافت و ذخیره شد', nc_confirm_del:'کش Notion «{name}» از هر دو محل حذف شود؟ دفعهٔ بعد دوباره از Notion دریافت و سؤال می‌شود.', sys_fallback_stall:'⚠️ {from} بیش از {sec} ثانیه هیچ داده‌ای نفرستاد (گیر کرده)؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_max:'⚠️ {from} به سقف ایمنی {min} دقیقه رسید؛ سوئیچ خودکار به کارمند بک‌آپ {to}…', sys_fallback_incomplete:'⚠️ پاسخ {from} ناقص / خالی / مسدود بود؛ سوئیچ خودکار به کارمند ابری {to}…', sys_struct_cache:'🗂 ساختار پروژهٔ «{name}» از کش ({at}، {files} فایل) به همهٔ مراحل داده شد — بدون اسکن', sys_struct_scanned:'🗂 ساختار پروژهٔ «{name}» برای اولین بار اسکن و ذخیره شد ({files} فایل، {root}) و به همهٔ مراحل داده شد', sys_struct_refreshed:'🔄 ساختار پروژهٔ «{name}» دوباره اسکن و هر دو نسخه بازنویسی شد ({files} فایل)', sys_struct_error:'⚠ ساختار پروژهٔ «{name}» خوانده نشد: {error}', repo_title:'مسیر ریپوی پروژه‌ها (Name=/مسیر/کامل، هر خط یکی)', repo_hint:'برای کش ساختار و docs/‌ها لازم است. «ai-team» خودکار به همین پنل وصل است؛ پوشهٔ ‎~/<نام‌پروژه> هم اگر ریپو باشد خودکار پیدا می‌شود. در ‎.env با نام NOTION_REPO_DIRS ذخیره می‌شود.', nc_none:'هنوز دریافت نشده', nc_del_title:'حذف کش Notion (ساختار می‌ماند)', st_cached:'✓ اسکن‌شده {at} · {n} فایل', st_none:'هنوز اسکن نشده (با اولین پیام دربارهٔ این پروژه اسکن می‌شود)', st_norepo:'مسیر ریپو تعریف نشده', st_rescanned:'ساختار دوباره اسکن شد: {n} فایل در {ms} ms', ct_on:'🛠 استپ اجرایی (Client Tools): وقتی این زنجیره از Continue همراه با tools صدا زده شود، همین استپ ابزارهای VS Code را می‌گیرد و tool_calls را به Continue برمی‌گرداند؛ استپ‌های قبلی فقط تحلیل متنی‌اند و استپ‌های بعدی اجرا نمی‌شوند. کلیک = برداشتن', ct_auto:'🛠 (پیش‌فرض) آخرین استپ، استپ اجرایی Client Tools است — برای انتخاب استپ دیگر روی 🛠 آن استپ کلیک کنید', ct_off:'کلیک = این استپ را استپ اجرایی Client Tools کن', sys_tool_skip:'ℹ️ {n} استپ بعد از استپ اجرایی 🛠 در حالت Continue + tools اجرا نشد', sys_struct_updated:'🔄 در ساختار پروژهٔ «{name}» تغییر پیدا شد (+{added} جدید، {changed} تغییرکرده، −{removed} حذف‌شده)؛ دوباره اسکن و در حافظهٔ پروژه به‌روز شد ({files} فایل)', ps_title:'ساختار ریپو (Snapshot در حافظهٔ همین پروژه)', ps_hint:'نسخهٔ JSON ساختار ریپو در حافظهٔ این پروژه ذخیره می‌شود و به همهٔ مراحل داده می‌شود. هر پیام فقط اندازه/تاریخ فایل‌ها را چک می‌کند و فقط اگر فایلی اضافه/تغییر/حذف شده باشد دوباره اسکن می‌کند؛ بعد از هر اجرا هم چک می‌شود. فایل‌های ‎.env و کلیدها، node_modules، ‎.git، dist و درایوهای شبکه هرگز اسکن نمی‌شوند.', ps_empty:'هیچ ریپویی به این پروژه وصل نیست — در «✎» پروژه مسیر ریپو را بدهید یا در تنظیمات Name=/path اضافه کنید.', ps_missing:'هنوز اسکن نشده', ps_info:'{at} · {files} فایل، {dirs} پوشه · {ms} ms · {sec} فایل محرمانه رد شد', ps_check:'بررسی تغییرات', ps_scan:'اسکن', ps_nochange:'تغییری نیست — Snapshot به‌روز است', ps_updated:'تغییر پیدا شد (+{added} ~{changed} −{removed}) و Snapshot به‌روز شد', proj_repo:'مسیر ریپوی این پروژه (اختیاری)', stalled:'گیر کرده (بدون داده)', max_duration:'سقف ۴۵ دقیقه', sys_memory:'🧠 خلاصه در حافظه ثبت شد ({by})', sys_memory_busy:'🧠 در حال نوشتن خلاصه برای حافظه…',
+  no_emp:'هنوز کارمندی نداری. «کارمند جدید» رو بزن.', empty_chat:'پیام‌ها اینجا زنده نمایش داده می‌شن.', confirm_del:'حذف شود؟', confirm_clear:'کل تاریخچهٔ گفتگو پاک شود؟',
+  saved:'ذخیره شد', copied:'کپی شد', need_text:'متن خالیه', need_emp:'کارمند انتخاب کن', warn_keys:'⚠ هشدار هزینه: متغیر(های) {keys} در محیط پیدا شد؛ ممکنه ابزارها به‌جای اشتراک، از API پولی استفاده کنن.',
+  online:'● متصل', offline:'○ قطع', models_found:'{n} مدل پیدا شد: {list}', hook_res:'نتیجه: {r}', committing:'در حال ثبت…',
+  api_intro:'n8n یا هر سیستم دیگری در شبکه می‌تواند با این آدرس‌ها تیم را اجرا کند. همهٔ درخواست‌ها هدر امنیتی می‌خواهند.',
+  api_key:'کلید دسترسی (LOCAL_API_KEY)', api_header:'هدر امنیتی', api_endpoints:'آدرس‌ها', api_samples:'نمونه JSON برای نود HTTP Request (Body → JSON)',
+  api_ex_emp:'۱) اجرای یک کارمند خاص', api_ex_wf:'۲) اجرای زنجیرهٔ ذخیره‌شده', api_ex_mgr:'۳) سپردن هدف به مدیر', api_ex_deb:'۴) گفتگو (اختیاری)',
+  api_wait:'نکته: با "wait": true (پیش‌فرض) پاسخ بعد از اتمام کار برمی‌گردد (Timeout نود HTTP را بالا ببرید، مثلاً 600000ms). با "wait": false فوراً runId برمی‌گردد و نتیجه به Webhook خروجی POST می‌شود.',
+  api_outbound:'Webhook خروجی', api_out_hint:'بعد از اتمام هر اجرا (event: run.completed) و هر به‌روزرسانی حافظه (event: memory.updated) یک POST با JSON به این آدرس ارسال می‌شود:',
+  imp_hint:'یک آبجکت JSON با name و آرایهٔ steps (هر قدم: employeeName و instruction) را اینجا Paste کن. اگر زنجیره‌ای با همین اسم باشد، جایگزین می‌شود.',
+  imp_sample:'درج نمونه', imp_ok:'تایید و بارگذاری', imp_bad_json:'JSON نامعتبر است: {e}', imp_done:'زنجیره «{name}» وارد شد',
+  api_curl:'تست سریع با curl', api_n8n_cfg:'تنظیمات نود HTTP Request در n8n', emp_ids:'شناسه‌ها (می‌توانید از اسم هم استفاده کنید)',
+},
+en: {
+  app_title:'My Team', tab_room:'Workroom', tab_memory:'Project Memory', tab_settings:'Settings', tab_api:'n8n / API',
+  team:'Employees', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'⚠️ New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
+  mode_single:'Single', mode_workflow:'Workflow', mode_manager:'Manager', mode_debate:'Debate', use_memory:'Use shared memory',
+  ph_task:'Task for this employee…', run:'Run', chain_name:'Chain name', save_chain:'Save chain', delete:'Delete', add_step:'+ Step', new_chain:'— new chain —',
+  ph_wf_input:'Initial input (optional)…', run_chain:'Run chain', ph_instruction:'Instruction for this step…', manager:'Manager', max_steps:'Max steps', goal:'Goal', ph_goal:'Describe the final goal…', assign:'Give to manager',
+  side_a:'Side A', side_b:'Side B', ph_role_a:'Role / position of A', ph_role_b:'Role / position of B', rounds:'Rounds', judge:'Summarizer', ph_topic:'Debate topic…', start_debate:'Start debate',
+  project_memory:'Project Memory (MEMORY.md)', memory_hint:'When "Use shared memory" is on, this text is prepended to every employee prompt. A 5-line summary of each run is appended automatically.',
+  save:'Save', copy:'Copy', reload:'Reload', cancel:'Cancel', test:'Test', edit:'Edit',
+  ollama_url:'Ollama server URL (OpenAI-compatible)', webhook_url:'Outbound n8n Webhook URL', summarizer:'Memory summarizer (fast model)', auto_memory:'Auto-save a summary to memory after every run',
+  cli_paths:'CLI paths', redetect:'Re-detect',
+  att_ref:'reference image', img_download:'Download this image', img_zip:'Download whole chapter ({n} images, ZIP)', nv_saved:'✓ {n} key(s) stored in .env (only the last 4 characters are shown, for security).', nv_none:'⚠ No key set.', nv_hint:'Default key for every NVIDIA NIM employee (*.nvidia.com base URL) whose API Keys field is empty. To change it, replace it with the new key (several keys comma-separated = round-robin) and press Save; clearing the field removes it from .env.', nv_emp_default:'(empty ⇒ uses NVIDIA_API_KEY from Settings)', nv_emp_missing:'⚠ NVIDIA_API_KEY in Settings is empty — enter a key here or in the Settings tab.', proj_label:'Project', proj_new:' New Project', proj_rename:'Rename project', proj_delete:'Delete project', proj_new_title:'New project', proj_name_ph:'Project name (e.g. Software development)', proj_hint:'Each project has its own chat, active files, memory and outputs; employees and workflows are shared by all.', proj_confirm_del:'Delete project "{name}"? Its history, active files and memory move to data/projects/_deleted (restorable); images/outputs stay on disk.', proj_no_del_default:'The default project cannot be deleted', proj_switched:'Project: {name}', proj_running:'{n} running', msg_min:'Minimize message', msg_expand:'Expand message', keys_hint_img:'Gemini API key (Google AI Studio) — several keys comma-separated: round-robin + instant retry on 429. Empty = GEMINI_API_KEYS in .env. Attach character reference images (.png .jpg .webp) to the active chat files bar; file name = character name (e.g. max.png). This employee\'s System Prompt = style guide for every image.',
+  active_files:'📎 Active chat files:', att_removed:'"{name}" removed from the chat memory.', att_remove_title:'Remove from chat memory',
+  attach_title:'Attach file (.docx .txt .md .json + reference images .png .jpg .webp — max 20 MB) — or drop a file on this area', att_bad_type:'"{ext}" is not supported. Only .docx, .txt, .md, .json and .png, .jpg, .webp images are allowed.', att_too_big:'"{name}" is larger than 20 MB.', att_reading:'reading…', att_chars:'{n} chars', att_trunc:'(truncated)', att_wait:'Wait until the file has been read.', att_remove:'Remove',
+  ph_keys:'key1, key2, key3', keys_hint_gemini:'Separate several Gemini keys with commas: each request takes the next key (round-robin) and a key that returns 429 / quota is retried at once with the next one. Empty = Gemini CLI\'s own key/login (or GEMINI_API_KEYS in .env).', keys_hint_oai:'For OpenAI-compatible servers such as NVIDIA (Base URL: https://integrate.api.nvidia.com/v1). Comma-separated keys: round-robin + instant retry with the next key on 429. Empty = Ollama without a key.', keys_saved:'saved key(s) — only the last 4 characters are shown.',
+  optional:'(optional)', base_url_hint:'Empty = default Ollama server (Settings tab). After changing it, the model list is read from that server.',
+  emp_sys_label:'System / Master Prompt (optional)', ph_emp_sys:'Exact rules and role for this employee… e.g. Always write strict TypeScript and add a Vitest test for every function.', emp_sys_hint:'Sent as the system message for Ollama and prepended to the prompt for Claude / Codex / Gemini (after the Global Master Prompt).',
+  ph_global_prompt:'Rules for the whole team… e.g. Answer in Persian, English code comments, no over-engineering.', global_prompt_hint:'Applied to every employee, before each employee\'s own Master Prompt. Empty = off.', has_prompt:'⚙ prompt',
+  step1_type:'1. Employee type', step2_model:'2. Model', step3_name:'3. Name', role:'Role', ph_role:'e.g. Backend developer', ph_custom_model:'Type a model name…',
+  custom_model:'✎ Custom…', codex_default:'Account default (no --model)', loading:'Loading…', no_models:'No models found',
+  st_idle:'Idle', st_working:'Working', st_done:'Done', st_error:'Error',
+  ollama_off:'Turn on the local server', stopped:'Stopped', timeout:'Timed out (30 min)', bin_missing:'CLI binary not found',
+  sys_run_start:'▶ {mode} started: {title}', sys_done:'✔ Run finished', sys_error:'✖ Error: {error}', sys_stopped:'■ Run stopped', sys_step:'Step {n} of {total} — {name}',
+  sys_delegate:'{mgr} delegated to {name}', sys_bad_employee:'Manager picked unknown employee "{name}"', sys_limit:'Reached the {n}-step limit; manager is wrapping up',
+  sys_round:'Round {n} of {total}', sys_summary:'Conclusion by {name}', sys_fallback_quota:'⚠️ {from} hit a quota/rate limit; switching to backup employee {to}…', sys_fallback_conn:'⚠️ {from} is unreachable (connection error); switching to backup employee {to}…', sys_fallback_none:'⚠️ {from} failed and no backup employee is left', sys_notion:'📓 Live Notion report for project {name} added to the context', sys_notion_cache:'📓 Notion "{name}" taken from the local cache ({at}) — Notion was not queried', sys_notion_ask:'📋 Notion "{name}" fetched for the first time: {summary} — Do you want me to save this Notion cache to the project so I reuse it from now on?', sys_notion_saved:'✅ Notion cache for "{name}" saved ({src})', sys_notion_synced:'🔄 Notion "{name}" re-fetched; both cache copies overwritten', sys_notion_sync_failed:'⚠ Sync Notion failed for "{name}"; the existing cache ({at}) was used', fb_title:'Automatic fallback', fb_local:'Allow fallback to local models (Ollama on this server, e.g. Qwen)', fb_hint:'OFF (default): when a cloud model hits a rate limit / 503 / outage, the task only switches to another cloud employee; if there is none, the error is shown clearly — it never silently degrades to a slow local model. The memory summarizer also skips local Ollama unless Ollama is its selected type.', nc_title:'Project caches (notion_cache.json + project_structure.json)', nc_hint:'With a cache, Notion is not queried. Only a message containing "Sync Notion" or "Update Notion" re-fetches and overwrites both copies (data/notion-cache and docs/notion_cache.json). After the first fetch, write "Save Notion cache" or press Save.', nc_empty:'No cache saved yet.', nc_pending:'⏳ fetched, waiting for your OK to save', nc_cached:'✓ cached — {at}', nc_save:'Save cache', nc_later:'Not now', nc_saved_short:'cache saved', nc_synced:'Re-fetched and saved', nc_confirm_del:'Delete the Notion cache of "{name}" from both places? Next time it is fetched from Notion and you are asked again.', sys_fallback_stall:'⚠️ {from} sent no data for {sec}s (stalled); switching to backup employee {to}…', sys_fallback_max:'⚠️ {from} hit the {min}-minute safety cap; switching to backup employee {to}…', sys_fallback_incomplete:'⚠️ {from} returned an incomplete / empty / blocked answer; switching to cloud employee {to}…', sys_struct_cache:'🗂 Repo structure of "{name}" from cache ({at}, {files} files) given to every step — no scan', sys_struct_scanned:'🗂 Repo structure of "{name}" scanned for the first time and saved ({files} files, {root}); given to every step', sys_struct_refreshed:'🔄 Repo structure of "{name}" re-scanned; both copies overwritten ({files} files)', sys_struct_error:'⚠ Could not read the structure of "{name}": {error}', repo_title:'Project repo paths (Name=/absolute/path, one per line)', repo_hint:'Needed for the structure cache and docs/ copies. "ai-team" maps to this panel automatically; ~/<project-name> is also found if it is a repo. Stored in .env as NOTION_REPO_DIRS.', nc_none:'not fetched yet', nc_del_title:'Delete the Notion cache (structure stays)', st_cached:'✓ scanned {at} · {n} files', st_none:'not scanned yet (scanned on the first message about this project)', st_norepo:'no repo path set', st_rescanned:'Structure re-scanned: {n} files in {ms} ms', ct_on:'🛠 Execution step (client tools): when this chain is called from Continue with tools, THIS step gets the VS Code tools and its tool_calls go back to Continue; earlier steps are text-only analysis and later steps are skipped. Click to unset', ct_auto:'🛠 (default) the last step is the client-tools execution step — click 🛠 on another step to choose it instead', ct_off:'Click to make this the client-tools execution step', sys_tool_skip:'ℹ️ {n} step(s) after the 🛠 execution step were skipped (Continue + tools mode)', sys_struct_updated:'🔄 Changes found in the repo of "{name}" (+{added} new, {changed} changed, −{removed} removed); re-scanned and updated in Project Memory ({files} files)', ps_title:'Repo structure (snapshot in this project\'s memory)', ps_hint:'The repo structure JSON is stored in this project\'s memory and given to every step. Each message only checks file sizes/dates and re-scans only when files were added / changed / removed; it is also checked after every run. .env and key files, node_modules, .git, dist and network drives are never scanned.', ps_empty:'No repo linked to this project — set its repo path via the project ✎ button, or add Name=/path in Settings.', ps_missing:'not scanned yet', ps_info:'{at} · {files} files, {dirs} dirs · {ms} ms · {sec} secret files skipped', ps_check:'Check changes', ps_scan:'Scan', ps_nochange:'No changes — snapshot is current', ps_updated:'Changes found (+{added} ~{changed} −{removed}); snapshot updated', proj_repo:'Repo path of this project (optional)', stalled:'Stalled (no data)', max_duration:'45-min cap reached', sys_memory:'🧠 Summary saved to memory ({by})', sys_memory_busy:'🧠 Writing memory summary…',
+  no_emp:'No employees yet. Click "New Employee".', empty_chat:'Messages stream here live.', confirm_del:'Delete?', confirm_clear:'Clear the whole chat history?',
+  saved:'Saved', copied:'Copied', need_text:'Text is empty', need_emp:'Pick an employee', warn_keys:'⚠ Cost warning: {keys} found in the environment; CLIs may bill the paid API instead of your subscription.',
+  online:'● online', offline:'○ offline', models_found:'{n} models: {list}', hook_res:'Result: {r}', committing:'Saving…',
+  api_intro:'n8n or any system on your LAN can drive the team with these endpoints. Every request needs the security header.',
+  api_key:'Access key (LOCAL_API_KEY)', api_header:'Security header', api_endpoints:'Endpoints', api_samples:'Sample JSON bodies for the HTTP Request node (Body → JSON)',
+  api_ex_emp:'1) Run one employee', api_ex_wf:'2) Run a saved workflow', api_ex_mgr:'3) Give a goal to a manager', api_ex_deb:'4) Debate (optional)',
+  api_wait:'Note: with "wait": true (default) the response returns when the work is done (raise the HTTP node timeout, e.g. 600000 ms). With "wait": false you get a runId immediately and the result is POSTed to the outbound webhook.',
+  api_outbound:'Outbound webhook', api_out_hint:'After each run (event: run.completed) and each memory update (event: memory.updated) a JSON POST is sent to:',
+  imp_hint:'Paste a JSON object with "name" and a "steps" array (each step: employeeName and instruction). A chain with the same name is replaced.',
+  imp_sample:'Insert sample', imp_ok:'Import & load', imp_bad_json:'Invalid JSON: {e}', imp_done:'Chain "{name}" imported',
+  api_curl:'Quick curl test', api_n8n_cfg:'n8n HTTP Request node settings', emp_ids:'IDs (names work too)',
+}};
+let S = { employees:[], chains:[], settings:{ lang:'fa' }, types:[] };
+let lang = localStorage.getItem('lang') || 'fa';
+const $ = (s, r=document) => r.querySelector(s), $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const t = (k) => (I18N[lang][k] ?? I18N.fa[k] ?? k);
+const tf = (k, p={}) => t(k).replace(/\{(\w+)\}/g, (_, x) => p[x] ?? '');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const api = async (path, opt={}) => { const r = await fetch(path, { ...opt, headers: { 'Content-Type':'application/json; charset=utf-8', ...(opt.headers||{}) }, body: opt.body ? JSON.stringify(opt.body) : undefined }); const j = await r.json().catch(()=>({})); if (r.status === 401) showLogin(); if (!r.ok) throw Object.assign(new Error(j.error || r.status), { status: r.status }); return j; };
+// ---- login screen (session = HttpOnly cookie set by /api/login) ----
+function showLogin() {
+  if ($('#login').classList.contains('on')) return;
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  $('#lgTitle').textContent = t('app_title'); $('#lgLabel').textContent = t('login_pw'); $('#lgBtn').textContent = t('login_btn'); $('#lgHint').textContent = t('login_hint');
+  $('#login').classList.add('on'); try { es && es.close(); } catch {} setTimeout(() => $('#loginPw').focus(), 0);
+}
+$('#loginForm').onsubmit = async (ev) => {
+  ev.preventDefault(); const b = $('#lgBtn'); b.disabled = true; $('#loginErr').textContent = '';
+  try { const r = await fetch('/api/login', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ password: $('#loginPw').value }) });
+    if (r.ok) { location.reload(); return; }
+    $('#loginErr').textContent = r.status === 429 ? t('login_many') : t('login_bad'); $('#loginPw').select();
+  } catch (e) { $('#loginErr').textContent = e.message; }
+  b.disabled = false;
+};
+const toast = (m) => { const e = $('#toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(()=>e.style.display='none', 2200); };
+const empName = (id) => (S.employees.find(e=>e.id===id)||{}).name || '?';
+
+// ---------- i18n ----------
+function applyLang() {
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  document.title = lang === 'fa' ? 'تیم من · My Team' : 'My Team · تیم من';
+  $$('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  $$('[data-i18n-ph]').forEach(e => e.placeholder = t(e.dataset.i18nPh));
+  $$('[data-i18n-title]').forEach(e => e.title = t(e.dataset.i18nTitle)); try { renderAtt(); } catch {} // attachments may not be initialised yet
+  $('#langBtn').innerHTML = lang === 'fa' ? '<b>FA</b> / EN' : 'FA / <b>EN</b>';
+  $$('#chat [data-key]').forEach(renderSysText);
+  $$('#chat [data-st-key]').forEach(e => e.textContent = t(e.dataset.stKey));
+  const em = $('#chat .empty'); if (em) em.textContent = t('empty_chat');
+  renderProjects(); renderWarnings(); renderCards(); renderSelects(); renderSteps(); renderApi(); renderConn();
+}
+$('#logoutBtn').onclick = async () => { try { await fetch('/api/logout', { method:'POST' }); } catch {} location.reload(); };
+$('#langBtn').onclick = () => { lang = lang === 'fa' ? 'en' : 'fa'; localStorage.setItem('lang', lang); applyLang(); api('/api/settings', { method:'PUT', body:{ lang } }).catch(()=>{}); };
+
+// ---------- tabs ----------
+$$('nav button').forEach(b => b.onclick = () => { $$('nav button').forEach(x=>x.classList.toggle('on', x===b)); $$('.view').forEach(v=>v.classList.toggle('on', v.id===b.dataset.view)); if (b.dataset.view==='memory') loadMemory(); if (b.dataset.view==='settings') loadNotionCache(); });
+$$('.modes button').forEach(b => b.onclick = () => { $$('.modes button').forEach(x=>x.classList.toggle('on', x===b)); $$('.mode').forEach(v=>v.classList.toggle('on', v.dataset.mode===b.dataset.mode)); });
+
+// ---------- state ----------
+async function loadState() {
+  S = await api('/api/state');
+  if (!localStorage.getItem('lang') && S.settings.lang) lang = S.settings.lang;
+  $('#useMem').checked = !!S.settings.useMemory;
+  fillSettings(); applyLang();
+}
+function renderWarnings() {
+  const w = $('#warns'); w.textContent = '';
+  if (S.warnings && S.warnings.length) w.append(el('div', 'warn', tf('warn_keys', { keys: S.warnings.join(', ') })));
+}
+// ---- Employees sidebar: compact rows (search, ↻ test, expand for details) ----
+const empOpen = new Set(), empTest = new Map(); let empQ = '';
+const fmtDur = (ms) => ms < 1000 ? Math.max(0, Math.round(ms)) + 'ms' : ms < 60000 ? (ms / 1000).toFixed(1) + 's' : Math.floor(ms / 60000) + 'm ' + Math.round((ms % 60000) / 1000) + 's';
+function empMatch(e) {
+  if (!empQ) return true;
+  const q = empQ.toLowerCase();
+  return [e.name, e.role, e.model, e.type, e.baseUrl].some(v => String(v || '').toLowerCase().includes(q));
+}
+function renderCards() {
+  syncChrome();
+  const c = $('#cards'); c.textContent = '';
+  const list = S.employees.filter(empMatch);
+  $('#empCount').textContent = empQ ? `${list.length}/${S.employees.length}` : String(S.employees.length);
+  if (!S.employees.length) { c.append(el('div','empty', t('no_emp'))); return; }
+  if (!list.length) { c.append(el('div','empty', t('emp_none'))); return; }
+  for (const e of list) c.append(cardEl(e));
+}
+function empEndpoint(e) {
+  if (e.type === 'ollama') return e.baseUrl || (S.settings && S.settings.ollamaUrl) || 'http://localhost:11434/v1';
+  if (e.type === 'gemini-image') return 'Gemini API (generativelanguage.googleapis.com)';
+  return ((S.settings && S.settings.bins && S.settings.bins[e.type]) || e.type) + ' (CLI)';
+}
+function paintTest(b, id) {
+  const r = empTest.get(id);
+  b.className = 'ib';
+  if (!r) { b.textContent = '↻'; b.title = t('test_title'); return; }
+  if (r.busy) { b.classList.add('busy'); b.textContent = '…'; b.title = t('test_busy'); return; }
+  if (r.status === 'ready') { b.classList.add('ready'); b.textContent = '✓ ' + fmtDur(r.ms); b.title = `${t('test_ready')} · ${fmtDur(r.ms)}\n${r.detail || ''}\n${t('test_again')}`; }
+  else if (r.status === 'rate_limited') { b.classList.add('rl'); b.textContent = '429'; b.title = `${t('test_429')}\n${r.detail || ''}\n${t('test_again')}`; }
+  else { b.classList.add('err'); b.textContent = '✗'; b.title = `${t('test_err')}: ${r.detail || ''}\n${t('test_again')}`; }
+}
+async function testEmp(id) {
+  if ((empTest.get(id) || {}).busy) return;
+  empTest.set(id, { busy: true }); redrawCard(id);
+  let r; try { r = await api('/api/employees/' + encodeURIComponent(id) + '/test', { method:'POST', body:{} }); }
+  catch (e) { r = { status: 'error', ms: 0, detail: e.message }; }
+  empTest.set(id, r); redrawCard(id);
+}
+function redrawCard(id) { const e = S.employees.find(x => x.id === id), old = $('#card_' + id); if (e && old) old.replaceWith(cardEl(e)); }
+function cardEl(e) {
+  const st = e.status || 'idle', open = empOpen.has(e.id);
+  const note = e.status === 'error' && (e.noteKey || e.note) ? (e.noteKey ? t(e.noteKey) : String(e.note).slice(0, 300)) : '';
+  const d = el('div', 'ecard ' + st + (open ? ' open' : '')); d.id = 'card_' + e.id;
+  const r = el('div', 'er1'); r.title = e.name + (e.role ? ' — ' + e.role : '');
+  const dot = el('span', 'dot ' + st); dot.title = t('st_' + st) + (note ? ': ' + note : '');
+  const ini = el('span', 'ini', (e.name || '?').trim().slice(0, 3));
+  const nm = el('span', 'en', e.name);
+  const badge = el('span', 'eb', e.model || (e.type === 'codex' ? 'default' : e.type)); badge.title = e.type + (e.model ? ' · ' + e.model : '');
+  const tb = el('button', 'ib'); paintTest(tb, e.id); tb.onclick = (ev) => { ev.stopPropagation(); testEmp(e.id); };
+  const xb = el('button', 'ib', open ? '▴' : '▾'); xb.title = t(open ? 'emp_less' : 'emp_more');
+  r.append(dot, ini, nm, badge, tb, xb);
+  r.onclick = () => {
+    if ($('#side').classList.contains('rail') && innerWidth > 700) { setRail(false); empOpen.add(e.id); renderCards(); $('#card_' + e.id)?.scrollIntoView({ block: 'nearest' }); return; }
+    if (empOpen.has(e.id)) empOpen.delete(e.id); else empOpen.add(e.id); redrawCard(e.id);
+  };
+  const det = el('div', 'ed');
+  const kv = (k, v) => { const row = el('div', 'kv'); row.append(el('span', null, k), el('b', null, v)); det.append(row); };
+  if (e.role) kv(t('emp_role'), e.role);
+  kv(t('emp_type'), e.type + (e.model ? ' · ' + e.model : ''));
+  kv(t('emp_endpoint'), empEndpoint(e));
+  if (e.apiKeyCount) kv(t('emp_keys'), `${e.apiKeyCount} · ${String(e.apiKey || '').split(',')[0]}`);
+  const pp = el('div', 'pp', e.systemPrompt ? e.systemPrompt.slice(0, 600) + (e.systemPrompt.length > 600 ? ' …' : '') : t('no_prompt')); pp.dir = 'auto'; det.append(pp);
+  if (note) det.append(el('div', 'nerr', note));
+  const tr = empTest.get(e.id);
+  if (tr && !tr.busy) det.append(el('div', 'tr ' + (tr.status === 'ready' ? 'ready' : tr.status === 'rate_limited' ? 'rl' : 'err'),
+    (tr.status === 'ready' ? `✓ ${t('test_ready')} · ${fmtDur(tr.ms)}` : tr.status === 'rate_limited' ? `429 ${t('test_429')}` : `✗ ${t('test_err')}`) + (tr.detail ? ' — ' + tr.detail : '')));
+  const a = el('div', 'acts');
+  const be = el('button','sm', t('edit')); be.onclick = () => openEmp(e);
+  const bt = el('button','sm', '↻ ' + t('test_short')); bt.onclick = () => testEmp(e.id);
+  const bd = el('button','sm danger', t('delete')); bd.onclick = async () => { if (confirm(t('confirm_del'))) { await api('/api/employees/'+e.id, { method:'DELETE' }); } };
+  a.append(be, bt, bd); det.append(a);
+  d.append(r, det);
+  return d;
+}
+function updateCard(e) {
+  const i = S.employees.findIndex(x=>x.id===e.id); if (i>=0) S.employees[i] = e; else S.employees.push(e);
+  const old = $('#card_' + e.id); if (old) old.replaceWith(cardEl(e)); else if (empMatch(e)) renderCards();
+}
+// ---- drag handles (sidebar width, composer height), persisted in localStorage ----
+function dragger(handle, cls, start) {
+  handle.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return; const move = start(ev); if (!move) return; ev.preventDefault();
+    handle.setPointerCapture(ev.pointerId); handle.classList.add('drag'); document.body.classList.add(cls);
+    const up = () => { handle.onpointermove = handle.onpointerup = handle.onpointercancel = null; handle.classList.remove('drag'); document.body.classList.remove(cls); move(null); };
+    handle.onpointermove = (e) => move(e); handle.onpointerup = up; handle.onpointercancel = up;
+  });
+}
+const side = $('#side'), composer = $('#composer');
+function setSideW(w) { w = Math.max(220, Math.min(480, Math.round(w) || 300)); document.documentElement.style.setProperty('--sideW', w + 'px'); return w; }
+let sideW = setSideW(+localStorage.getItem('sideW') || 300);
+dragger($('#vres'), 'rs-col', () => {
+  if (side.classList.contains('rail')) return null;
+  const r = side.getBoundingClientRect(), rtl = getComputedStyle(side).direction === 'rtl';
+  return (e) => { if (!e) { localStorage.setItem('sideW', sideW); return; } sideW = setSideW(rtl ? r.right - e.clientX : e.clientX - r.left); };
+});
+$('#vres').ondblclick = () => { sideW = setSideW(300); localStorage.setItem('sideW', sideW); };
+function setRail(on) { side.classList.toggle('rail', !!on); localStorage.setItem('sideRail', on ? '1' : ''); syncChrome(); }
+$('#railBtn').onclick = () => setRail(!side.classList.contains('rail'));
+$('#empQ').oninput = (ev) => { empQ = ev.target.value.trim(); renderCards(); };
+$('#empQ').onkeydown = (ev) => { if (ev.key === 'Escape') { ev.target.value = ''; empQ = ''; renderCards(); } };
+function setCmpH(h) { h = Math.max(38, Math.min(Math.round(innerHeight * 0.6), Math.round(h) || 48)); composer.style.setProperty('--cmpH', h + 'px'); return h; }
+let cmpH = setCmpH(+localStorage.getItem('cmpH') || 48);
+function setCmpMin(on) { composer.classList.toggle('min', !!on); localStorage.setItem('cmpMin', on ? '1' : ''); syncChrome(); }
+$('#cmpMin').onclick = () => setCmpMin(!composer.classList.contains('min'));
+$('#hres').ondblclick = () => setCmpMin(!composer.classList.contains('min'));
+dragger($('#hres'), 'rs-row', (ev) => {
+  if (composer.classList.contains('min')) { setCmpMin(false); cmpH = setCmpH(38); }
+  const y0 = ev.clientY, h0 = cmpH;
+  return (e) => { if (!e) { localStorage.setItem('cmpH', cmpH); return; } cmpH = setCmpH(h0 + (y0 - e.clientY)); };
+});
+document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', (ev) => { if (ev.isTrusted && composer.classList.contains('min')) setCmpMin(false); }));
+// icons/titles that depend on state + language direction
+function syncChrome() {
+  const rtl = document.documentElement.dir === 'rtl', rail = side.classList.contains('rail');
+  const rb = $('#railBtn'); rb.textContent = (rail !== rtl) ? '»' : '«'; rb.title = t(rail ? 'side_expand' : 'side_collapse');
+  const cm = $('#cmpMin'), min = composer.classList.contains('min'); cm.textContent = min ? '▴' : '▾'; cm.title = t(min ? 'cmp_expand' : 'cmp_min');
+}
+side.classList.toggle('rail', !!localStorage.getItem('sideRail'));
+composer.classList.toggle('min', !!localStorage.getItem('cmpMin'));
+function fillSelect(sel, opts, keep=true) {
+  const v = sel.value; sel.textContent = '';
+  for (const [val, label] of opts) { const o = el('option', null, label); o.value = val; sel.append(o); }
+  if (keep && opts.some(o=>o[0]===v)) sel.value = v;
+}
+function renderSelects() {
+  const emps = S.employees.map(e => [e.id, `${e.name} (${e.type})`]);
+  for (const id of ['#sEmp','#mEmp','#dA','#dB','#dJ']) fillSelect($(id), emps);
+  if (!$('#dB').dataset.touched && S.employees[1]) $('#dB').value = $('#dB').value === $('#dA').value ? S.employees[1].id : $('#dB').value;
+  fillSelect($('#chainSel'), [['', t('new_chain')], ...S.chains.map(c=>[c.id, c.name])]);
+  fillSelect($('#sumType'), S.types.map(x=>[x.type, x.label]));
+  $('#sumType').value = (S.settings.summarizer||{}).type || 'gemini';
+}
+$('#dB').onchange = () => $('#dB').dataset.touched = 1;
+
+// ---------- workflow editor ----------
+let steps = [{ employeeId:'', instruction:'' }];
+function renderSteps() {
+  const box = $('#steps'); box.textContent = '';
+  steps.forEach((s, i) => {
+    const r = el('div','step');
+    const sel = el('select'); fillSelect(sel, S.employees.map(e=>[e.id, `${e.name} (${e.type})`]), false);
+    if (s.employeeId) sel.value = s.employeeId; else s.employeeId = sel.value;
+    sel.onchange = () => s.employeeId = sel.value;
+    const ta = el('textarea'); ta.value = s.instruction; ta.placeholder = t('ph_instruction'); ta.oninput = () => s.instruction = ta.value;
+    const x = el('button','sm danger','×'); x.onclick = () => { steps.splice(i,1); if (!steps.length) steps.push({employeeId:'',instruction:''}); renderSteps(); };
+    // 🛠 = the step that uses Continue's tools when the chain is called from VS Code with tools (default: last step)
+    const anyFlag = steps.some(z => z.useClientTools), isTool = s.useClientTools || (!anyFlag && i === steps.length - 1);
+    const ct = el('button', 'ct' + (s.useClientTools ? ' on' : isTool ? ' auto' : ''), '🛠');
+    ct.title = s.useClientTools ? t('ct_on') : isTool ? t('ct_auto') : t('ct_off');
+    ct.onclick = () => { const v = !s.useClientTools; steps.forEach(z => delete z.useClientTools); if (v) s.useClientTools = true; renderSteps(); saveUiSoon && saveUiSoon(); };
+    r.append(el('div','n', String(i+1)), sel, ta, ct, x); box.append(r);
+  });
+}
+$('#addStep').onclick = () => { steps.push({ employeeId:'', instruction:'' }); renderSteps(); };
+$('#chainSel').onchange = () => {
+  const c = S.chains.find(x=>x.id===$('#chainSel').value);
+  $('#chainName').value = c ? c.name : '';
+  steps = c ? c.steps.map(s=>({...s})) : [{ employeeId:'', instruction:'' }]; renderSteps();
+};
+$('#chainSave').onclick = async () => {
+  const name = $('#chainName').value.trim(); if (!name) return toast(t('chain_name'));
+  const c = await api('/api/chains', { method:'POST', body:{ id: $('#chainSel').value || undefined, name, steps } });
+  await loadState(); $('#chainSel').value = c.id; toast(t('saved'));
+};
+$('#chainDel').onclick = async () => { const id = $('#chainSel').value; if (!id || !confirm(t('confirm_del'))) return; await api('/api/chains/'+id, { method:'DELETE' }); $('#chainSel').value=''; $('#chainSel').onchange(); };
+
+// ---------- import chain JSON ----------
+$('#chainImport').onclick = () => { $('#impErr').textContent = ''; $('#impModal').classList.add('on'); $('#impText').focus(); };
+$('#impCancel').onclick = () => $('#impModal').classList.remove('on');
+$('#impSample').onclick = () => {
+  const n = (i) => (S.employees[i] || S.employees[0] || { name: 'EMPLOYEE_NAME' }).name;
+  $('#impText').value = JSON.stringify({ name: 'Sample chain', steps: [
+    { employeeName: n(0), instruction: 'Plan the task in 5 bullet points.' },
+    { employeeName: n(1), instruction: 'Implement the plan from the previous step.' } ] }, null, 2);
+};
+$('#impOk').onclick = async () => {
+  let obj;
+  try { obj = JSON.parse($('#impText').value); } catch (e) { $('#impErr').textContent = tf('imp_bad_json', { e: e.message }); return; }
+  try {
+    const c = await api('/api/chains/import', { method:'POST', body: obj });
+    await loadState();
+    $('#chainSel').value = c.id; $('#chainSel').onchange();
+    $('#impModal').classList.remove('on'); $('#impText').value = '';
+    toast(tf('imp_done', { name: c.name }));
+  } catch (e) { $('#impErr').textContent = e.message; }
+};
+
+// ---------- run ----------
+async function startRun(body) {
+  try { body.useMemory = $('#useMem').checked; await api('/api/run', { method:'POST', body }); setTimeout(saveUiSoon, 50); return true; } catch (e) { toast(e.message); return false; }
+}
+// ---------- active chat files (Single + Workflow) ----------
+// Attach once → the file stays in the chat memory and is sent with every later message
+// (until "clear chat" or ✕). The server keeps them; this bar mirrors S.sessionFiles + uploads in progress.
+const ATT_EXT = ['.docx', '.txt', '.md', '.json', '.png', '.jpg', '.jpeg', '.webp'], ATT_MAX = 20 * 1024 * 1024;
+let uploading = [];
+const fmtSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+function renderAtt() {
+  const box = $('#actFiles'); box.textContent = '';
+  const list = [...((S && S.sessionFiles) || []), ...uploading];
+  $('#actBar').classList.toggle('on', list.length > 0);
+  for (const f of list) {
+    const chip = el('span', 'att' + (f.busy ? ' busy' : '') + (f.truncated ? ' warn' : ''));
+    const nm = el('span', 'an', f.name); nm.title = f.name;
+    const info = f.busy ? t('att_reading') : f.kind === 'image' ? fmtSize(f.size) + ' · ' + t('att_ref') : fmtSize(f.size) + ' · ' + tf('att_chars', { n: (f.chars || 0).toLocaleString() }) + (f.truncated ? ' ' + t('att_trunc') : '');
+    chip.append(f.kind === 'image' ? '🖼' : '📄', nm, el('span', 'as', info));
+    if (!f.busy) {
+      const x = el('button', '', '✕'); x.title = t('att_remove_title');
+      x.onclick = async () => { try { const r = await api('/api/session-files/' + encodeURIComponent(f.id), { method: 'DELETE' }); S.sessionFiles = r.files; renderAtt(); toast(tf('att_removed', { name: f.name })); } catch (e) { toast(e.message); } };
+      chip.append(x);
+    }
+    box.append(chip);
+  }
+}
+async function addFiles(list) {
+  for (const file of list) {
+    const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+    if (!ATT_EXT.includes(ext)) { toast(tf('att_bad_type', { ext: ext || file.name })); continue; }
+    if (file.size > ATT_MAX) { toast(tf('att_too_big', { name: file.name })); continue; }
+    const f = { name: file.name, size: file.size, busy: true }; uploading.push(f); renderAtt();
+    try {
+      const r = await fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status);
+      const sr = await api('/api/session-files', { method: 'POST', body: { id: j.id } }); S.sessionFiles = sr.files;
+    } catch (e) { toast(file.name + ': ' + e.message); }
+    uploading = uploading.filter(a => a !== f); renderAtt();
+  }
+}
+for (const k of ['s', 'w']) {
+  $('#' + k + 'AttBtn').onclick = () => $('#filePick').click();
+  const zone = $('#' + k + 'Drop');
+  zone.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); zone.classList.add('drag'); } });
+  zone.addEventListener('dragleave', (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('drag'); });
+  zone.addEventListener('drop', (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); zone.classList.remove('drag'); addFiles([...e.dataTransfer.files]); });
+}
+$('#filePick').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
+window.addEventListener('dragover', (e) => e.preventDefault()); window.addEventListener('drop', (e) => e.preventDefault()); // never navigate to a dropped file
+const hasFiles = () => ((S && S.sessionFiles) || []).length > 0;
+
+$('#sRun').onclick = async () => { const input = $('#sInput').value.trim(); if (uploading.length) return toast(t('att_wait'));
+  if (!input && !hasFiles()) return toast(t('need_text')); if (!$('#sEmp').value) return toast(t('need_emp'));
+  if (await startRun({ mode:'single', employee: $('#sEmp').value, input })) $('#sInput').value=''; };
+$('#wRun').onclick = async () => { const st = steps.filter(s=>s.employeeId); if (!st.length) return toast(t('need_emp')); if (uploading.length) return toast(t('att_wait'));
+  await startRun({ mode:'workflow', steps: st, input: $('#wInput').value.trim(), title: $('#chainName').value.trim() || undefined }); };
+$('#mRun').onclick = () => { const goal = $('#mGoal').value.trim(); if (!goal) return toast(t('need_text')); startRun({ mode:'manager', manager: $('#mEmp').value, goal, maxSteps: +$('#mMax').value || 6 }); };
+$('#dRun').onclick = () => { const topic = $('#dTopic').value.trim(); if (!topic) return toast(t('need_text'));
+  startRun({ mode:'debate', a: $('#dA').value, b: $('#dB').value, roleA: $('#dRA').value.trim(), roleB: $('#dRB').value.trim(), rounds: Math.min(6, +$('#dRounds').value || 3), judge: $('#dJ').value, topic }); };
+$('#stopBtn').onclick = () => api('/api/stop', { method:'POST', body:{} });
+$('#clearBtn').onclick = async () => { if (confirm(t('confirm_clear'))) await api('/api/history', { method:'DELETE' }); };
+$('#useMem').onchange = () => api('/api/settings', { method:'PUT', body:{ useMemory: $('#useMem').checked } });
+async function commit() { toast(t('committing')); try { await api('/api/memory/commit', { method:'POST', body:{} }); } catch (e) { toast(e.message); } }
+$('#commitBtn').onclick = commit; $('#memCommit').onclick = commit;
+
+// ---------- chat (append-only, no re-render) ----------
+const chat = $('#chat'); const bubbles = new Map();
+const nearBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
+const scrollEnd = (force) => { if (force || nearBottom()) chat.scrollTop = chat.scrollHeight; };
+function renderSysText(e) { const p = JSON.parse(e.dataset.params || '{}'); if (p.mode) p.mode = t('mode_' + p.mode); e.textContent = tf(e.dataset.key, p); }
+function sysLine(key, params, cls='') { const e = el('div', 'sys ' + cls); e.dataset.key = key; e.dataset.params = JSON.stringify(params||{}); renderSysText(e); return e; }
+function clearEmpty() { const e = $('#chat .empty'); if (e) e.remove(); }
+function addRunHeader(run) { clearEmpty(); chat.append(sysLine('sys_run_start', { mode: run.mode, title: String(run.title||'').slice(0,120) }, 'run')); }
+function addMsg(m) {
+  clearEmpty();
+  if (m.kind === 'system') { const e = sysLine(m.key, m.params, m.key==='sys_error' ? 'err' : ''); chat.append(e); if (m.key === 'sys_notion_ask') addAskButtons(e, m.params.name); return; }
+  const d = el('div', 'msg ' + (m.kind||'agent'));
+  const h = el('div','mh');
+  let sb = null;
+  if (m.kind === 'user') h.append(el('span','who', lang==='fa' ? 'شما' : 'You'));
+  else {
+    h.append(el('span','who', m.name || ''));
+    const mt = el('span','tag mt', m.model || m.type || ''); mt.title = (m.type || '') + (m.model ? ' · ' + m.model : ''); h.append(mt);
+    sb = el('span','sb'); h.append(sb);
+    if (m.label) h.append(el('span','tag lb', m.label));
+    if (m.role) { const rl = el('span','rl2', m.role); rl.title = m.role; h.append(rl); }
+  }
+  const b = el('div','mb'); b.dir = 'auto'; const tn = document.createTextNode(m.text || ''); b.append(tn);
+  // collapsed bar: name + first line + image count; Copy and −/+ on every bubble
+  const sum = el('span','sum'); sum.dir = 'auto'; const nimg = el('span','nimg');
+  const acts = el('span','hacts'), cp = el('button','hb', t('copy')), tg = el('button','hb tg', '−');
+  cp.dataset.stKey = 'copy'; tg.title = t('msg_min');
+  acts.append(cp, tg); h.append(sum, nimg, acts);
+  d.append(h, b); chat.append(d);
+  const x = { d, tn, sum, nimg, err: '', sb, t0: Math.min(Date.now(), Date.parse(m.at) || Date.now()) };
+  bubbles.set(m.id, x);
+  cp.onclick = async () => {
+    const txt = x.tn.data || x.err || '';
+    let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch {
+      const ta = el('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch {} ta.remove(); }
+    if (!ok) return toast('✗');
+    cp.removeAttribute('data-st-key'); cp.textContent = t('copied') + ' ✓'; cp.classList.add('ok');
+    clearTimeout(cp._t); cp._t = setTimeout(() => { cp.dataset.stKey = 'copy'; cp.textContent = t('copy'); cp.classList.remove('ok'); }, 2000);
+  };
+  tg.onclick = () => {
+    const min = !d.classList.contains('min');
+    if (min) sum.textContent = (x.tn.data || x.err || '').split('\n').map(l => l.trim()).find(Boolean)?.slice(0, 200) || '';
+    d.classList.toggle('min', min); tg.textContent = min ? '+' : '−'; tg.title = t(min ? 'msg_expand' : 'msg_min');
+  };
+  if (m.status === 'streaming') { d.classList.add('streaming'); if (sb) { liveMsgs.add(x); tickLive(); } } else finishMsg(m);
+}
+// latency / status badge: live timer while streaming, then ✓ / ✗ + duration
+const liveMsgs = new Set();
+function tickLive() { for (const x of liveMsgs) { if (!x.d.isConnected) { liveMsgs.delete(x); continue; } x.sb.className = 'sb run'; x.sb.textContent = '● ' + fmtDur(Math.floor((Date.now() - x.t0) / 1000) * 1000); x.sb.title = t('msg_running'); } }
+setInterval(tickLive, 1000);
+function paintBadge(x, m) {
+  if (!x.sb) return; liveMsgs.delete(x);
+  const dur = m.endedAt && m.at ? Date.parse(m.endedAt) - Date.parse(m.at) : NaN, has = Number.isFinite(dur) && dur >= 0;
+  const err = m.status === 'error';
+  x.sb.className = 'sb ' + (err ? 'err' : 'ok');
+  x.sb.textContent = (err ? '✗' : '✓') + (has ? ' ' + fmtDur(dur) : '');
+  x.sb.title = (err ? t('test_err') : t('msg_done')) + (has ? ' · ' + fmtDur(dur) : '');
+}
+// "save this Notion cache?" -> Save / Not now (buttons disappear once the project is cached)
+let ncKnown = null;
+async function cachedNames(force) { if (!ncKnown || force) { try { ncKnown = (await api('/api/notion-cache')).items; } catch { ncKnown = []; } } return ncKnown; }
+const savedMark = () => el('span', 'sa', '✓ ' + t('nc_saved_short'));
+async function refreshAsk(box) { const it = (await cachedNames(true)).find(x => x.name.toLowerCase() === box.dataset.name.toLowerCase()); if (it && it.status === 'cached') box.replaceWith(savedMark()); }
+function addAskButtons(line, name) {
+  const box = el('span', 'sa'); box.dataset.name = name || '';
+  const sv = el('button', 'pri', t('nc_save')), no = el('button', null, t('nc_later'));
+  sv.onclick = async () => { try { await api('/api/notion-cache/save', { method:'POST', body:{ name } }); box.replaceWith(savedMark()); toast(t('saved')); } catch (e) { toast(e.message); } };
+  no.onclick = () => box.remove();
+  box.append(sv, no); line.append(box);
+  cachedNames().then(list => { const it = list.find(x => x.name.toLowerCase() === String(name).toLowerCase()); if (it && it.status === 'cached') box.replaceWith(savedMark()); else if (!it) box.remove(); });
+}
+function finishMsg(m) {
+  const x = bubbles.get(m.id); if (!x) return;
+  x.d.classList.remove('streaming'); paintBadge(x, m);
+  if (m.status === 'error') { const er = el('div','er'); if (m.errorKey) { er.dataset.stKey = m.errorKey; er.textContent = t(m.errorKey); if (m.errorKey==='ollama_off') { er.removeAttribute('data-st-key'); er.textContent = t('ollama_off') + ' — ' + (m.error||''); } } else er.textContent = m.error || 'error'; x.err = m.error || ''; x.d.append(er); }
+  renderImgs(x, m.images, m.id);
+  if (!x.tn.data && m.text) x.tn.data = m.text;
+}
+// full-size viewer (sharp frame, download, open in new tab; Esc / click to close)
+function openLightbox(u) {
+  const fn = decodeURIComponent(u.split('/').pop());
+  $('#lbImg').src = u; $('#lbName').textContent = fn; $('#lbDl').href = u; $('#lbDl').download = fn; $('#lbDl').title = t('img_download'); $('#lbOpen').href = u;
+  $('#lightbox').classList.add('on');
+}
+const closeLightbox = () => { $('#lightbox').classList.remove('on'); $('#lbImg').removeAttribute('src'); };
+$('#lbClose').onclick = closeLightbox; $('#lbImg').onclick = closeLightbox;
+$('#lightbox').onclick = (e) => { if (e.target.id === 'lightbox') closeLightbox(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#lightbox').classList.contains('on')) closeLightbox(); });
+// images in a bubble: thumbnail + per-image download; storyboard folders also get "download all (ZIP)"
+function renderImgs(x, images, msgId) {
+  if (x.imgs) x.imgs.remove(); x.imgs = null;
+  images = [...new Set(images || [])];
+  if (x.nimg) { x.nimg.textContent = '🖼 ' + images.length; x.nimg.classList.toggle('has', images.length > 0); }
+  if (!images.length) return;
+  const wrap = el('div', 'imgwrap'), g = el('div', 'imgs');
+  for (const u of images) {
+    const fig = el('div', 'fig'), a = el('a'); a.href = u; a.target = '_blank'; const i = el('img'); i.src = u; i.loading = 'lazy'; a.append(i);
+    a.onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); openLightbox(u); };
+    const fn = u.split('/').pop(), dl = el('a', 'dl', '⬇ ' + fn); dl.href = u; dl.download = fn; dl.title = t('img_download');
+    fig.append(a, dl); g.append(fig);
+  }
+  wrap.append(g);
+  // "download all" = a ZIP of exactly this message's unique images
+  if (msgId && images.length > 1) { const z = el('a', 'zip', '⬇ ' + tf('img_zip', { n: images.length })); z.href = '/api/msg-zip/' + encodeURIComponent(msgId) + '.zip'; z.download = ''; wrap.append(z); }
+  x.d.append(wrap); x.imgs = wrap;
+}
+async function loadHistory() {
+  const runs = await api('/api/history');
+  chat.textContent = ''; bubbles.clear();
+  if (!runs.length) chat.append(el('div','empty', t('empty_chat')));
+  for (const r of runs) { addRunHeader(r); for (const m of r.messages) addMsg(m); }
+  scrollEnd(true);
+}
+
+// ---------- live events ----------
+let es, online = false;
+function renderConn() { $('#conn').textContent = online ? t('online') : t('offline'); $('#conn').style.color = online ? 'var(--ok)' : 'var(--err)'; }
+function connect() {
+  es = new EventSource('/api/events');
+  let first = true;
+  es.onopen = () => { online = true; renderConn(); if (!first) { loadState().then(() => { if (curPid() !== loadedPid) enterProject(); else loadHistory(); }); } first = false; };
+  es.onerror = () => { online = false; renderConn(); };
+  es.addEventListener('run.start', ev => { const r = JSON.parse(ev.data).run; if (!inProj(r.projectId)) return; addRunHeader(r); scrollEnd(true); });
+  es.addEventListener('msg.start', ev => { const d = JSON.parse(ev.data); if (!inProj(d.projectId)) return; const f = nearBottom(); addMsg(d.msg); scrollEnd(f); });
+  es.addEventListener('msg.delta', ev => { const d = JSON.parse(ev.data); const x = bubbles.get(d.msgId); if (!x) return; const f = nearBottom(); x.tn.appendData(d.text); if (f) chat.scrollTop = chat.scrollHeight; });
+  es.addEventListener('msg.end', ev => { const d = JSON.parse(ev.data); const f = nearBottom(); finishMsg(d.msg); scrollEnd(f); });
+  es.addEventListener('employee', ev => updateCard(JSON.parse(ev.data)));
+  es.addEventListener('state', () => loadState());
+  es.addEventListener('history.cleared', ev => { if (inProj(JSON.parse(ev.data).projectId)) loadHistory(); });
+  es.addEventListener('msg.images', ev => { const d = JSON.parse(ev.data); const x = bubbles.get(d.msgId); if (x) { const f = nearBottom(); renderImgs(x, d.images, d.msgId); scrollEnd(f); } });
+  es.addEventListener('session.files', ev => { const d = JSON.parse(ev.data); if (!inProj(d.projectId)) return; S.sessionFiles = d.files; renderAtt(); });
+  es.addEventListener('project', ev => onProjects(JSON.parse(ev.data)));
+  es.addEventListener('structure', ev => { if (inProj(JSON.parse(ev.data).projectId) && $('#memory').classList.contains('on')) loadStructures(); });
+  es.addEventListener('notion.cache', () => { if ($('#settings').classList.contains('on')) loadNotionCache(); $$('#chat .sa').forEach(x => x.dataset.name && refreshAsk(x)); });
+  es.addEventListener('memory.busy', ev => { if (!inProj(JSON.parse(ev.data).projectId)) return; chat.append(sysLine('sys_memory_busy', {})); scrollEnd(); });
+  es.addEventListener('memory.updated', ev => { const d = JSON.parse(ev.data); if (!inProj(d.projectId)) return; if (d.entry) { chat.append(sysLine('sys_memory', { by: d.by })); scrollEnd(); } if ($('#memory').classList.contains('on')) loadMemory(); });
+}
+
+// ---------- employee dialog ----------
+let editing = null, dlgType = 'claude';
+function openEmp(e) {
+  editing = e || null; dlgType = e ? e.type : (S.types[0]||{}).type || 'claude';
+  $('#empDlgTitle').textContent = e ? t('edit_employee') : t('new_employee').replace('+ ','');
+  $('#empName').value = e ? e.name : ''; $('#empRole').value = e ? e.role : '';
+  $('#empBaseUrl').value = (e && e.baseUrl) || '';
+  $('#empKeys').value = (e && e.apiKey) || '';
+  $('#empSys').value = (e && e.systemPrompt) || '';
+  const tb = $('#typeBtns'); tb.textContent = '';
+  for (const ty of S.types) { const b = el('button', ty.type===dlgType?'on':'', ty.label); b.onclick = () => { dlgType = ty.type; $$('#typeBtns button').forEach(x=>x.classList.toggle('on', x===b)); loadModels(); }; tb.append(b); }
+  $('#empModal').classList.add('on'); loadModels(e ? e.model : undefined);
+}
+async function loadModels(current) {
+  const sel = $('#empModel'), cus = $('#empModelCustom'), hint = $('#modelHint');
+  hint.textContent = t('loading'); fillSelect(sel, []); cus.style.display = 'none';
+  $('#baseUrlBox').style.display = dlgType === 'ollama' ? 'block' : 'none';
+  const keyType = dlgType === 'gemini' || dlgType === 'ollama' || dlgType === 'gemini-image';
+  $('#keysBox').style.display = keyType ? 'block' : 'none';
+  const nv = dlgType === 'ollama' && /(^|\.)nvidia\.com(?=[:/]|$)/i.test(($('#empBaseUrl').value.trim().match(/^https?:\/\/([^/]+)/i) || [])[1] || '');
+  $('#keysHint').textContent = (dlgType === 'gemini' ? t('keys_hint_gemini') : dlgType === 'gemini-image' ? t('keys_hint_img') : t('keys_hint_oai')) + (/••••/.test($('#empKeys').value) ? ' ' + t('keys_saved') : '')
+    + (nv && !$('#empKeys').value.trim() ? ' ' + (S.nvidiaKeyCount ? t('nv_emp_default') : t('nv_emp_missing')) : '');
+  const bu = dlgType === 'ollama' ? $('#empBaseUrl').value.trim() : '';
+  const kv = keyType ? $('#empKeys').value.trim() : '';
+  const r = await api('/api/models?type=' + dlgType + (bu ? '&baseUrl=' + encodeURIComponent(bu) : '') + (editing ? '&emp=' + encodeURIComponent(editing.id) : ''),
+    kv ? { headers: { 'X-Provider-Key': encodeURIComponent(kv) } } : {}).catch(e=>({ models:[], error:e.message }));
+  const opts = r.models.map(m => [m.value, m.label === '__codex_default__' ? t('codex_default') : m.label]);
+  opts.push(['__custom__', t('custom_model')]);
+  fillSelect(sel, opts, false);
+  hint.textContent = r.errorKey ? t(r.errorKey) + (r.error ? ' — ' + r.error : '') : (r.error || (dlgType==='ollama' && !r.models.length ? t('no_models') : ''));
+  if (current !== undefined) { if (opts.some(o=>o[0]===current)) sel.value = current; else { sel.value = '__custom__'; cus.value = current; } }
+  sel.onchange = () => { cus.style.display = sel.value==='__custom__' ? 'block' : 'none'; };
+  sel.onchange();
+}
+$('#newEmpBtn').onclick = () => openEmp();
+$('#empCancel').onclick = () => $('#empModal').classList.remove('on');
+$('#empKeys').onchange = () => $('#empBaseUrl').onchange();
+$('#empBaseUrl').onchange = () => { const sel = $('#empModel'); loadModels(sel.value === '__custom__' ? $('#empModelCustom').value.trim() : (sel.value || undefined)); };
+$('#empSave').onclick = async () => {
+  const model = $('#empModel').value === '__custom__' ? $('#empModelCustom').value.trim() : $('#empModel').value;
+  const body = { type: dlgType, model, name: $('#empName').value.trim(), role: $('#empRole').value.trim(), baseUrl: dlgType === 'ollama' ? $('#empBaseUrl').value.trim() : '', systemPrompt: $('#empSys').value, ...((dlgType === 'gemini' || dlgType === 'ollama' || dlgType === 'gemini-image') ? { apiKey: $('#empKeys').value } : {}) };
+  if (!body.name) return toast(t('step3_name'));
+  try { await api(editing ? '/api/employees/' + editing.id : '/api/employees', { method: editing ? 'PUT' : 'POST', body }); $('#empModal').classList.remove('on'); }
+  catch (e) { toast(e.message); }
+};
+
+// ---------- memory ----------
+let memProject = '';
+async function loadMemory() { const r = await api('/api/memory'); memProject = r.project; $('#memText').value = r.content; loadStructures(); }
+// ---- repo structure snapshots stored in this project's memory ----
+async function loadStructures() {
+  const box = $('#psList'); let r; try { r = await api('/api/structure'); } catch (e) { box.textContent = e.message; return; }
+  box.textContent = '';
+  if (!r.items.length) { box.append(el('div', 'hint', t('ps_empty'))); return; }
+  for (const it of r.items) {
+    const row = el('div', 'ncrow' + (it.missing ? ' pending' : ''));
+    const info = it.missing ? (it.root ? t('ps_missing') + ' · ' + it.root : t('st_norepo'))
+      : tf('ps_info', { at: String(it.scannedAt || '').slice(0, 16).replace('T', ' '), files: it.files, dirs: it.dirs, ms: it.scanMs ?? '?', sec: (it.skipped && it.skipped.secretFiles) || 0 }) + ' · ' + it.root;
+    const ni = el('span', 'ni', info); ni.title = info + (it.file ? '\n' + it.file : '');
+    row.append(el('span', 'nn', it.name), ni);
+    const go = (path, msgKey) => async (ev) => { const b = ev.target; b.disabled = true; try { const x = await api(path, { method:'POST', body:{ name: it.name } });
+      toast(x.status === 'cache' ? t('ps_nochange') : x.status === 'updated' ? tf('ps_updated', x.diff) : tf('st_rescanned', { n: x.files, ms: x.ms })); loadStructures(); } catch (e) { toast(e.message); b.disabled = false; } };
+    if (it.root) {
+      if (!it.missing) { const ch = el('button', 'sm', t('ps_check')); ch.onclick = go('/api/structure/check'); row.append(ch); }
+      const rs = el('button', 'sm' + (it.missing ? ' pri' : ''), it.missing ? t('ps_scan') : 'Refresh Structure'); rs.onclick = go('/api/structure/refresh'); row.append(rs);
+    }
+    if (!it.missing) { const v = el('button', 'sm', 'JSON'); v.onclick = async () => { const pre = $('#psView'); if (pre.style.display !== 'none' && pre.dataset.name === it.name) { pre.style.display = 'none'; return; }
+      try { pre.textContent = JSON.stringify(await api('/api/structure/view?name=' + encodeURIComponent(it.name)), null, 2); pre.dataset.name = it.name; pre.style.display = 'block'; } catch (e) { toast(e.message); } }; row.append(v); }
+    box.append(row);
+  }
+}
+$('#psReload').onclick = loadStructures;
+$('#memSave').onclick = async () => { await api('/api/memory', { method:'PUT', body:{ content: $('#memText').value, project: memProject } }); toast(t('saved')); };
+$('#memReload').onclick = loadMemory;
+async function copyText(s) { try { await navigator.clipboard.writeText(s); } catch { const ta = el('textarea'); ta.value = s; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); } toast(t('copied')); }
+$('#memCopy').onclick = () => copyText($('#memText').value);
+
+// ---------- settings ----------
+function fillSettings() {
+  $('#setOllama').value = S.settings.ollamaUrl || ''; $('#setHook').value = S.settings.webhookUrl || '';
+  $('#sumModel').value = (S.settings.summarizer||{}).model || ''; $('#autoMem').checked = !!S.settings.autoMemory;
+  $('#setGlobalPrompt').value = S.settings.globalPrompt || '';
+  $('#localFb').checked = !!S.settings.localFallback;
+  $('#setRepos').value = S.repoDirs || '';
+  $('#setNvidia').value = S.nvidiaKey || ''; $('#setNvidia').dataset.dirty = '';
+  $('#nvidiaHint').textContent = (S.nvidiaKeyCount ? tf('nv_saved', { n: S.nvidiaKeyCount }) + ' ' : t('nv_none') + ' ') + t('nv_hint');
+  $('#binsPre').textContent = Object.entries(S.settings.bins||{}).map(([k,v]) => `${k.padEnd(7)} ${v || '— not found —'}`).join('\n');
+}
+async function saveSettings(extra={}) {
+  const r = await api('/api/settings', { method:'PUT', body:{ ollamaUrl: $('#setOllama').value, webhookUrl: $('#setHook').value, autoMemory: $('#autoMem').checked, localFallback: $('#localFb').checked, globalPrompt: $('#setGlobalPrompt').value, summarizer:{ type: $('#sumType').value, model: $('#sumModel').value }, ...extra } });
+  const { nvidiaKey, nvidiaKeyCount, repoDirs, ...settings } = r; S.settings = settings; S.nvidiaKey = nvidiaKey; S.nvidiaKeyCount = nvidiaKeyCount; S.repoDirs = repoDirs;
+  fillSettings();
+}
+$('#setNvidia').oninput = () => $('#setNvidia').dataset.dirty = '1';
+$('#localFb').onchange = async () => { await saveSettings(); toast(t('saved')); };
+// ---- Notion cache list (Settings) ----
+async function loadNotionCache() {
+  const box = $('#ncList'); let r; try { r = await api('/api/notion-cache'); } catch (e) { box.textContent = e.message; return; }
+  box.textContent = '';
+  if (!r.items.length) { box.append(el('div', 'hint', t('nc_empty'))); return; }
+  for (const it of r.items) {
+    const row = el('div', 'ncrow' + (it.status === 'pending' ? ' pending' : ''));
+    const info = el('span', 'ni', 'Notion: ' + (it.status === 'pending' ? t('nc_pending') : it.status === 'none' ? t('nc_none') : tf('nc_cached', { at: String(it.fetchedAt || '').slice(0, 16).replace('T', ' ') }) + ' · ' + (it.chars || 0).toLocaleString() + ' chars · ' + (it.summary || '')));
+    info.title = it.summary || '';
+    row.append(el('span', 'nn', it.name), info);
+    const st = it.structure ? tf('st_cached', { at: String(it.structure.at || '').slice(0, 16).replace('T', ' '), n: it.structure.files }) + ' · ' + it.structure.root
+      : it.repo ? t('st_none') + ' · ' + it.repo : t('st_norepo');
+    const sline = el('span', 'ni2', 'project_structure.json: ' + st); sline.title = st;
+    const act = async (path, method, body, ok) => { try { await api(path, { method, body }); toast(ok); loadNotionCache(); } catch (e) { toast(e.message); } };
+    if (it.status === 'pending') { const b = el('button', 'sm pri', t('nc_save')); b.onclick = () => act('/api/notion-cache/save', 'POST', { name: it.name }, t('saved')); row.append(b); }
+    const sy = el('button', 'sm', 'Sync Notion'); sy.onclick = () => act('/api/notion-cache/sync', 'POST', { name: it.name }, t('nc_synced')); row.append(sy);
+    if (it.status === 'cached') { const d = el('button', 'sm danger', t('delete')); d.title = t('nc_del_title'); d.onclick = () => { if (confirm(tf('nc_confirm_del', { name: it.name }))) act('/api/notion-cache', 'DELETE', { name: it.name }, t('saved')); }; row.append(d); }
+    if (it.repo) { const rs = el('button', 'sm', 'Refresh Structure'); rs.onclick = async () => { rs.disabled = true; try { const r = await api('/api/structure/refresh', { method:'POST', body:{ name: it.name } }); toast(tf('st_rescanned', { n: r.files, ms: r.ms })); loadNotionCache(); } catch (e) { toast(e.message); rs.disabled = false; } }; row.append(rs); }
+    row.append(sline);
+    box.append(row);
+  }
+}
+$('#ncReload').onclick = loadNotionCache;
+$('#repoSave').onclick = async () => { try { await saveSettings({ repoDirs: $('#setRepos').value }); toast(t('saved')); loadNotionCache(); } catch (e) { toast(e.message); } };
+$('#setSave').onclick = async () => { await saveSettings($('#setNvidia').dataset.dirty ? { nvidiaKey: $('#setNvidia').value } : {}); toast(t('saved')); };
+$('#redetect').onclick = async () => { await saveSettings({ redetect:true }); toast(t('saved')); };
+$('#testOllama').onclick = async () => { await saveSettings(); const r = await api('/api/models?type=ollama'); $('#ollamaRes').textContent = r.errorKey ? t(r.errorKey) + ' — ' + r.error : tf('models_found', { n: r.models.length, list: r.models.map(m=>m.value).join(', ') }); };
+$('#testHook').onclick = async () => { await saveSettings(); const r = await api('/api/webhook/test', { method:'POST', body:{} }); $('#hookRes').textContent = tf('hook_res', { r: JSON.stringify(r) }); };
+
+// ---------- API guide ----------
+function renderApi() {
+  const P = $('#apiPage'); if (!S.baseUrl) return; P.textContent = '';
+  const B = S.baseUrl, K = S.newApiKey || 'YOUR_API_KEY';
+  const h = (tag, txt) => P.append(el(tag, null, txt));
+  const pre = (txt) => { const box = el('div'); box.style.position='relative'; const p = el('pre', null, txt); const c = el('button','sm', t('copy')); c.style.cssText='position:absolute;top:6px;inset-inline-end:6px'; c.onclick = () => copyText(txt); box.append(p, c); P.append(box); };
+  h('h2', t('tab_api')); P.append(el('p','hint', t('api_intro')));
+  h('h3', t('api_key'));
+  if (S.newApiKey) { P.append(el('p', 'hint', t('api_key_once'))); pre(S.newApiKey); }
+  else { pre('••••••••  (LOCAL_API_KEY in .env)'); P.append(el('p', 'hint', t('api_key_hidden'))); }
+  const rot = el('button', 'sm danger', t('api_rotate'));
+  rot.onclick = async () => { if (!confirm(t('api_rotate_confirm'))) return; try { S.newApiKey = (await api('/api/key/rotate', { method:'POST', body:{} })).apiKey; renderApi(); } catch (e) { toast(e.message); } };
+  P.append(rot);
+  h('h3', t('api_header')); pre(`X-API-Key: ${K}\nContent-Type: application/json`);
+  h('h3', t('api_endpoints'));
+  for (const [m, u] of [['POST', `${B}/api/n8n/trigger`], ['GET', `${B}/api/n8n/status`], ['GET', `${B}/api/n8n/runs/{runId}`]]) { const r = el('div','ep'); r.append(el('span','mth', m), el('code', null, u)); P.append(r); }
+  h('h3', t('api_n8n_cfg'));
+  pre(`Method: POST\nURL: ${B}/api/n8n/trigger\nAuthentication: None  (or Generic → Header Auth: Name = X-API-Key, Value = ${K})\nSend Headers: ON → X-API-Key = ${K}\nSend Body: ON → Body Content Type: JSON → Specify Body: Using JSON\nOptions → Timeout: 600000`);
+  const e0 = S.employees[0], c0 = S.chains[0], mg = S.employees.find(e=>/مدیر|manager|lead/i.test(e.role||'')) || e0;
+  h('h3', t('api_samples'));
+  P.append(el('div','hint', t('api_ex_emp'))); pre(JSON.stringify({ action:'employee', employee: e0 ? e0.name : 'EMPLOYEE_NAME_OR_ID', input:'یک خلاصهٔ سه‌خطی از README پروژه بنویس', wait:true }, null, 2));
+  P.append(el('div','hint', t('api_ex_wf'))); pre(JSON.stringify({ action:'workflow', chain: c0 ? c0.name : 'CHAIN_NAME_OR_ID', input:'{{ $json.text }}', wait:true }, null, 2));
+  P.append(el('div','hint', t('api_ex_mgr'))); pre(JSON.stringify({ action:'manager', manager: mg ? mg.name : 'MANAGER_NAME_OR_ID', goal:'یک طرح سه‌مرحله‌ای برای بهبود سرعت سایت آماده کن', maxSteps:6, wait:false }, null, 2));
+  P.append(el('div','hint', t('api_ex_deb'))); pre(JSON.stringify({ action:'debate', a: e0 ? e0.name : 'A', b: (S.employees[1]||e0||{}).name || 'B', roleA:'موافق', roleB:'مخالف', topic:'آیا باید از میکروسرویس استفاده کنیم؟', rounds:3, judge: e0 ? e0.name : 'A', wait:true }, null, 2));
+  P.append(el('p','hint', t('api_wait')));
+  h('h3', t('emp_ids'));
+  pre([...S.employees.map(e=>`employee  ${e.id}  ${e.name}  (${e.type}${e.model?' '+e.model:''})`), ...S.chains.map(c=>`chain     ${c.id}  ${c.name}`)].join('\n') || '—');
+  h('h3', t('api_curl'));
+  pre(`curl -s -H "X-API-Key: ${K}" ${B}/api/n8n/status\n\ncurl -s -X POST ${B}/api/n8n/trigger \\\n  -H "X-API-Key: ${K}" -H "Content-Type: application/json" \\\n  -d '{"action":"employee","employee":"${e0 ? e0.name : 'NAME'}","input":"Say hello"}'`);
+  h('h3', t('api_outbound')); P.append(el('p','hint', t('api_out_hint'))); pre(S.settings.webhookUrl || '—');
+  pre(JSON.stringify({ source:'ai-team', event:'run.completed', runId:'run_xxx', mode:'single', title:'…', status:'done', output:'…', images:[`${B}/output/codex-123.png`], trigger:'n8n' }, null, 2));
+}
+
+// ---------- boot ----------
+// ---------- projects / workspaces ----------
+// Chat history, active files, memory and the composer's inputs (incl. last workflow) belong to the active project.
+let loadedPid = null, uiReady = false, uiTimer = null;
+const curPid = () => (S.projects && S.projects.active) || 'default';
+const inProj = (pid) => (pid || 'default') === curPid();
+function renderProjects() {
+  const P = S.projects || { active: 'default', list: [] }, sel = $('#projSel'); sel.textContent = '';
+  for (const p of P.list) { const o = el('option', null, p.name + (p.running && p.id !== P.active ? '  ●' : '')); o.value = p.id; sel.append(o); }
+  sel.value = P.active; sel.title = (P.list.find(p => p.id === P.active) || {}).name || '';
+  const n = (P.list.find(p => p.id === P.active) || {}).running || 0, b = $('#projBusy');
+  b.textContent = n ? '● ' + tf('proj_running', { n }) : ''; b.classList.toggle('on', n > 0);
+  $('#projDel').disabled = P.active === 'default'; $('#projDel').style.opacity = P.active === 'default' ? .35 : 1;
+}
+const UI_IDS = ['sEmp','sInput','wInput','chainSel','chainName','mEmp','mMax','mGoal','dA','dB','dRA','dRB','dRounds','dJ','dTopic'];
+function collectUi() {
+  const u = { mode: ($('.modes button.on') || {}).dataset?.mode || 'single', steps: steps.map(s => ({ employeeId: s.employeeId, instruction: s.instruction, ...(s.useClientTools ? { useClientTools: true } : {}) })) };
+  for (const id of UI_IDS) u[id] = $('#' + id).value;
+  return u;
+}
+function applyUi(u) {
+  u = u || {};
+  for (const id of UI_IDS) { const e = $('#' + id); if (!e) continue;
+    if (e.tagName === 'SELECT') { if (u[id] !== undefined && [...e.options].some(o => o.value === u[id])) e.value = u[id]; }
+    else e.value = u[id] ?? (e.type === 'number' ? e.defaultValue : ''); }
+  steps = Array.isArray(u.steps) && u.steps.length ? u.steps.map(s => ({ employeeId: s.employeeId || '', instruction: s.instruction || '', ...(s.useClientTools ? { useClientTools: true } : {}) })) : [{ employeeId:'', instruction:'' }];
+  renderSteps();
+  const mb = $(`.modes button[data-mode="${u.mode || 'single'}"]`); if (mb) mb.click();
+}
+async function saveUi(pid = loadedPid) { if (!uiReady || !pid) return; clearTimeout(uiTimer); try { await api('/api/projects/' + encodeURIComponent(pid) + '/ui', { method:'PUT', body: collectUi() }); } catch {} }
+function saveUiSoon() { if (!uiReady) return; const pid = loadedPid; clearTimeout(uiTimer); uiTimer = setTimeout(() => saveUi(pid), 700); }
+for (const ev of ['input', 'change', 'click']) $('.composer').addEventListener(ev, saveUiSoon);
+async function enterProject() {
+  uiReady = false; const pid = curPid();
+  renderProjects(); renderAtt();
+  await loadHistory();
+  let u = {}; try { u = await api('/api/projects/' + encodeURIComponent(pid) + '/ui'); } catch {}
+  applyUi(u); loadedPid = pid; uiReady = true;
+  if ($('#memory').classList.contains('on')) loadMemory();
+}
+async function onProjects(info) {
+  const changed = info.active !== loadedPid;
+  S.projects = info;
+  if (changed) { await loadState(); await enterProject(); } else renderProjects();
+}
+async function switchProject(id) {
+  if (id === loadedPid) return;
+  await saveUi(loadedPid);
+  try { const info = await api('/api/projects/switch', { method:'POST', body:{ id } }); await onProjects(info);
+    toast(tf('proj_switched', { name: (info.list.find(p => p.id === id) || {}).name || id })); }
+  catch (e) { toast(e.message); renderProjects(); }
+}
+$('#projSel').onchange = () => switchProject($('#projSel').value);
+let projDlgMode = 'new';
+function openProjDlg(mode) {
+  projDlgMode = mode; const curp = (S.projects.list.find(p => p.id === curPid()) || {});
+  $('#projDlgTitle').textContent = mode === 'new' ? t('proj_new_title') : t('proj_rename');
+  $('#projName').value = mode === 'new' ? '' : (curp.name || '');
+  $('#projRepo').value = mode === 'new' ? '' : (curp.repo || '');
+  $('#projModal').classList.add('on'); setTimeout(() => $('#projName').focus(), 0);
+}
+$('#projNew').onclick = () => openProjDlg('new');
+$('#projRen').onclick = () => openProjDlg('rename');
+$('#projCancel').onclick = () => $('#projModal').classList.remove('on');
+$('#projName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#projOk').click(); if (e.key === 'Escape') $('#projCancel').click(); });
+$('#projOk').onclick = async () => {
+  const name = $('#projName').value.trim(); if (!name) return toast(t('need_text'));
+  try {
+    if (projDlgMode === 'new') { await saveUi(loadedPid); const info = await api('/api/projects', { method:'POST', body:{ name, repo: $('#projRepo').value.trim() } }); $('#projModal').classList.remove('on'); await onProjects(info); toast(tf('proj_switched', { name })); }
+    else { const info = await api('/api/projects/' + encodeURIComponent(curPid()), { method:'PATCH', body:{ name, repo: $('#projRepo').value.trim() } }); $('#projModal').classList.remove('on'); await onProjects(info); toast(t('saved')); }
+  } catch (e) { toast(e.message); }
+};
+$('#projDel').onclick = async () => {
+  const p = S.projects.list.find(x => x.id === curPid()); if (!p) return;
+  if (p.id === 'default') return toast(t('proj_no_del_default'));
+  if (!confirm(tf('proj_confirm_del', { name: p.name }))) return;
+  try { uiReady = false; const info = await api('/api/projects/' + encodeURIComponent(p.id), { method:'DELETE' }); await onProjects(info); } catch (e) { uiReady = true; toast(e.message); }
+};
+
+// ---------- boot ----------
+(async () => { try { await loadState(); } catch (e) { if (e.status === 401) return; throw e; } renderSteps(); await enterProject(); connect(); })();
+</script>
+</body>
+</html>

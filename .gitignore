@@ -1,0 +1,12 @@
+.env
+node_modules/
+data/
+output/
+*.tmp
+.n8n_api_key
+public/storyboards/
+data/state.json
+MEMORY.md
+docs/project_structure.json
+docs/notion_cache.json
+docs/OSS_AUDIT.md
