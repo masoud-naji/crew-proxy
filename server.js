@@ -930,6 +930,7 @@ function continueRules() {
 // (e.g. MCP servers such as Notion) - as role "user" right after an assistant tool call.
 // Classify every user/tool message so the user's real request is never mistaken for a tool result.
 const TOOL_CALL_TEXT_RE = /```tool\b|<tool_call>|<tool_use>|<function_calls>|"tool_calls"\s*:/i;
+const COMPACTED_REQUEST = 'Continue the task described in the conversation context above (the editor compacted the earlier messages; there is no new user message).';
 const TOOL_RESULT_TEXT_RE = /^\s*(<tool_result|<function_results|tool (output|result)s?\b|Tool output for\b|Result of tool\b)/i;
 function analyzeConversation(messages) {
   const msgs = (Array.isArray(messages) ? messages : []).filter(Boolean);
@@ -944,8 +945,12 @@ function analyzeConversation(messages) {
     } else if (m.role === 'assistant') items.push({ kind: 'assistant', i, text });
   });
   const users = items.filter(x => x.kind === 'user');
-  if (!users.length) throw httpErr(400, 'messages must contain a user message');
-  const current = users[users.length - 1];
+  // no user turn (e.g. Continue auto-compacted the chat into system / assistant summaries): continue from that
+  // context instead of failing; only a request with no usable message at all is a 400
+  const noUser = !users.length;
+  if (noUser && !msgs.some(m => (m.role === 'system' || m.role === 'assistant') && partText(m.content).trim()))
+    throw httpErr(400, 'messages must contain a user message');
+  const current = noUser ? { kind: 'user', i: msgs.length, text: COMPACTED_REQUEST } : users[users.length - 1];
   const lastItem = items[items.length - 1];
   return {
     current: current.text,                                   // the user's real (latest) request
@@ -954,6 +959,7 @@ function analyzeConversation(messages) {
     toolsThisTurn: items.filter(x => x.kind === 'tool' && x.i > current.i),
     assistants: items.filter(x => x.kind === 'assistant' && x.text.trim()),
     endsWithToolResult: !!lastItem && lastItem.kind === 'tool' && lastItem.i === msgs.length - 1,
+    noUser,
   };
 }
 function lastUserText(messages) { return analyzeConversation(messages).current; }
@@ -1468,7 +1474,8 @@ function notionNote(items) {
   return lines.length ? '\n\n---\n' + lines.join('\n\n') : '';
 }
 
-function teamParams(b, reqModel) {
+// projectRef: the explicit project (id or name) or '' -> Default
+function teamParams(b, reqModel, projectRef = '') {
   if (/^chain:/i.test(reqModel)) {
     // 1) model "chain:<name>" -> run that saved workflow
     const name = reqModel.slice(6).trim();
@@ -1483,7 +1490,14 @@ function teamParams(b, reqModel) {
     const { goal } = continueGoal(b.messages, cmd.rest);
     return { mode: 'workflow', chain: cmd.chain.id, input: goal, request: cmd.rest, title: `Continue ⛓ ${cmd.chain.name}: ${cmd.rest.slice(0, 100)}` };
   }
-  // 3) default -> manager mode
+  // 3) no chain asked: the target project's saved workflow (uiState mode "workflow" + an existing chain)
+  const P = projectRef ? findProj(projectRef) : projReg.list.find(p => p.id === DEFAULT_PID);
+  const us = P && P.uiState, pch = us && us.mode === 'workflow' && findChain(us.selectedChainId);
+  if (pch) {
+    const { last, goal } = continueGoal(b.messages);
+    return { mode: 'workflow', chain: pch.id, input: goal, request: last, title: `Continue ⛓ ${pch.name}: ${last.slice(0, 100)}` };
+  }
+  // 4) otherwise -> manager mode
   const mgr = continueManager(); if (!mgr) throw httpErr(503, 'No employees configured in the panel');
   const { last, goal } = continueGoal(b.messages);
   return { mode: 'manager', manager: mgr.id, goal, input: last, maxSteps: 6, rules: continueRules(), title: 'Continue: ' + last.slice(0, 120) };
@@ -1498,7 +1512,9 @@ async function oaiChat(req, res) {
   const lastRole = msgs.length ? msgs[msgs.length - 1].role : '';
   const key = turnKey(lastUserText(msgs)); // also validates there is a user message
   // Agent follow-up (last message is a tool result): skip the team, reuse its cached result.
-  const followUp = agent && (lastRole !== 'user' || analyzeConversation(msgs).endsWithToolResult);
+  const conv = analyzeConversation(msgs);
+  // a compacted chat (no user turn) is a fresh request, not a tool follow-up, unless it ends with a tool result
+  const followUp = agent && (conv.endsWithToolResult || (!conv.noUser && lastRole !== 'user'));
   let run = null, done = Promise.resolve(), notionNoteText = '', direct = null;
   // a bare "Save Notion cache" (confirmation) is answered by the panel itself - no team run
   const lastTxt = lastUserText(msgs);
@@ -1507,9 +1523,10 @@ async function oaiChat(req, res) {
     direct = notion.items.length ? notionNote(notion.items).replace(/^\n\n---\n/, '') : 'Nothing to save: no Notion report has been fetched yet in this session.';
   }
   if (!followUp && direct === null) {
-    const params = teamParams(b, reqModel);
     // project: only an explicit one (header X-Crew-Project or body.project, id or name); else Default - never the panel's open project
-    params.project = String(b.project || req.headers['x-crew-project'] || '');
+    const projectRef = String(b.project || req.headers['x-crew-project'] || '').trim();
+    const params = teamParams(b, reqModel, projectRef);
+    params.project = projectRef;
     // live Notion report for any project named in the user's request -> prepended to the team's context
     const notion = await notionContext(msgs);
     params.projectNames = projectNames(msgs); params.refreshStructure = REFRESH_STRUCT_RE.test(lastTxt);
