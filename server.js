@@ -8,7 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const structure = require('./lib/structure');
 const { execFile } = require('child_process');
-const { CONNECTORS, detectBins, runCli, STEP_TIMEOUT_MS, OLLAMA_STALL_MS: DEF_STALL, OLLAMA_MAX_MS: DEF_MAX, parseKeys, withKeys, ollamaBase, postNoTimeout, childEnv } = require('./lib/connectors');
+const { CONNECTORS, detectBins, runCli, STEP_TIMEOUT_MS, OLLAMA_STALL_MS: DEF_STALL, OLLAMA_MAX_MS: DEF_MAX, parseKeys, withKeys, ollamaBase, postNoTimeout, childEnv, keyCtx, outcomeOf } = require('./lib/connectors');
 const { adapterOf, connOf, catalog } = require('./lib/providers');
 const { createKeyStore } = require('./lib/providers/store');
 const workspace = require('./lib/workspace');
@@ -177,8 +177,13 @@ const DEFAULT_PID = 'default';
 const projReg = readJson(PROJECTS_FILE, null) || { active: DEFAULT_PID, list: [] };
 if (!projReg.list.some(p => p.id === DEFAULT_PID)) projReg.list.unshift({ id: DEFAULT_PID, name: 'Default', createdAt: new Date().toISOString() });
 if (!projReg.list.some(p => p.id === projReg.active)) projReg.active = DEFAULT_PID;
+// each project keeps its own mode / selected employee / chain (project.uiState), seeded from its ui.json
+migrations.migrateProjects(projReg, { file: PROJECTS_FILE, readUi: (pid) => readJson(projPaths(pid).ui, null), log: (m) => console.log('[migrate] ' + m) });
 const saveProjects = () => writeJson(PROJECTS_FILE, projReg);
 saveProjects();
+// an explicit project for a run / upload: id or name; '' / unknown -> null
+const findProj = (ref) => { const r = String(ref || '').trim(); if (!r) return null; const l = r.toLowerCase();
+  return projReg.list.find(p => p.id === r) || projReg.list.find(p => p.name.toLowerCase() === l) || null; };
 function projPaths(pid) {
   if (pid === DEFAULT_PID) return { dir: path.join(PROJ_DIR, DEFAULT_PID), history: HISTORY_FILE, files: SESSION_FILES_FILE, memory: MEMORY_FILE,
     ui: path.join(PROJ_DIR, DEFAULT_PID, 'ui.json'), output: OUTPUT_DIR, story: STORY_DIR };
@@ -212,7 +217,7 @@ const cur = () => proj(projReg.active);
 const projName = (pid) => (projReg.list.find(p => p.id === pid) || {}).name || pid;
 const allRuns = () => projReg.list.flatMap(p => proj(p.id).history);
 async function validRepo(v) { v = String(v || '').trim().replace(/^~(?=\/|$)/, os.homedir()); if (!v) return ''; try { return structure.assertLocalDir(v); } catch (e) { throw httpErr(400, e.message); } }
-const projectsInfo = () => ({ active: projReg.active, list: projReg.list.map(p => ({ id: p.id, name: p.name, createdAt: p.createdAt, repo: p.repo || '',
+const projectsInfo = () => ({ active: projReg.active, list: projReg.list.map(p => ({ id: p.id, name: p.name, createdAt: p.createdAt, repo: p.repo || '', uiState: p.uiState,
   running: [...active.values()].filter(r => r.projectId === p.id).length })) });
 let histTimer = null;
 const saveHistory = () => { clearTimeout(histTimer); histTimer = setTimeout(() => { for (const P of loadedProjects.values()) { try { writeJson(P.paths.history, P.history.slice(-60)); } catch (e) { log('history save failed: ' + e.message); } } }, 300); };
@@ -298,6 +303,57 @@ function addMsg(run, msg) {
 }
 function endMsg(run, m, patch = {}) { Object.assign(m, { status: 'done', endedAt: now() }, patch); broadcast('msg.end', { runId: run.id, msgId: m.id, msg: m }); saveHistory(); }
 function sysMsg(run, key, params = {}) { const m = addMsg(run, { kind: 'system', key, params }); endMsg(run, m); }
+
+// ---------- key rotation / fallback visibility ----------
+// One line per upstream attempt and per key rotation / backup switch, to stdout (stderr for failures) and appended
+// to REQUEST_LOG_FILE (default /tmp/crew-proxy.log). Only key slot numbers and masked tails ("••••abcd") are logged.
+const REQ_LOG_FILE = ENV.REQUEST_LOG_FILE || '/tmp/crew-proxy.log';
+function reqLog(line, warn = false) {
+  const ts = new Date().toISOString();
+  (warn ? console.error : console.log)(ts, line);
+  fs.appendFile(REQ_LOG_FILE, `${ts} ${line}\n`, { mode: 0o600 }, () => {});
+}
+const keyLabel = (k) => (k && k.total ? `Key #${k.slot}/${k.total} (${k.tail})` : 'no API key');
+const empWho = (emp) => `${emp.name} (${emp.model || emp.type})`;
+// runtime only (not saved): last key used, last 429, last fallback per employee -> publicEmp().keyInfo for the sidebar
+const empKeyInfo = new Map();
+function setEmpKey(emp, patch) {
+  empKeyInfo.set(emp.id, { ...(empKeyInfo.get(emp.id) || {}), ...patch });
+  broadcast('employee', publicEmp(emp));
+}
+// readable reason for a backup switch: "429 rate limit", "socket hang up", "timeout", ...
+function fallbackReason(e, kind) {
+  const o = outcomeOf(e);
+  if (o !== 'error') return o;
+  return { quota: 'quota / usage limit', conn: 'connection error', stall: 'stalled (no data)', max: 'timeout', incomplete: 'incomplete answer' }[kind] || 'error';
+}
+// context for one employee step: withKeys() reports every key attempt here (lib/providers/util.js keyCtx)
+function stepKeyCtx(run, emp) {
+  const ctx = { emp, msg: null, attempts: 0, last: null };
+  ctx.onKey = (ev) => {
+    ctx.attempts++; ctx.last = ev;
+    const bad = ev.outcome !== 'success';
+    reqLog(`[req] ${empWho(emp)} ${keyLabel(ev)} -> ${ev.outcome}${ev.ms != null ? ` (${ev.ms} ms)` : ''}${bad && ev.detail ? `: ${ev.detail}` : ''}`, bad);
+    if (ev.next) reqLog(`[rotate] ${empWho(emp)} ${keyLabel(ev)} ${ev.outcome} -> ${keyLabel(ev.next)}`, true);
+    const key = ev.total ? { slot: ev.slot, total: ev.total, tail: ev.tail } : null;
+    if (ctx.msg && key) {
+      ctx.msg.key = ev.next ? ev.next : key;
+      if (ev.next) ctx.msg.keyRotations = (ctx.msg.keyRotations || 0) + 1;
+      if (run) broadcast('msg.key', { runId: run.id, msgId: ctx.msg.id, key: ctx.msg.key, keyRotations: ctx.msg.keyRotations || 0 });
+    }
+    const patch = { key: ev.next || key, outcome: ev.outcome, at: now() };
+    if (ev.outcome === '429 rate limit') Object.assign(patch, { rateLimitAt: now(), rateLimitKey: key });
+    setEmpKey(emp, patch);
+  };
+  return ctx;
+}
+// steps that never went through withKeys (Claude / Codex CLI logins): still one [req] line per step
+function logKeylessStep(ctx, emp, t0, err) {
+  if (ctx.attempts) return;
+  const o = err ? outcomeOf(err) : 'success';
+  reqLog(`[req] ${empWho(emp)} ${['claude', 'codex'].includes(emp.type) ? 'CLI login (no API key)' : 'no API key'} -> ${o} (${Date.now() - t0} ms)`, !!err && o !== 'stopped');
+  setEmpKey(emp, { key: null, outcome: o, at: now() });
+}
 
 // ---------- automatic fallback ----------
 // Quota / rate-limit / connection errors switch the same task to a backup employee instead of failing the run.
@@ -436,6 +492,7 @@ async function runImageStep(run, emp, { source, fallback, label }) {
       'They show the recurring characters: whenever a character appears, keep their face, hair, skin tone, age, body proportions and outfit exactly consistent with their reference image.' : '',
   ].filter(Boolean).join('\n');
   const m = addMsg(run, { kind: 'agent', employeeId: emp.id, name: emp.name, role: emp.role, type: emp.type, model, label, prompt: String(source).slice(0, 4000) });
+  { const kc = keyCtx.getStore(); if (kc) kc.msg = m; }
   const sink = imageSink(run, m), dir = sink.dir, folder = path.relative(STORY_DIR, dir).split(path.sep).join('/');
   const say = (t) => { m.text += t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); };
   setEmpStatus(emp, 'working');
@@ -481,18 +538,28 @@ async function runImageStep(run, emp, { source, fallback, label }) {
 async function runStep(run, emp, prompt, opts = {}) {
   const backups = fallbackCandidates(emp);
   const tried = new Set();
-  let cur = emp;
+  let cur = emp, backup = null;
   for (;;) {
     tried.add(cur.id);
+    const ctx = stepKeyCtx(run, cur), t0 = Date.now();
     try {
-      const r = await runStepOnce(run, cur, prompt, cur === emp ? opts : { ...opts, label: `${opts.label ? opts.label + ' ' : ''}↺ backup for ${emp.name}` });
+      const r = await keyCtx.run(ctx, () => runStepOnce(run, cur, prompt, cur === emp ? opts : { ...opts, backup, label: `${opts.label ? opts.label + ' ' : ''}↺ backup for ${emp.name}` }));
+      logKeylessStep(ctx, cur, t0);
+      if (backup) reqLog(`[fallback] backup ${empWho(cur)} for ${emp.name} used ${ctx.last ? keyLabel(ctx.last) : 'no API key'} -> success`);
       return { ...r, by: cur };
     } catch (e) {
+      logKeylessStep(ctx, cur, t0, e);
+      if (backup) reqLog(`[fallback] backup ${empWho(cur)} for ${emp.name} used ${ctx.last ? keyLabel(ctx.last) : 'no API key'} -> ${outcomeOf(e)}`, true);
       const kind = fallbackKind(e);
       if (!kind || run.ctrl.signal.aborted) throw e;
       const next = backups.find(b => !tried.has(b.id));
-      if (!next) { sysMsg(run, 'sys_fallback_none', { from: cur.name }); throw e; }
+      const reason = fallbackReason(e, kind);
+      if (!next) { reqLog(`[fallback] ${empWho(cur)} failed (${reason}) -> no backup left`, true); sysMsg(run, 'sys_fallback_none', { from: cur.name }); throw e; }
       log(`fallback: ${cur.name} (${cur.type}) ${kind} error → ${next.name}: ${String(e.message).slice(0, 200)}`);
+      reqLog(`[fallback] ${empWho(cur)} -> ${empWho(next)} reason: ${reason}${ctx.last && ctx.last.total ? ` (last key ${keyLabel(ctx.last)})` : ''}`, true);
+      setEmpKey(cur, { fallback: { to: next.name, reason, at: now() } });
+      setEmpKey(next, { backupFor: { from: cur.name, reason, at: now() } });
+      backup = { name: next.name, for: emp.name, from: cur.name, reason };
       sysMsg(run, { quota: 'sys_fallback_quota', conn: 'sys_fallback_conn', stall: 'sys_fallback_stall', max: 'sys_fallback_max', incomplete: 'sys_fallback_incomplete' }[kind], { from: cur.name, to: next.name, sec: Math.round(OLLAMA_STALL_MS / 1000), min: Math.round(OLLAMA_MAX_MS / 60000) });
       cur = next;
     }
@@ -543,13 +610,14 @@ function projectNote(run, emp) {
     `(images: ${rel(P.paths.story)}/), not in other projects' folders.</workspace>\n\n`;
 }
 // Run one employee step, streaming into a chat bubble.
-async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, imageSource, imageFallback } = {}) {
+async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, imageSource, imageFallback, backup } = {}) {
   const useMem = run.useMemory && !noMemory; // workflow steps 2+ skip MEMORY.md (only step 1 gets it)
   if (run.ctrl.signal.aborted) { const e = new Error('Stopped'); e.code = 'stopped'; throw e; }
   if (emp.type === 'gemini-image') return runImageStep(run, emp, { source: imageSource ?? prompt, fallback: imageFallback, label });
   const conn = CONNECTORS[emp.type];
   if (!conn) throw new Error('Unknown employee type: ' + emp.type);
-  const m = addMsg(run, { kind: 'agent', employeeId: emp.id, name: emp.name, role: emp.role, type: emp.type, model: emp.model || '', label, prompt: prompt.slice(0, 4000) });
+  const m = addMsg(run, { kind: 'agent', employeeId: emp.id, name: emp.name, role: emp.role, type: emp.type, model: emp.model || '', label, prompt: prompt.slice(0, 4000), ...(backup ? { backup } : {}) });
+  const kc = keyCtx.getStore(); if (kc) kc.msg = m;
   setEmpStatus(emp, 'working');
   // all images of this step: public/storyboards/runs/<runId>/<msgId>/ - Codex generated_images copied live by the
   // connector (adopted here, deduped by content), then image paths written in the answer (same folder, same dedupe)
@@ -608,8 +676,8 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
   }
 }
 
-function newRun({ mode, title, source = 'panel', useMemory }) {
-  const run = { id: uid('run'), projectId: projReg.active, mode, title: String(title || '').slice(0, 200), source, status: 'running', startedAt: now(), messages: [], images: [], output: '',
+function newRun({ mode, title, source = 'panel', useMemory, projectId }) {
+  const run = { id: uid('run'), projectId: projectId || projReg.active, mode, title: String(title || '').slice(0, 200), source, status: 'running', startedAt: now(), messages: [], images: [], output: '',
     useMemory: useMemory === undefined ? state.settings.useMemory : !!useMemory };
   Object.defineProperty(run, 'ctrl', { value: new AbortController(), enumerable: false });
   proj(run.projectId).history.push(run); active.set(run.id, run);
@@ -743,6 +811,13 @@ const MODES = { single: modeSingle, workflow: modeWorkflow, manager: modeManager
 function startRun(params, source = 'panel') {
   const mode = params.mode;
   if (!MODES[mode]) throw httpErr(400, 'Unknown mode: ' + mode);
+  // which project the run belongs to (history, MEMORY.md, repo structure, output folders):
+  //   panel -> the project the page shows; it must still be the active one (another tab may have switched)
+  //   API callers -> params.project (id or name) if given, else panel: active / continue: Default (see oaiChat)
+  let pid = projReg.active;
+  if (source === 'panel' && params.projectId && params.projectId !== projReg.active) throw httpErr(409, 'The active project changed in another window — reload the page');
+  if (source !== 'panel' && params.project !== undefined && params.project !== '') { const P = findProj(params.project); if (!P) throw httpErr(404, 'Project not found: ' + params.project); pid = P.id; }
+  else if (source === 'continue') pid = DEFAULT_PID;
   // validate early so API callers get 400s
   if (mode === 'single' && !findEmp(params.employee)) throw httpErr(404, 'Employee not found');
   if (mode === 'manager' && !findEmp(params.manager)) throw httpErr(404, 'Manager not found');
@@ -754,13 +829,13 @@ function startRun(params, source = 'panel') {
   // attached files (/api/extract ids) -> prepended to the input (single: sent to the employee;
   // workflow: part of the original request every step sees). The chat bubble only lists the file names.
   // panel chat (single / workflow): the active chat files ride along with every message
-  const sess = source === 'panel' && ['single', 'workflow'].includes(mode) ? cur().sessionFiles : [];
+  const sess = source === 'panel' && ['single', 'workflow'].includes(mode) ? proj(pid).sessionFiles : [];
   const att = attachBlock(params.attachments, sess);
   if (params.attachments && params.attachments.length && att.files.length === sess.length) throw httpErr(410, 'Attached file expired — please attach it again');
   if (att.files.length && !['single', 'workflow'].includes(mode)) throw httpErr(400, 'Files can be attached in Single and Workflow modes');
   const attNote = att.files.map(f => `Attached: ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
   const title = params.title || params.input || (att.files[0] && att.files[0].name) || params.goal || params.topic || mode;
-  const run = newRun({ mode, title, source, useMemory: params.useMemory });
+  const run = newRun({ mode, title, source, useMemory: params.useMemory, projectId: pid });
   // repo structure: the active project's own repo + any project named in the request -> every step's prompt
   const reqText = String(params.request || params.userMessage || params.input || params.goal || params.topic || '');
   const sNames = [...new Set([...workspaceRepoNames(run.projectId), ...(Array.isArray(params.projectNames) ? params.projectNames : projectNames(reqText))])];
@@ -1051,8 +1126,14 @@ async function jsonToolCall(emp, ct, context, signal) { // Codex / Gemini CLI: s
   return { content: String(j.content || ''), tool_calls: toOaiCalls(j.tool_calls, toolDefs) };
 }
 // one tool-step turn (initial or follow-up), shown in the panel; falls back to the Claude executor
-async function clientToolTurn(run, emp, ct, context, { label = 'client tools', signal } = {}) {
+async function clientToolTurn(run, emp, ct, context, opts = {}) {
+  const ctx = stepKeyCtx(run, emp), t0 = Date.now();
+  try { const r = await keyCtx.run(ctx, () => clientToolTurnInner(run, emp, ct, context, opts)); logKeylessStep(ctx, emp, t0); return r; }
+  catch (e) { logKeylessStep(ctx, emp, t0, e); throw e; }
+}
+async function clientToolTurnInner(run, emp, ct, context, { label = 'client tools', signal } = {}) {
   const m = run ? addMsg(run, { kind: 'agent', employeeId: emp.id, name: emp.name, role: emp.role, type: emp.type, model: emp.model || '', label }) : null;
+  { const kc = keyCtx.getStore(); if (kc) kc.msg = m; }
   const show = (r, by) => { if (!m) return; const t = (r.content ? r.content.trim() + '\n\n' : '') + (r.tool_calls.length ? `tool_calls → Continue:\n${r.tool_calls.map(c => `- ${c.function.name}(${c.function.arguments.slice(0, 160)})`).join('\n')}` : '✓ done (no tool calls)') + (by ? `\n\n(via ${by})` : '');
     m.text = t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); endMsg(run, m); };
   setEmpStatus(emp, 'working');
@@ -1068,6 +1149,10 @@ async function clientToolTurn(run, emp, ct, context, { label = 'client tools', s
     if (e.code === 'stopped' || (signal && signal.aborted)) { if (m) endMsg(run, m, { status: 'error', error: 'Stopped', errorKey: 'stopped' }); throw e; }
     if (emp.type === 'claude') { if (m) endMsg(run, m, { status: 'error', error: e.message }); throw e; }
     log(`client tools [${emp.name}] failed (${e.message}) → Claude executor`);
+    { const reason = fallbackReason(e, fallbackKind(e) || 'incomplete'), kc = keyCtx.getStore();
+      reqLog(`[fallback] ${empWho(emp)} -> Claude (tool executor) reason: ${reason}${kc && kc.last && kc.last.total ? ` (last key ${keyLabel(kc.last)})` : ''}`, true);
+      setEmpKey(emp, { fallback: { to: 'Claude executor', reason, at: now() } });
+      if (m) m.backup = { name: 'Claude executor', for: emp.name, from: emp.name, reason }; }
     if (run) sysMsg(run, 'sys_fallback_' + (fallbackKind(e) || 'incomplete'), { from: emp.name, to: 'Claude (tool executor)', sec: Math.round(OLLAMA_STALL_MS / 1000), min: Math.round(OLLAMA_MAX_MS / 60000) });
     const r = await agentToolStep({ messages: ct.messages, tools: ct.tools, teamText: context, signal });
     show(r, 'Claude executor'); return r;
@@ -1423,6 +1508,8 @@ async function oaiChat(req, res) {
   }
   if (!followUp && direct === null) {
     const params = teamParams(b, reqModel);
+    // project: only an explicit one (header X-Crew-Project or body.project, id or name); else Default - never the panel's open project
+    params.project = String(b.project || req.headers['x-crew-project'] || '');
     // live Notion report for any project named in the user's request -> prepended to the team's context
     const notion = await notionContext(msgs);
     params.projectNames = projectNames(msgs); params.refreshStructure = REFRESH_STRUCT_RE.test(lastTxt);
@@ -1597,9 +1684,8 @@ async function handleExtract(req, res) {
 // Per project (each project keeps its own files while you switch between projects).
 const sessionMeta = (P = cur()) => P.sessionFiles.map(({ text, data, ...m }) => m);
 function sessionChanged(P = cur()) { writeJson(P.paths.files, P.sessionFiles); broadcast('session.files', { projectId: P.id, files: sessionMeta(P) }); }
-function addSessionFile(attId) {
+function addSessionFile(attId, P = cur()) {
   const a = attachments.get(String(attId)); if (!a) throw httpErr(410, 'Attached file expired — please attach it again');
-  const P = cur();
   P.sessionFiles = P.sessionFiles.filter(f => f.name !== a.name); // same name -> newer version replaces it
   P.sessionFiles.push({ id: String(attId), kind: a.kind || 'text', name: a.name, size: a.size, chars: a.chars, truncated: a.truncated, text: a.text, ...(a.kind === 'image' ? { mime: a.mime, data: a.data, url: a.url } : {}), at: Date.now() });
   sessionChanged(P);
@@ -1705,7 +1791,9 @@ async function testEmployee(emp) {
     return { status: e.status === 429 || /\b429\b|rate.?limit|too many requests|quota|resource.?exhausted/i.test(msg) ? 'rate_limited' : 'error', ms: ms(), detail: String(msg).slice(0, 300) };
   }
 }
-function publicEmp(e) { if (!e || !e.apiKey) return e; const { apiKey, ...rest } = e; return { ...rest, apiKey: maskKeys(apiKey), apiKeyCount: parseKeys(apiKey).length }; }
+function publicEmp(e) {
+  if (!e) return e; const ki = empKeyInfo.get(e.id); if (ki) e = { ...e, keyInfo: ki }; // keyInfo: runtime only, never saved
+  if (!e.apiKey) return e; const { apiKey, ...rest } = e; return { ...rest, apiKey: maskKeys(apiKey), apiKeyCount: parseKeys(apiKey).length }; }
 function mergeKeys(input, oldVal) {
   const old = parseKeys(oldVal);
   return parseKeys(input).map(k => (k.startsWith('••••') ? old.find(o => o.endsWith(k.slice(4))) : k)).filter(Boolean).join(',');
@@ -1972,7 +2060,9 @@ const server = http.createServer(async (req, res) => {
     if (M === 'POST' && p === '/api/extract') return await handleExtract(req, res);
     if (p === '/api/session-files') {
       if (M === 'GET') return send(res, 200, { files: sessionMeta() });
-      if (M === 'POST') { addSessionFile((await readBody(req)).id); return send(res, 200, { files: sessionMeta() }); }
+      if (M === 'POST') { const b = await readBody(req); // projectId: the project the upload started in (a switch mid-upload must not move it)
+        const P = b.projectId ? findProj(b.projectId) : cur(); if (!P) throw httpErr(404, 'Project not found');
+        const Q = proj(P.id); addSessionFile(b.id, Q); return send(res, 200, { projectId: Q.id, files: sessionMeta(Q) }); }
       if (M === 'DELETE') { cur().sessionFiles = []; sessionChanged(); return send(res, 200, { files: [] }); }
     }
     { const sm = p.match(/^\/api\/session-files\/([\w-]+)$/);
@@ -2017,7 +2107,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/projects' && M === 'POST') {
       const _pb = await readBody(req); const name = String(_pb.name || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!name) throw httpErr(400, 'Project name is empty');
       const repo = await validRepo(_pb.repo);
-      const id = uid('prj'); projReg.list.push({ id, name, createdAt: now(), ...(repo ? { repo } : {}) }); projReg.active = id; proj(id); saveProjects();
+      const id = uid('prj'); projReg.list.push({ id, name, createdAt: now(), ...(repo ? { repo } : {}), uiState: migrations.uiStateFrom({ mode: 'single' }) }); projReg.active = id; proj(id); saveProjects();
       log(`project created: ${name} (${id})`); broadcast('project', projectsInfo()); return send(res, 200, projectsInfo());
     }
     if (p === '/api/projects/switch' && M === 'POST') {
@@ -2029,9 +2119,13 @@ const server = http.createServer(async (req, res) => {
         const meta = projReg.list.find(x => x.id === pm[1]); if (!meta) throw httpErr(404, 'Project not found');
         if (pm[2]) { // the composer's saved inputs / last workflow for this project
           const f = proj(meta.id).paths.ui;
-          if (M === 'GET') return send(res, 200, readJson(f, {}));
+          // no ui.json yet (new project): only its uiState (mode 'single'), never another project's leftovers
+          if (M === 'GET') { const u = readJson(f, null), us = meta.uiState || migrations.uiStateFrom({});
+            return send(res, 200, { ...(u || { sEmp: us.selectedEmployeeId, chainSel: us.selectedChainId, mEmp: us.managerEmployeeId, dA: us.debateEmployeeIds[0], dB: us.debateEmployeeIds[1], dJ: us.debateJudgeId }), mode: (u && u.mode) || us.mode }); }
           if (M === 'PUT') { const b = await readBody(req); const txt = JSON.stringify(b || {}); if (txt.length > 400000) throw httpErr(413, 'UI state too large');
-            fs.mkdirSync(path.dirname(f), { recursive: true }); writeJson(f, b || {}); return send(res, 200, { ok: true }); }
+            fs.mkdirSync(path.dirname(f), { recursive: true }); writeJson(f, b || {});
+            const us = migrations.uiStateFrom(b); if (JSON.stringify(us) !== JSON.stringify(meta.uiState)) { meta.uiState = us; saveProjects(); }
+            return send(res, 200, { ok: true }); }
         } else if (M === 'PATCH') {
           const pb = await readBody(req); const name = String(pb.name || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!name) throw httpErr(400, 'Project name is empty');
           if (typeof pb.repo === 'string') { const repo = await validRepo(pb.repo); if (repo) meta.repo = repo; else delete meta.repo; }

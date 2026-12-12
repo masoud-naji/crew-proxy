@@ -588,6 +588,13 @@ button{padding:7px 13px}button.sm{padding:4px 10px}
 .ntctl .chk{color:var(--tx);font-size:13px}
 /* group descriptions in Settings read better a bit larger */
 .ncrow{padding:10px 12px}
+/* key rotation / backup visibility */
+.msg .mh .tag.kt,.msg .mh .tag.bk,.ecard .kb,.ed .ki{border-radius:0}
+.msg .mh .tag.kt{font-family:var(--mono,monospace);white-space:nowrap}.msg .mh .tag.kt.rot{color:var(--gold);border-color:var(--gold)}
+.msg .mh .tag.bk{color:#111;background:var(--gold);border-color:var(--gold);font-weight:600;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.ecard .kb{flex:none;font-size:10px;line-height:14px;padding:0 4px;border:1px solid var(--gold);color:var(--gold);font-family:var(--mono,monospace)}
+.ecard .kb.fb{color:#111;background:var(--gold)}
+.ed .ki{margin-top:4px;font-size:11px;color:var(--gold);word-break:break-word;font-family:var(--mono,monospace)}
 </style>
 </head>
 <body>
@@ -903,6 +910,7 @@ NOTION_PROJECTS=My App,other-repo   # optional</pre><p class="hint" data-i18n="n
 const I18N = {
 fa: {
   app_title:'CrewProxy', tab_room:'اتاق کار', tab_memory:'حافظه پروژه', tab_settings:'تنظیمات', tab_api:'اتصال به n8n / API',
+  proj_loading:'پروژه هنوز در حال بارگذاری است — چند لحظهٔ دیگر دوباره امتحان کنید', emp_key_active:'کلید فعال', key_rot:'پس از 429 کلید عوض شد', backup_tag:'پشتیبان', backup_for:'به‌جای', kb_429:'اخیراً محدودیت نرخ (429)', kb_fb:'اخیراً به پشتیبان سپرده شد', ki_429:'429 روی', ki_fb:'سپرده شد به', ki_bk:'پشتیبانِ', ago:'پیش',
   team:'کارمندها', gp_title:'پرامپت سراسری', api_sec_conn:'اتصال', api_sec_conn_d:'هر چیزی که n8n یا یک اسکریپت برای صدا زدن این پنل لازم دارد.', api_sec_ref:'مرجع', api_sec_ref_d:'نمونهٔ curl، وب‌هوک خروجی و شناسهٔ کارمندها و زنجیره‌ها.', nt_title:'Notion (اختیاری)', nt_lead:'پنل می‌تواند گزارش Notion یک پروژه (نقشهٔ راه، وضعیت، تصمیم‌ها) را به پرامپت کارمندها اضافه کند. اگر از Notion استفاده نمی‌کنید، لازم نیست کاری بکنید.', nt_how:'چطور کار می‌کند', nt_s1:'وقتی پیامی اسم یک پروژه را می‌آورد، پنل گزارش آن پروژه را از آدرس n8n شما (NOTION_PROJECT_URL) می‌گیرد.', nt_s2:'گزارش به پرامپت اضافه می‌شود (در زنجیره فقط به قدم اول) تا کارمندها وضعیت واقعی پروژه را ببینند.', nt_s3:'با گفتن «Save Notion cache» نسخه‌ای ذخیره می‌شود؛ از آن به بعد همان نسخه استفاده می‌شود و Notion دوباره پرسیده نمی‌شود.', nt_s4:'با «Sync Notion» یا «Update Notion» (یا دکمهٔ Sync پایین) نسخهٔ تازه گرفته و کش بازنویسی می‌شود.', nt_need:'لازمش دارم؟', nt_need_d:'نه. بدون این تنظیمات چیزی دریافت نمی‌شود و همهٔ امکانات دیگر عیناً کار می‌کنند.', nt_setup:'راه‌اندازی (در ‎.env، سپس ری‌استارت)', nt_setup_d:'NOTION_PROJECT_URL یک وب‌هوک n8n است که با ‎?name=<پروژه> گزارش Notion همان پروژه را برمی‌گرداند. توکن هرگز در مرورگر نمایش داده نمی‌شود.', nt_use:'استفاده از گزارش‌های Notion در پرامپت‌ها', nt_clear:'پاک کردن همهٔ کش‌های Notion', nt_clear_d:'کش‌های ذخیره‌شده در data/notion-cache و بخش Notion فایل docs/notion_cache.json هر ریپو پاک می‌شوند. اسنپ‌شات ساختار ریپوها می‌ماند.', nt_clear_confirm:'همهٔ کش‌های Notion پاک شوند؟ (ساختار ریپوها حفظ می‌شود)', nt_cleared:'{n} کش Notion پاک شد', nt_st_on:'وصل · {host}', nt_st_none:'تنظیم نشده (اختیاری)', nt_st_off:'خاموش', sg_prov:'ارائه‌دهنده‌ها', sg_prov_d:'اتصال به مدل‌ها: ارائه‌دهنده‌های نام‌دار، سرور Ollama پیش‌فرض و کلید NVIDIA.', sg_route:'مسیریابی و Fallback', sg_route_d:'اگر کارمندی خطا بدهد چه کسی جایش را بگیرد، و چه مدلی حافظه را خلاصه کند.', sg_hooks:'وب‌هوک‌ها و یکپارچه‌سازی', sg_hooks_d:'رویدادهای خروجی به n8n (با امضای HMAC) و کش پروژه‌های Notion.', sg_paths:'فضای کار و مسیرها', sg_paths_d:'مسیر ریپوی پروژه‌ها و مسیر ابزارهای CLI که پیدا شده‌اند.', sg_sys:'سیستم و قالب‌ها', sg_sys_d:'دستورالعمل مشترک همهٔ کارمندها، قالب‌های آماده و راهنمای راه‌اندازی.', save_bar_hint:'آدرس‌ها، کلیدها، خلاصه‌ساز و پرامپت سراسری با این دکمه ذخیره می‌شوند؛ تیک‌ها و فهرست‌ها فوراً.', prompt_len:'پرامپت · {n} کاراکتر', tok_hint:'تعداد تقریبی توکن‌های پاسخ (حدود ۴ کاراکتر = ۱ توکن)', prov_name:'نام', prov_title:'ارائه‌دهنده‌ها', prov_add:'+ افزودن ارائه‌دهنده', prov_edit:'ویرایش ارائه‌دهنده', prov_hint:'اتصال‌های نام‌دار به Ollama، LM Studio، OpenAI، Anthropic، OpenRouter، NVIDIA و… — کلیدها رمزنگاری‌شده روی سرور می‌مانند و هرگز کامل به مرورگر برنمی‌گردند. کارمند نوع «Provider (API)» یکی از این‌ها و یکی از مدل‌هایش را انتخاب می‌کند.', prov_empty:'هنوز ارائه‌دهنده‌ای اضافه نشده.', prov_none:'اول یک ارائه‌دهنده در تنظیمات اضافه کنید (دکمهٔ «+ افزودن ارائه‌دهنده»).', prov_pick:'ارائه‌دهنده', prov_preset:'نوع (پیش‌تنظیم)', prov_g_free:'رایگان / محلی', prov_g_paid:'ابری / پولی', prov_auth:'احراز هویت (پیشرفته)', prov_auth_preset:'پیش‌فرض همین نوع', prov_auth_header:'هدر سفارشی (نام هدر ←)', prov_auth_query:'پارامتر URL (نام پارامتر ←)', prov_auth_none:'بدون کلید', prov_fetch:'دریافت مدل‌ها', prov_used:'استفاده در: {n}', prov_nokey:'کلید ندارد', prov_del:'حذف ارائه‌دهنده', prov_del_confirm:'ارائه‌دهندهٔ «{n}» و کلیدش حذف شود؟', prov_envkey:'بدون کلید، از {k} در ‎.env استفاده می‌شود.', fb_global:'ترتیب پشتیبان سراسری', fb_global_hint:'خالی = ترتیب خودکار بر اساس نوع کارمند. اگر پر باشد، وقتی کارمندی خطا بدهد (سهمیه، قطعی، پاسخ ناقص) این‌ها به ترتیب امتحان می‌شوند — مگر کارمند ترتیب خودش را داشته باشد. مدل‌های محلی فقط وقتی گزینهٔ بالا روشن است.', fb_emp:'پشتیبان‌ها (Fallback)', fb_mode_auto:'سراسری / خودکار', fb_mode_custom:'ترتیب مخصوص این کارمند', fb_mode_none:'بدون پشتیبان', fb_mode_auto_hint:'ترتیب سراسری تنظیمات، یا اگر خالی است ترتیب خودکار.', fb_mode_custom_hint:'این کارمندها به همین ترتیب جایگزین می‌شوند.', fb_mode_none_hint:'خطای این کارمند مستقیم نشان داده می‌شود.', fb_add:'+ افزودن پشتیبان…', fb_local_tag:'محلی', fb_local_off:'(فعلاً رد می‌شود: fallback محلی خاموش است)', fb_now:'الان: {list} ({mode})', fb_nobody:'هیچ‌کس', fb_src_auto:'خودکار', fb_src_global:'سراسری', fb_src_employee:'مخصوص کارمند', fb_src_none:'خاموش', hook_legacy:'اجراهای ناموفق با نام رویداد قدیمی run.completed فرستاده شوند (سازگاری با Workflowهای قبلی n8n)', hook_signed:'امضای HMAC روشن است (X-Webhook-Signature).', hook_unsigned:'امضا خاموش است.', hook_secret_gen:'ساخت کلید امضا', hook_secret_rotate:'کلید امضای جدید', hook_secret_off:'خاموش کردن امضا', hook_secret_rotate_confirm:'کلید امضای جدید ساخته شود؟ n8n تا وقتی کلید جدید را نگذارید امضا را رد می‌کند.', hook_secret_off_confirm:'امضای وب‌هوک خاموش شود؟', hook_secret_once:'این کلید فقط یک بار نشان داده می‌شود (در کلیپ‌بورد هم کپی شد):', hook_sign_hint:'رویدادها فقط برای موارد تیک‌خورده فرستاده می‌شوند. با کلید امضا: X-Webhook-Timestamp و X-Webhook-Signature = sha256=HMAC_SHA256(کلید, "<timestamp>.<body>") — نمونهٔ بررسی در README.', setup_title:'راه‌اندازی CrewProxy', setup_s1:'زبان', setup_s2:'تیم', setup_s3:'اتصال VS Code', setup_welcome:'خوش آمدید ', setup_lang_hint:'زبان رابط کاربری را انتخاب کنید (بعداً هم از دکمهٔ FA / EN بالای صفحه قابل تغییر است).', setup_s1_more:'در قدم‌های بعد تیم آماده را تست می‌کنید و تنظیمات Continue را برای VS Code کپی می‌کنید. هر وقت خواستید این راهنما از تنظیمات دوباره باز می‌شود.', setup_team_hint:'این کارمندها خودکار ساخته شدند: ابزارهای CLI نصب‌شده (Claude / Codex / Gemini) و سه نقش Architect / Coder / Reviewer. هرکدام را تست کنید؛ کلیدها و مدل‌ها را بعداً با «ویرایش» در نوار کارمندها تغییر دهید.', setup_empty:'هنوز کارمندی ندارید — «بازگردانی قالب‌های آماده» تیم شروع را می‌سازد.', setup_ollama:'آدرس سرور Ollama / OpenAI-compatible پیش‌فرض', setup_keys_hint:'کلید NVIDIA یا هر API سازگار با OpenAI را در تنظیمات یا فایل ‎.env وارد کنید (راهنما: ‎.env.example).', setup_cont_hint:'این متن را در فایل ‎~/.continue/config.yaml قرار دهید. هر زنجیره (Workflow) به‌صورت یک مدل جدا در Continue دیده می‌شود.', setup_key_btn:'ساخت کلید API برای این تنظیمات', setup_key_hint:'به‌جای YOUR_API_KEY کلید API را بگذارید (LOCAL_API_KEY در ‎.env سرور) یا با دکمهٔ بالا یک کلید جدید بسازید.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  سپس  cn --config ~/.continue/config.yaml', setup_next:'بعدی', setup_back:'قبلی', setup_finish:'پایان', setup_skip:'رد کردن', setup_open:'باز کردن راهنمای راه‌اندازی', tpl_title:'قالب‌های آماده (تیم شروع)', tpl_hint:'کارمندهای آماده (CLIهای نصب‌شده + Architect / Coder / Reviewer) و دو زنجیرهٔ «Feature Builder» و «Code Review Pipeline» را دوباره می‌سازد. فقط موارد قالبی قبلی جایگزین می‌شوند؛ کارمندها و زنجیره‌های خودتان دست نمی‌خورند.', reset_tpl:'بازگردانی قالب‌های آماده', reset_tpl_confirm:'قالب‌های آماده دوباره ساخته شوند؟ کارمندها و زنجیره‌های قالبی قبلی (که ویرایششان نکرده‌اید) جایگزین می‌شوند؛ موارد خودتان دست نمی‌خورد.', reset_tpl_done:'{e} کارمند و {c} زنجیرهٔ آماده ساخته شد', logout:'خروج', login_pw:'رمز ورود', login_btn:'ورود', login_bad:'رمز اشتباه است', login_many:'تلاش‌های ناموفق زیاد بود — ۱۵ دقیقهٔ دیگر دوباره امتحان کنید', login_hint:'رمز در فایل ‎.env سرور با نام ADMIN_PASSWORD ذخیره شده است.', api_key_hidden:'به‌دلایل امنیتی کلید نمایش داده نمی‌شود. کلید فعلی در فایل ‎.env سرور (LOCAL_API_KEY) است و در نمونه‌های زیر به‌جایش YOUR_API_KEY آمده. با «ساخت کلید جدید» یک کلید تازه فقط یک بار نشان داده می‌شود.', api_key_once:'کلید جدید — فقط همین یک بار نمایش داده می‌شود؛ همین حالا کپی کنید و در Continue / n8n جایگزین کنید.', api_rotate:'ساخت کلید جدید (Rotate)', api_rotate_confirm:'کلید فعلی فوراً از کار می‌افتد و Continue / n8n تا وقتی کلید جدید را وارد نکنید قطع می‌شوند. ادامه می‌دهید؟', new_emp_short:'+ جدید', emp_search:'جستجو: نام، مدل، نقش…', emp_none:'کارمندی با این جستجو پیدا نشد', side_resize:'برای تغییر عرض بکشید · دوبار کلیک = اندازهٔ پیش‌فرض', side_collapse:'جمع کردن نوار کارمندها', side_expand:'باز کردن نوار کارمندها', test_title:'تست اتصال / به‌روزرسانی وضعیت', test_short:'تست', test_busy:'در حال تست…', test_ready:'آماده', test_429:'محدودیت نرخ (429)', test_err:'خطا', test_again:'کلیک = تست دوباره', emp_more:'جزئیات', emp_less:'بستن جزئیات', emp_role:'نقش', emp_type:'نوع', emp_endpoint:'آدرس', emp_keys:'کلیدها', no_prompt:'(بدون پرامپت اختصاصی)', cmp_resize:'برای تغییر ارتفاع بکشید · دوبار کلیک = کوچک/بزرگ', cmp_min:'کوچک کردن پنل ورودی', cmp_expand:'باز کردن پنل ورودی', msg_running:'در حال اجرا', msg_done:'انجام شد', new_employee:'+ کارمند جدید', edit_employee:'ویرایش کارمند', chat_room:'اتاق گفتگو', commit_memory:'ثبت در حافظه', stop:'توقف', clear_history:'پاک کردن تاریخچه',
   mode_single:'تکی', mode_workflow:'زنجیره', mode_manager:'مدیر', mode_debate:'گفتگو', use_memory:'استفاده از حافظهٔ مشترک',
   ph_task:'دستور کار برای این کارمند…', run:'اجرا', chain_name:'نام زنجیره', save_chain:'ذخیره زنجیره', delete:'حذف', add_step:'+ قدم', new_chain:'— زنجیرهٔ جدید —',
@@ -940,6 +948,7 @@ fa: {
 },
 en: {
   app_title:'CrewProxy', tab_room:'Workroom', tab_memory:'Project Memory', tab_settings:'Settings', tab_api:'n8n / API',
+  proj_loading:'Project is still loading — try again in a moment', emp_key_active:'Active', key_rot:'key rotated after 429', backup_tag:'Backup', backup_for:'ran as backup for', kb_429:'rate limited recently', kb_fb:'fell back to a backup recently', ki_429:'429 on', ki_fb:'fell back to', ki_bk:'ran as backup for', ago:'ago',
   team:'Employees', gp_title:'Global prompt', api_sec_conn:'Connect', api_sec_conn_d:'Everything n8n or a script needs to call this panel.', api_sec_ref:'Reference', api_sec_ref_d:'curl examples, the outbound webhook and the IDs of your employees and workflows.', nt_title:'Notion (optional)', nt_lead:'The panel can add a project’s Notion report (roadmap, status, decisions) to your employees’ prompts. If you don’t use Notion, you don’t need to do anything here.', nt_how:'How it works', nt_s1:'When a message names a project, the panel asks your n8n endpoint (NOTION_PROJECT_URL) for that project’s report.', nt_s2:'The report is added to the prompt (in a workflow, to the first step only), so employees see the project’s real status.', nt_s3:'Say “Save Notion cache” to keep a copy. From then on the saved copy is used and Notion is not called again.', nt_s4:'Say “Sync Notion” or “Update Notion” (or press Sync below) to fetch a fresh copy and overwrite the cache.', nt_need:'Do I need it?', nt_need_d:'No. Without these settings nothing is fetched and every other feature works exactly the same.', nt_setup:'Setup (in .env, then restart)', nt_setup_d:'NOTION_PROJECT_URL is an n8n webhook that returns the Notion report for ?name=<project>. The token is never shown in the browser.', nt_use:'Use Notion reports in prompts', nt_clear:'Clear all Notion caches', nt_clear_d:'Removes saved reports from data/notion-cache and the Notion entries in each repo’s docs/notion_cache.json. Repo structure snapshots are kept.', nt_clear_confirm:'Clear all Notion caches? (Repo structure snapshots are kept.)', nt_cleared:'Cleared {n} Notion cache(s)', nt_st_on:'Connected · {host}', nt_st_none:'Not set up (optional)', nt_st_off:'Turned off', sg_prov:'Providers', sg_prov_d:'Model connections: named providers, the default Ollama server and the NVIDIA key.', sg_route:'Routing & Fallback', sg_route_d:'Who takes over when an employee fails, and which model writes memory summaries.', sg_hooks:'Webhooks & Integrations', sg_hooks_d:'Outbound n8n events (HMAC-signed) and cached Notion project reports.', sg_paths:'Workspace & Paths', sg_paths_d:'Project repository paths and the agent CLIs found on this machine.', sg_sys:'System & Templates', sg_sys_d:'Instructions shared by every employee, starter templates and the setup guide.', save_bar_hint:'URLs, keys, the summarizer and the global prompt are saved with this button; toggles and lists save instantly.', prompt_len:'Prompt · {n} chars', tok_hint:'Approximate output tokens (≈ 4 characters per token)', prov_name:'Name', prov_title:'Providers', prov_add:'+ Add provider', prov_edit:'Edit provider', prov_hint:'Named connections to Ollama, LM Studio, OpenAI, Anthropic, OpenRouter, NVIDIA and more. Keys stay encrypted on the server and are never sent back to the browser in full. Employees of type "Provider (API)" pick one of these and one of its models.', prov_empty:'No providers yet.', prov_none:'Add a provider in Settings first ("+ Add provider").', prov_pick:'Provider', prov_preset:'Type (preset)', prov_g_free:'Free / Local', prov_g_paid:'Cloud / Paid', prov_auth:'Authentication (advanced)', prov_auth_preset:'Preset default', prov_auth_header:'Custom header (header name →)', prov_auth_query:'URL parameter (parameter name →)', prov_auth_none:'No key', prov_fetch:'Fetch models', prov_used:'used by: {n}', prov_nokey:'no key', prov_del:'Delete provider', prov_del_confirm:'Delete provider "{n}" and its key?', prov_envkey:'Without a key, {k} from .env is used.', fb_global:'Global fallback order', fb_global_hint:'Empty = automatic order by employee type. When set, a failing employee (quota, outage, incomplete answer) is retried with these, in order — unless the employee has its own order. Local models only when the option above is on.', fb_emp:'Backups (fallback)', fb_mode_auto:'Global / automatic', fb_mode_custom:'Custom order for this employee', fb_mode_none:'No backups', fb_mode_auto_hint:'Uses the global order from Settings, or the automatic order when that is empty.', fb_mode_custom_hint:'These employees take over, in this order.', fb_mode_none_hint:'Errors of this employee are shown as they are.', fb_add:'+ Add backup…', fb_local_tag:'local', fb_local_off:'(skipped now: local fallback is off)', fb_now:'now: {list} ({mode})', fb_nobody:'nobody', fb_src_auto:'automatic', fb_src_global:'global', fb_src_employee:'this employee', fb_src_none:'off', hook_legacy:'Send failed runs with the old event name run.completed (keeps existing n8n workflows working)', hook_signed:'HMAC signing is on (X-Webhook-Signature).', hook_unsigned:'Signing is off.', hook_secret_gen:'Create signing secret', hook_secret_rotate:'New signing secret', hook_secret_off:'Turn signing off', hook_secret_rotate_confirm:'Create a new signing secret? n8n rejects signatures until you update it there.', hook_secret_off_confirm:'Turn webhook signing off?', hook_secret_once:'This secret is shown only once (also copied to the clipboard):', hook_sign_hint:'Only the ticked events are sent. With a signing secret: X-Webhook-Timestamp and X-Webhook-Signature = sha256=HMAC_SHA256(secret, "<timestamp>.<body>") — verification example in the README.', setup_title:'Set up CrewProxy', setup_s1:'Language', setup_s2:'Team', setup_s3:'Connect VS Code', setup_welcome:'Welcome ', setup_lang_hint:'Choose the interface language (you can switch any time with FA / EN at the top).', setup_s1_more:'Next you will test your starter team and copy a ready-made Continue configuration for VS Code. You can reopen this guide from Settings at any time.', setup_team_hint:'These employees were created automatically: the agent CLIs found on this machine (Claude / Codex / Gemini) plus three roles — Architect, Coder, Reviewer. Test each one; change keys and models later with "Edit" in the sidebar.', setup_empty:'No employees yet — "Reset to Demo Templates" creates the starter team.', setup_ollama:'Default Ollama / OpenAI-compatible server', setup_keys_hint:'Add an NVIDIA or other OpenAI-compatible API key in Settings or in .env (see .env.example).', setup_cont_hint:'Put this into ~/.continue/config.yaml. Every workflow shows up as its own model in Continue.', setup_key_btn:'Create an API key for this config', setup_key_hint:'Replace YOUR_API_KEY with the API key (LOCAL_API_KEY in the server\'s .env) or create a new one with the button above.', setup_cn_hint:'Continue CLI:  npm i -g @continuedev/cli  then  cn --config ~/.continue/config.yaml', setup_next:'Next', setup_back:'Back', setup_finish:'Finish', setup_skip:'Skip', setup_open:'Open setup guide', tpl_title:'Starter templates', tpl_hint:'Recreates the starter employees (installed CLIs + Architect / Coder / Reviewer) and the "Feature Builder" and "Code Review Pipeline" workflows. Only previous template items are replaced; your own employees and workflows are never touched.', reset_tpl:'Reset to Demo Templates', reset_tpl_confirm:'Recreate the starter templates? Previous template employees and workflows you have not edited are replaced; your own items stay untouched.', reset_tpl_done:'{e} starter employees and {c} workflows created', logout:'Log out', login_pw:'Password', login_btn:'Sign in', login_bad:'Wrong password', login_many:'Too many failed attempts — try again in 15 minutes', login_hint:'The password is ADMIN_PASSWORD in the server\'s .env file.', api_key_hidden:'For security the key is not shown. The current key is LOCAL_API_KEY in the server\'s .env; the examples below use YOUR_API_KEY in its place. "Rotate key" creates a new key and shows it once.', api_key_once:'New key — shown only this once. Copy it now and update Continue / n8n.', api_rotate:'Rotate key', api_rotate_confirm:'The current key stops working immediately; Continue / n8n will fail until you paste the new key. Continue?', new_emp_short:'+ New', emp_search:'Search: name, model, role…', emp_none:'No agent matches this search', side_resize:'Drag to resize · double-click to reset', side_collapse:'Collapse the agents sidebar', side_expand:'Expand the agents sidebar', test_title:'Test connection / refresh status', test_short:'Test', test_busy:'Testing…', test_ready:'Ready', test_429:'429 Rate limited', test_err:'Error', test_again:'Click to test again', emp_more:'Details', emp_less:'Hide details', emp_role:'Role', emp_type:'Type', emp_endpoint:'Endpoint', emp_keys:'Keys', no_prompt:'(no custom prompt)', cmp_resize:'Drag to resize · double-click to minimize / restore', cmp_min:'Minimize the composer', cmp_expand:'Restore the composer', msg_running:'Running', msg_done:'Done', new_employee:'+ New Employee', edit_employee:'Edit employee', chat_room:'Chat room', commit_memory:'Save to memory', stop:'Stop', clear_history:'Clear History',
   mode_single:'Single', mode_workflow:'Workflow', mode_manager:'Manager', mode_debate:'Debate', use_memory:'Use shared memory',
   ph_task:'Task for this employee…', run:'Run', chain_name:'Chain name', save_chain:'Save chain', delete:'Delete', add_step:'+ Step', new_chain:'— new chain —',
@@ -1144,7 +1153,10 @@ function cardEl(e) {
   const badge = el('span', 'eb', e.model || (e.type === 'codex' ? 'default' : e.type)); badge.title = e.type + (e.model ? ' · ' + e.model : '');
   const tb = el('button', 'ib'); paintTest(tb, e.id); tb.onclick = (ev) => { ev.stopPropagation(); testEmp(e.id); };
   const xb = el('button', 'ib', open ? '▴' : '▾'); xb.title = t(open ? 'emp_less' : 'emp_more');
-  r.append(dot, ini, nm, badge, tb, xb);
+  const ki = e.keyInfo || {}, RECENT = 15 * 60e3, recent = (v) => v && Date.now() - Date.parse(v) < RECENT;
+  const fbRecent = ki.fallback && recent(ki.fallback.at), rlRecent = recent(ki.rateLimitAt);
+  if (fbRecent || rlRecent) { const kb = el('span', 'kb' + (fbRecent ? ' fb' : ''), fbRecent ? '↺' : '429'); kb.title = t(fbRecent ? 'kb_fb' : 'kb_429'); r.append(dot, ini, nm, badge, kb, tb, xb); }
+  else r.append(dot, ini, nm, badge, tb, xb);
   r.onclick = () => {
     if ($('#side').classList.contains('rail') && innerWidth > 700) { setRail(false); empOpen.add(e.id); renderCards(); $('#card_' + e.id)?.scrollIntoView({ block: 'nearest' }); return; }
     if (empOpen.has(e.id)) empOpen.delete(e.id); else empOpen.add(e.id); redrawCard(e.id);
@@ -1155,6 +1167,11 @@ function cardEl(e) {
   kv(t('emp_type'), e.type + (e.model ? ' · ' + e.model : ''));
   kv(t('emp_endpoint'), empEndpoint(e));
   if (e.apiKeyCount) kv(t('emp_keys'), `${e.apiKeyCount} · ${String(e.apiKey || '').split(',')[0]}`);
+  if (ki.key && ki.key.total) kv(t('emp_key_active'), keyText(ki.key));
+  const agoTxt = (v) => { const s = Math.max(0, Math.round((Date.now() - Date.parse(v)) / 1000)); return (s < 60 ? s + 's' : s < 3600 ? Math.round(s / 60) + 'm' : Math.round(s / 3600) + 'h') + ' ' + t('ago'); };
+  if (fbRecent) det.append(el('div', 'ki', `↺ ${t('ki_fb')} ${ki.fallback.to} (${ki.fallback.reason}) · ${agoTxt(ki.fallback.at)}`));
+  if (rlRecent) det.append(el('div', 'ki', `429 ${t('ki_429')} ${keyText(ki.rateLimitKey) || 'key'} · ${agoTxt(ki.rateLimitAt)}`));
+  if (ki.backupFor && recent(ki.backupFor.at)) det.append(el('div', 'ki', `↺ ${t('ki_bk')} ${ki.backupFor.from} (${ki.backupFor.reason}) · ${agoTxt(ki.backupFor.at)}`));
   const pp = el('div', 'pp', e.systemPrompt ? e.systemPrompt.slice(0, 600) + (e.systemPrompt.length > 600 ? ' …' : '') : t('no_prompt')); pp.dir = 'auto'; det.append(pp);
   if (note) det.append(el('div', 'nerr', note));
   const tr = empTest.get(e.id);
@@ -1283,7 +1300,8 @@ $('#impOk').onclick = async () => {
 
 // ---------- run ----------
 async function startRun(body) {
-  try { body.useMemory = $('#useMem').checked; await api('/api/run', { method:'POST', body }); setTimeout(saveUiSoon, 50); return true; } catch (e) { toast(e.message); return false; }
+  if (!uiReady) { toast(t('proj_loading')); return false; } // project still loading
+  try { body.useMemory = $('#useMem').checked; body.projectId = loadedPid; await api('/api/run', { method:'POST', body }); setTimeout(saveUiSoon, 50); return true; } catch (e) { toast(e.message); return false; }
 }
 // ---------- active chat files (Single + Workflow) ----------
 // Attach once -> the file stays in the chat memory and is sent with every later message
@@ -1313,11 +1331,11 @@ async function addFiles(list) {
     const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
     if (!ATT_EXT.includes(ext)) { toast(tf('att_bad_type', { ext: ext || file.name })); continue; }
     if (file.size > ATT_MAX) { toast(tf('att_too_big', { name: file.name })); continue; }
-    const f = { name: file.name, size: file.size, busy: true }; uploading.push(f); renderAtt();
+    const f = { name: file.name, size: file.size, busy: true }, pid = curPid(); uploading.push(f); renderAtt();
     try {
       const r = await fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status);
-      const sr = await api('/api/session-files', { method: 'POST', body: { id: j.id } }); S.sessionFiles = sr.files;
+      const sr = await api('/api/session-files', { method: 'POST', body: { id: j.id, projectId: pid } }); if (inProj(sr.projectId)) S.sessionFiles = sr.files;
     } catch (e) { toast(file.name + ': ' + e.message); }
     uploading = uploading.filter(a => a !== f); renderAtt();
   }
@@ -1360,13 +1378,15 @@ function addMsg(m) {
   if (m.kind === 'system') { const e = sysLine(m.key, m.params, m.key==='sys_error' ? 'err' : ''); chat.append(e); if (m.key === 'sys_notion_ask') addAskButtons(e, m.params.name); return; }
   const d = el('div', 'msg ' + (m.kind||'agent'));
   const h = el('div','mh');
-  let sb = null;
+  let sb = null, kt = null, bk = null;
   if (m.kind === 'user') h.append(el('span','who', lang==='fa' ? 'شما' : 'You'));
   else {
     h.append(el('span','who', m.name || ''));
     const mt = el('span','tag mt', m.model || m.type || ''); mt.title = (m.type || '') + (m.model ? ' · ' + m.model : ''); h.append(mt);
     sb = el('span','sb'); h.append(sb);
     if (m.label) h.append(el('span','tag lb', m.label));
+    kt = el('span','tag kt'); kt.hidden = true; h.append(kt);
+    bk = el('span','tag bk'); bk.hidden = true; h.append(bk);
     if (m.role) { const rl = el('span','rl2', m.role); rl.title = m.role; h.append(rl); }
   }
   const b = el('div','mb'); b.dir = 'auto'; const tn = document.createTextNode(m.text || ''); b.append(tn);
@@ -1381,8 +1401,8 @@ function addMsg(m) {
   cp.dataset.stKey = 'copy'; tg.title = t('msg_min');
   acts.append(cp, tg); if (tk) h.append(tk); h.append(sum, nimg, acts);
   d.append(h); if (pq) d.append(pq); d.append(b); chat.append(d);
-  const x = { d, b, tn, sum, nimg, tk, kind: m.kind || 'agent', err: '', sb, t0: Math.min(Date.now(), Date.parse(m.at) || Date.now()) };
-  bubbles.set(m.id, x);
+  const x = { d, b, tn, sum, nimg, tk, kt, bk, kind: m.kind || 'agent', err: '', sb, t0: Math.min(Date.now(), Date.parse(m.at) || Date.now()) };
+  bubbles.set(m.id, x); paintKey(x, m);
   cp.onclick = async () => {
     const txt = x.tn.data || x.err || '';
     let ok = false;
@@ -1400,6 +1420,14 @@ function addMsg(m) {
   };
   h.onclick = (ev) => { if (ev.target.closest('button,a,summary,input') || String(getSelection() || '')) return; tg.onclick(); }; // header = accordion toggle
   if (m.status === 'streaming') { d.classList.add('streaming'); if (sb) { liveMsgs.add(x); tickLive(); } } else finishMsg(m);
+}
+// key slot used for this step (masked) + "Backup: <name> (<reason>)" when a backup employee ran
+const keyText = (k) => k && k.total ? `Key #${k.slot}/${k.total} (${k.tail})` : '';
+function paintKey(x, m, keyOnly) {
+  if (x.kt) { const s = keyText(m.key); x.kt.hidden = !s; x.kt.textContent = s + (m.keyRotations ? ` ↻${m.keyRotations}` : '');
+    x.kt.classList.toggle('rot', !!m.keyRotations); x.kt.title = s + (m.keyRotations ? ` · ${t('key_rot')} ×${m.keyRotations}` : ''); }
+  if (x.bk && !keyOnly) { const b = m.backup; x.bk.hidden = !b;
+    if (b) { x.bk.textContent = `${t('backup_tag')}: ${b.name} (${b.reason})`; x.bk.title = `${t('backup_tag')}: ${b.name} — ${t('backup_for')} ${b.from || b.for} · ${b.reason}`; } }
 }
 // latency / status badge: live timer while streaming, then ✓ / ✗ + duration
 const liveMsgs = new Set();
@@ -1434,7 +1462,7 @@ function finishMsg(m) {
   if (m.status === 'error') { const er = el('div','er'); if (m.errorKey) { er.dataset.stKey = m.errorKey; er.textContent = t(m.errorKey); if (m.errorKey==='ollama_off') { er.removeAttribute('data-st-key'); er.textContent = t('ollama_off') + ' — ' + (m.error||''); } } else er.textContent = m.error || 'error'; x.err = m.error || ''; x.d.append(er); }
   renderImgs(x, m.images, m.id);
   if (!x.tn.data && m.text) x.tn.data = m.text;
-  paintBadge(x, m);
+  paintBadge(x, m); paintKey(x, m);
   // finished agent answers: render Markdown (code blocks with Copy); the raw text stays in x.tn for Copy / collapse
   if (x.kind !== 'user' && x.tn.data) { try { x.b.replaceChildren(renderMd(x.tn.data)); x.b.classList.add('md'); } catch {} }
 }
@@ -1548,6 +1576,7 @@ function connect() {
   es.addEventListener('employee', ev => updateCard(JSON.parse(ev.data)));
   es.addEventListener('state', () => loadState());
   es.addEventListener('history.cleared', ev => { if (inProj(JSON.parse(ev.data).projectId)) loadHistory(); });
+  es.addEventListener('msg.key', ev => { const d = JSON.parse(ev.data); const x = bubbles.get(d.msgId); if (x) paintKey(x, { key: d.key, keyRotations: d.keyRotations }, true); });
   es.addEventListener('msg.images', ev => { const d = JSON.parse(ev.data); const x = bubbles.get(d.msgId); if (x) { const f = nearBottom(); renderImgs(x, d.images, d.msgId); scrollEnd(f); } });
   es.addEventListener('session.files', ev => { const d = JSON.parse(ev.data); if (!inProj(d.projectId)) return; S.sessionFiles = d.files; renderAtt(); });
   es.addEventListener('project', ev => onProjects(JSON.parse(ev.data)));
@@ -1884,12 +1913,13 @@ function collectUi() {
 function applyUi(u) {
   u = u || {};
   for (const id of UI_IDS) { const e = $('#' + id); if (!e) continue;
-    if (e.tagName === 'SELECT') { if (u[id] !== undefined && [...e.options].some(o => o.value === u[id])) e.value = u[id]; }
+    if (e.tagName === 'SELECT') { e.value = u[id] && [...e.options].some(o => o.value === u[id]) ? u[id] : (e.options[0] ? e.options[0].value : ''); }
     else e.value = u[id] ?? (e.type === 'number' ? e.defaultValue : ''); }
   steps = Array.isArray(u.steps) && u.steps.length ? u.steps.map(s => ({ employeeId: s.employeeId || '', instruction: s.instruction || '', ...(s.useClientTools ? { useClientTools: true } : {}) })) : [{ employeeId:'', instruction:'' }];
   renderSteps();
-  const mb = $(`.modes button[data-mode="${u.mode || 'single'}"]`); if (mb) mb.click();
+  setModeTab(u.mode);
 }
+function setModeTab(mode) { const mb = $(`.modes button[data-mode="${mode || 'single'}"]`) || $('.modes button[data-mode="single"]'); if (mb) mb.click(); }
 async function saveUi(pid = loadedPid) { if (!uiReady || !pid) return; clearTimeout(uiTimer); try { await api('/api/projects/' + encodeURIComponent(pid) + '/ui', { method:'PUT', body: collectUi() }); } catch {} }
 function saveUiSoon() { if (!uiReady) return; const pid = loadedPid; clearTimeout(uiTimer); uiTimer = setTimeout(() => saveUi(pid), 700); }
 for (const ev of ['input', 'change', 'click']) $('.composer').addEventListener(ev, saveUiSoon);
@@ -1904,7 +1934,11 @@ async function enterProject() {
 async function onProjects(info) {
   const changed = info.active !== loadedPid;
   S.projects = info;
-  if (changed) { await loadState(); await enterProject(); } else renderProjects();
+  if (changed) {
+    uiReady = false; uploading = []; // no run until this project's own mode / selection / files are restored
+    const us = (info.list.find(p => p.id === info.active) || {}).uiState; setModeTab(us && us.mode);
+    await loadState(); await enterProject();
+  } else renderProjects();
 }
 async function switchProject(id) {
   if (id === loadedPid) return;
