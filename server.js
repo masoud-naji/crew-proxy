@@ -479,7 +479,7 @@ async function runImageStep(run, emp, { source, fallback, label }) {
   const model = emp.model || 'gemini-2.5-flash-image';
   let prompts = imagegen.extractImagePrompts(source);
   const extracted = prompts.length > 0;
-  if (!extracted) prompts = [String(fallback || source || '').replace(/<attached_file[\s\S]*?<\/attached_file>/g, '').replace(/^USER MESSAGE:\s*/m, '').trim()].filter(Boolean);
+  if (!extracted) prompts = [String(fallback || source || '').replace(/<project_context>[\s\S]*?<\/project_context>/g, '').replace(/<attached_file[\s\S]*?<\/attached_file>/g, '').replace(/^USER MESSAGE:\s*/m, '').trim()].filter(Boolean);
   if (!prompts.length) throw new Error('No image prompt found');
   prompts = prompts.slice(0, IMAGE_MAX_SCENES);
   const refs = run.source === 'panel' ? proj(run.projectId).sessionFiles.filter(f => f.kind === 'image').slice(0, 8) : [];
@@ -835,19 +835,20 @@ function startRun(params, source = 'panel') {
   const att = attachBlock(params.attachments, sess);
   if (params.attachments && params.attachments.length && att.files.length === sess.length) throw httpErr(410, 'Attached file expired — please attach it again');
   if (att.files.length && !['single', 'workflow'].includes(mode)) throw httpErr(400, 'Files can be attached in Single and Workflow modes');
-  // continue -> manager mode: the files go in front of the manager's goal
-  const mAtt = source === 'continue' && mode === 'manager' ? attachBlock([], projFiles) : { files: [], text: '' };
+  // manager mode (panel + continue): the files go in front of the manager's goal
+  const rawGoal = params.goal;
+  const mAtt = mode === 'manager' ? attachBlock([], projFiles) : { files: [], text: '' };
   if (mAtt.files.length) params.goal = mAtt.text + 'GOAL:\n' + (params.goal || '');
   const attNote = [...att.files, ...mAtt.files].map(f => `Attached: ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
-  const title = params.title || params.input || (att.files[0] && att.files[0].name) || params.goal || params.topic || mode;
+  const title = params.title || params.input || (att.files[0] && att.files[0].name) || rawGoal || params.topic || mode;
   const run = newRun({ mode, title, source, useMemory: params.useMemory, projectId: pid });
   // repo structure: the active project's own repo + any project named in the request -> every step's prompt
-  const reqText = String(params.request || params.userMessage || params.input || params.goal || params.topic || '');
+  const reqText = String(params.request || params.userMessage || params.input || rawGoal || params.topic || '');
   const sNames = [...new Set([...workspaceRepoNames(run.projectId), ...(Array.isArray(params.projectNames) ? params.projectNames : projectNames(reqText))])];
   const sRefresh = params.refreshStructure ?? REFRESH_STRUCT_RE.test(reqText);
   Object.defineProperty(run, 'structure', { value: '', enumerable: false, writable: true });
   Object.defineProperty(run, 'structureNames', { value: [], enumerable: false, writable: true });
-  const userText = [params.input || params.goal || params.topic || '', attNote].filter(Boolean).join('\n\n');
+  const userText = [params.input || rawGoal || params.topic || '', attNote].filter(Boolean).join('\n\n');
   params.userMessage = params.input || '';
   if (att.files.length) params.input = att.text + (params.input ? `USER MESSAGE:\n${params.input}` : 'USER MESSAGE: (none — work with the attached file(s) above)');
   // attached pictures (active chat files) are shown in the user's bubble
@@ -1478,6 +1479,62 @@ async function notionPull(name, notionId) {
   if (ENV.NOTION_TOKEN && notionDirectId()) return { source: 'notion-api', data: await notionApiPull(name, notionId) };
   throw httpErr(400, 'Notion pull is not configured. Set NOTION_PULL_URL (or NOTION_PROJECT_URL) to an n8n webhook, or NOTION_TOKEN plus NOTION_PAGE_ID / NOTION_DATABASE_ID, in .env and restart.');
 }
+// ----- "Push to Notion" (panel button only; never automatic): project's notion-context.json + summary -> Notion -----
+//   1) n8n: POST <NOTION_PUSH_URL>, else POST <NOTION_PROJECT_URL>?action=push  (body action: "push", same header auth as the pull)
+//   2) Notion API: NOTION_TOKEN + the page id in the attached context file (data.page.id / data.pageId) or NOTION_PAGE_ID
+//      -> appends a short timestamped "CrewProxy update" (project, run, latest output) to that page.
+// Payload: { project, contextFile, latestSummary, pushedAt }; latestSummary = the latest finished run's output.
+const pushUrl = () => { if (ENV.NOTION_PUSH_URL) return new URL(ENV.NOTION_PUSH_URL);
+  if (!NOTION_URL) return null; const u = new URL(NOTION_URL); u.searchParams.set('action', 'push'); return u; };
+const PUSH_MAX = 20000; // summary chars
+const ctxPageId = (ctx) => { const d = ctx && typeof ctx === 'object' ? (ctx.data || ctx) : null; if (!d) return '';
+  return String((d.page && d.page.id) || d.pageId || d.page_id || '').trim(); };
+const nRich = (txt) => { const out = []; for (let i = 0; i < txt.length && out.length < 90; i += 1900) out.push({ type: 'text', text: { content: txt.slice(i, i + 1900) } }); return out; };
+// the project's context file: the newest attached JSON that carries a Notion page id, else the newest attached JSON
+function contextFileOf(P) {
+  const xs = P.sessionFiles.filter(f => f.kind !== 'image').map(f => { let j = null; try { j = JSON.parse(f.text); } catch {} return { f, j }; }).reverse();
+  const x = xs.find(y => ctxPageId(y.j)) || xs.find(y => y.j && typeof y.j === 'object'); return x || null;
+}
+// the latest finished run's output (else its last reply)
+function latestOutputOf(P) {
+  for (let i = P.history.length - 1; i >= 0; i--) { const r = P.history[i]; if (r.status !== 'done') continue;
+    const last = [...(r.messages || [])].reverse().find(m => m.kind !== 'user' && m.kind !== 'system' && String(m.text || '').trim());
+    const text = String(r.output || '').trim() || (last ? String(last.text).trim() : '');
+    if (text) return { runId: r.id, title: r.title, mode: r.mode, finishedAt: r.finishedAt || r.startedAt, text: text.slice(0, PUSH_MAX) }; }
+  return null;
+}
+// which .env names a push still needs ([] = a target is configured)
+function pushMissing(P) {
+  if (pushUrl()) return [];
+  if (ENV.NOTION_TOKEN) { const c = contextFileOf(P); return ctxPageId(c && c.j) || ENV.NOTION_PAGE_ID ? [] : ['NOTION_PAGE_ID']; }
+  return ['NOTION_PUSH_URL', 'NOTION_TOKEN'];
+}
+async function notionPush(P, { summary }) {
+  const c = contextFileOf(P), latest = latestOutputOf(P), pushedAt = new Date().toISOString(), name = projName(P.id);
+  const latestSummary = summary ? { text: summary, source: 'request' } : latest;
+  if (!c && !latestSummary) throw httpErr(400, 'Nothing to push: this project has no attached context file and no finished run yet');
+  const pageId = notionIdOf(ctxPageId(c && c.j) || ENV.NOTION_PAGE_ID || '');
+  const url = pushUrl();
+  if (url) {
+    const H = { 'Content-Type': 'application/json', Accept: 'application/json' }; if (ENV.N8N_AUTOMATION_TOKEN) H[ENV.N8N_AUTOMATION_HEADER || 'Authorization'] = ENV.N8N_AUTOMATION_TOKEN;
+    const reply = await pullJson(url, { method: 'POST', headers: H, body: JSON.stringify({ action: 'push', project: { id: P.id, name },
+      contextFile: c ? { name: c.f.name, attachedAt: new Date(c.f.at || Date.now()).toISOString(), pageId: pageId || undefined, content: c.j } : null,
+      latestSummary, pushedAt }) }, 'n8n Notion push webhook');
+    return { destination: 'n8n', pushedAt, contextFile: c ? c.f.name : null, runId: latestSummary && latestSummary.runId, reply };
+  }
+  if (ENV.NOTION_TOKEN && pageId) {
+    if (!latestSummary) throw httpErr(400, 'Nothing to push to the Notion page: no finished run in this project yet');
+    let txt = latestSummary.text; if (txt.length > 3800) txt = txt.slice(0, 3800).replace(/\s+\S*$/, '') + ' …'; // concise
+    const children = [
+      { object: 'block', type: 'heading_3', heading_3: { rich_text: nRich(`CrewProxy update — ${pushedAt.slice(0, 16).replace('T', ' ')} UTC`) } },
+      { object: 'block', type: 'paragraph', paragraph: { rich_text: nRich(`Project: ${name}${latestSummary.title ? ' · Run: ' + String(latestSummary.title).slice(0, 120) : ''}${c ? ' · Context: ' + c.f.name : ''}`) } },
+      ...txt.split(/\n{2,}/).filter(x => x.trim()).slice(0, 20).map(par => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: nRich(par.trim()) } })),
+    ];
+    await pullJson(`${NOTION_API}/blocks/${pageId}/children`, { method: 'PATCH', headers: notionHeaders(), body: JSON.stringify({ children }) }, 'Notion API');
+    return { destination: 'notion-api', pushedAt, pageId, contextFile: c ? c.f.name : null, runId: latestSummary.runId, blocks: children.length };
+  }
+  throw httpErr(400, 'Notion push is not configured'); // the route reports the missing names first
+}
 function notionInfo() {
   let host = ''; try { host = NOTION_URL ? new URL(NOTION_URL).host : ''; } catch {}
   let cached = 0; try { cached = fs.readdirSync(NOTION_CACHE_DIR).filter(f => f.endsWith('.json')).length; } catch {}
@@ -1876,8 +1933,12 @@ function attachBlock(ids, extra = []) {
   const files = [...extra, ...(Array.isArray(ids) ? ids : []).map(id => attachments.get(String(id))).filter(Boolean)].filter(f => f.kind !== 'image'); // images -> Image Generator only
   if (!files.length) return { files, text: '' };
   const esc = (v) => String(v).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]);
-  return { files, text: files.map(f => `<attached_file name="${esc(f.name)}">\n${f.text}\n</attached_file>`).join('\n\n') + '\n\n' };
+  return { files, text: `<project_context>\n${PROJECT_CONTEXT_NOTE}\n\n` + files.map(f => `<attached_file name="${esc(f.name)}">\n${f.text}\n</attached_file>`).join('\n\n') + '\n</project_context>\n\n' };
 }
+// the header every run step sees in front of attached / active chat files (any file name, any mode)
+const PROJECT_CONTEXT_NOTE = 'The files below are attached to this project. Treat them as authoritative project context, together with the user\'s request: ' +
+  'rely on their facts, tasks, statuses and decisions instead of guessing, and do not contradict them unless the request asks for a change. ' +
+  'If your work completes or advances tasks described in them, end your final output with a short "Progress" list (done / in progress / blocked) so the project record can be updated.';
 
 // ---- web UI sessions: HttpOnly cookie, HMAC-signed (stateless; changing ADMIN_PASSWORD signs everyone out) ----
 const SESSION_COOKIE = 'myteam_session';
@@ -2267,6 +2328,20 @@ const server = http.createServer(async (req, res) => {
       if (M === 'DELETE') { const P = cur(); P.history = P.history.filter(r => active.has(r.id)); saveHistory(); P.sessionFiles = []; sessionChanged(P); broadcast('history.cleared', { projectId: P.id }); return send(res, 200, { ok: true }); }
     }
     // ---- Notion cache (Settings + the "save?" button in the chat) ----
+    if (M === 'POST' && p === '/api/notion/push') { // manual only (panel button / API); runs never push on their own
+      const b = await readBody(req);
+      const P = b.projectId ? findProj(b.projectId) : projReg.list.find(x => x.id === projReg.active); if (!P) throw httpErr(404, 'Project not found');
+      if (b.summary != null && typeof b.summary !== 'string') throw httpErr(400, 'summary must be a string'); // optional override of the latest output
+      const summary = String(b.summary || '').trim();
+      if (summary.length > PUSH_MAX) throw httpErr(400, `summary is too long (max ${PUSH_MAX} characters)`);
+      const Q = proj(P.id), missing = pushMissing(Q);
+      if (missing.length) return send(res, 400, { error: missing.includes('NOTION_PAGE_ID')
+        ? 'Notion push has no target page: attach a context file that holds a Notion page id, or set NOTION_PAGE_ID (or NOTION_PUSH_URL) in .env and restart.'
+        : 'Notion push is not configured: set NOTION_PUSH_URL (n8n webhook) or NOTION_TOKEN (+ NOTION_PAGE_ID) in .env and restart.', missing, configured: false });
+      const r = await notionPush(Q, { summary });
+      log(`notion push <- ${P.name} (${r.destination})`);
+      return send(res, 200, { ok: true, projectId: P.id, ...r });
+    }
     if (M === 'GET' && p === '/api/notion/projects') return send(res, 200, await notionProjects({ force: url.searchParams.get('refresh') === '1' }));
     if (M === 'POST' && p === '/api/notion/attach') { // pull Notion -> <project>/notion-context.json (active chat files)
       const b = await readBody(req);

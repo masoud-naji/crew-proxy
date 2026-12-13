@@ -547,6 +547,8 @@ button,input,select,textarea{border-radius:var(--r-sm)}
 .nsel-nc .ncj{font-size:10px;color:var(--mu)}
 .nsel-nc .nca{display:flex;gap:6px}.nsel-nc .nca button{flex:1;padding:6px 8px;font-size:12px;cursor:pointer;background:transparent;border:1px solid var(--line2);color:var(--tx)}
 .nsel-nc .nca button:hover{border-color:#facc15;color:#facc15}.nsel-nc .nca button.pri{border-color:#facc15;color:#facc15}.nsel-nc .nca button.pri:hover{background:#facc15;color:#111}
+.nselgrp{flex:0 0 auto;display:flex}.nselgrp .npush{margin-inline-start:-1px;padding:6px 9px;font-size:13px;font-weight:600}
+.nselgrp .nselbtn:hover,.nselgrp .nselbtn.open{position:relative;z-index:1}
 .nsel-msg{padding:10px;color:var(--mu);font-size:12px}.nsel-msg.err{color:var(--err)}
 .nsel-foot{border-top:1px solid var(--line);padding:5px 10px;font-size:10.5px;color:var(--mu2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .proj{border-radius:var(--r)}.proj button,.proj select,.proj .pl{border-radius:0}
@@ -694,7 +696,7 @@ button{padding:7px 13px}button.sm{padding:4px 10px}
         <div class="row"><div class="auto" style="width:240px"><select id="sEmp"></select></div>
           <div><textarea id="sInput" data-i18n-ph="ph_task" style="min-height:44px"></textarea></div>
           <button class="attbtn" id="sAttBtn" data-i18n-title="attach_title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.3-4.3l-5 5a4.4 4.4 0 0 0 6.2 6.2l4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg></button>
-          <button class="nselbtn" id="sNotionBtn" data-i18n-title="notion_attach_title" aria-haspopup="listbox" aria-expanded="false"><span class="nlogo">N</span><span class="ncur"></span><span class="ncar">▾</span></button>
+          <span class="nselgrp"><button class="nselbtn" id="sNotionBtn" data-i18n-title="notion_attach_title" aria-haspopup="listbox" aria-expanded="false"><span class="nlogo">N</span><span class="ncur"></span><span class="ncar">▾</span></button><button class="nselbtn npush" id="sNotionPush" data-i18n-title="notion_push_tip" aria-haspopup="dialog" aria-expanded="false">↑</button></span>
           <button class="pri auto" id="sRun" data-i18n="run"></button></div>
       </div>
 
@@ -711,7 +713,7 @@ button{padding:7px 13px}button.sm{padding:4px 10px}
           <button class="auto sm" id="addStep" data-i18n="add_step"></button>
           <textarea id="wInput" data-i18n-ph="ph_wf_input" style="min-height:38px"></textarea>
           <button class="attbtn" id="wAttBtn" data-i18n-title="attach_title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.3-4.3l-5 5a4.4 4.4 0 0 0 6.2 6.2l4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg></button>
-          <button class="nselbtn" id="wNotionBtn" data-i18n-title="notion_attach_title" aria-haspopup="listbox" aria-expanded="false"><span class="nlogo">N</span><span class="ncur"></span><span class="ncar">▾</span></button>
+          <span class="nselgrp"><button class="nselbtn" id="wNotionBtn" data-i18n-title="notion_attach_title" aria-haspopup="listbox" aria-expanded="false"><span class="nlogo">N</span><span class="ncur"></span><span class="ncar">▾</span></button><button class="nselbtn npush" id="wNotionPush" data-i18n-title="notion_push_tip" aria-haspopup="dialog" aria-expanded="false">↑</button></span>
           <button class="pri auto" id="wRun" data-i18n="run_chain"></button>
         </div>
 
@@ -975,7 +977,8 @@ fa: {
   api_ex_att_d:'مثلاً JSON پروژه از Notion. content می‌تواند متن یا آبجکت JSON باشد؛ با replace:true فایل هم‌نام جایگزین می‌شود. از آن به بعد همراه هر پیام پنل و هر درخواست /v1/chat/completions همان پروژه فرستاده می‌شود.',
   notion_attach_title:'دریافت داده از Notion (n8n یا API نوشن) و ذخیره به‌صورت notion-context.json در فایل‌های فعال چت این پروژه',
   notion_pulling:'در حال دریافت از Notion…', notion_loading:'در حال بارگذاری Notion…', notion_search:'جستجوی پروژه‌های Notion…', notion_all:'همه / کل فضای کاری',
-  notion_none:'پروژه‌ای پیدا نشد', notion_nc_title:'Notion وصل نیست', notion_nc_desc:'برای فهرست و پیوست پروژه‌های Notion یکی از این دو راه را در .env تنظیم کنید:',
+  notion_none:'پروژه‌ای پیدا نشد', notion_push_tip:'Push updates to Notion / ارسال تغییرات به نوشن', notion_push_nc_title:'ارسال به Notion تنظیم نشده', notion_push_nc_body:'ارسال فقط با کلیک ↑ انجام می‌شود: فایل زمینهٔ پیوست‌شدهٔ پروژه + خروجی آخرین اجرای کامل. با NOTION_PROJECT_URL هم کار می‌کند اگر ورک‌فلو n8n شاخهٔ action=push داشته باشد.',
+  notion_pushing:'در حال ارسال به Notion…', notion_pushed:'✓ به Notion ارسال شد ({dest}، {at})', notion_nc_title:'Notion وصل نیست', notion_nc_desc:'برای فهرست و پیوست پروژه‌های Notion یکی از این دو راه را در .env تنظیم کنید:',
   notion_nc_n8n:'۱) وب‌هوک n8n', notion_nc_api:'۲) API مستقیم Notion', notion_nc_or:'یا', notion_nc_alt:'یا بدون تنظیم: این workflow را در n8n وارد کنید تا notion-context.json را با action:"attach_file" مستقیم به این پروژه بفرستد.',
   notion_copy_wf:'کپی JSON ورک‌فلو n8n', notion_copy_sample:'کپی JSON نمونه', notion_nc_restart:'پس از ویرایش .env سرویس را ری‌استارت کنید: systemctl --user restart ai-team', notion_refresh:'بارگذاری دوباره فهرست', notion_src:'{n} پروژه · منبع: {src}', notion_attached:'«{name}» از Notion ({src}) به فایل‌های فعال چت اضافه شد.', 
   api_wait:'نکته: با "wait": true (پیش‌فرض) پاسخ بعد از اتمام کار برمی‌گردد (Timeout نود HTTP را بالا ببرید، مثلاً 600000ms). با "wait": false فوراً runId برمی‌گردد و نتیجه به Webhook خروجی POST می‌شود.',
@@ -1019,7 +1022,8 @@ en: {
   api_ex_att_d:'E.g. a Notion project JSON. content may be a string or a JSON object; replace:true overwrites a file of the same name. From then on it rides along with every panel message and every /v1/chat/completions request for that project.',
   notion_attach_title:'Pull Notion data (n8n webhook or Notion API) and save it as notion-context.json in this project\'s active chat files',
   notion_pulling:'Pulling from Notion…', notion_loading:'Loading Notion…', notion_search:'Search Notion projects…', notion_all:'All / Full Workspace',
-  notion_none:'No matching projects', notion_nc_title:'Notion is not connected', notion_nc_desc:'To list and attach Notion projects, set one of these in .env:',
+  notion_none:'No matching projects', notion_push_tip:'Push updates to Notion', notion_push_nc_title:'Notion push is not configured', notion_push_nc_body:'Pushing only happens when you click ↑: the project\'s attached context file + the latest finished run\'s output. NOTION_PROJECT_URL also works if its n8n workflow has an action=push branch.',
+  notion_pushing:'Pushing to Notion…', notion_pushed:'✓ Pushed to Notion ({dest}, {at})', notion_nc_title:'Notion is not connected', notion_nc_desc:'To list and attach Notion projects, set one of these in .env:',
   notion_nc_n8n:'1) n8n webhook', notion_nc_api:'2) Direct Notion API', notion_nc_or:'or', notion_nc_alt:'Or skip .env: import this workflow into n8n; it pushes notion-context.json straight into this project with action:"attach_file".',
   notion_copy_wf:'Copy n8n Workflow JSON', notion_copy_sample:'Copy Sample JSON', notion_nc_restart:'After editing .env, restart the service: systemctl --user restart ai-team', notion_refresh:'Reload the list', notion_src:'{n} projects · source: {src}', notion_attached:'"{name}" from Notion ({src}) added to the active chat files.', 
   api_wait:'Note: with "wait": true (default) the response returns when the work is done (raise the HTTP node timeout, e.g. 600000 ms). With "wait": false you get a runId immediately and the result is POSTed to the outbound webhook.',
@@ -1405,20 +1409,25 @@ function nselPlace() { if (!nsel) return; const r = nsel.btn.getBoundingClientRe
   const below = innerHeight - r.bottom, up = below < h + 8 && r.top > below;
   p.style.top = Math.max(6, up ? r.top - h - 4 : r.bottom + 4) + 'px';
   p.style.left = Math.min(Math.max(6, (document.dir === 'rtl' ? r.right - w : r.left)), innerWidth - w - 6) + 'px'; }
+// popover shell shared by the picker and the push form: one open at a time; Escape / outside click / resize close it
+function nselShell(btn, cls = '') {
+  nselClose();
+  const pop = el('div', 'nsel-pop' + (cls ? ' ' + cls : '')); document.body.append(pop);
+  nsel = { pop, btn, items: [], hi: 0, out: (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) nselClose(); },
+    key: (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); nselClose(); btn.focus(); } } };
+  btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('mousedown', nsel.out, true); document.addEventListener('keydown', nsel.key, true); window.addEventListener('resize', nselClose);
+  return nsel;
+}
 async function nselOpen(btn, refresh = false) {
   if (nsel && nsel.btn === btn && !refresh) return nselClose();
-  nselClose();
-  const pop = el('div', 'nsel-pop'); pop.setAttribute('role', 'listbox');
+  const pop = nselShell(btn).pop; pop.setAttribute('role', 'listbox');
   const q = el('input'); q.type = 'text'; q.placeholder = t('notion_search'); q.setAttribute('aria-label', t('notion_search'));
   const rf = el('button', 'nsel-rf', '↻'); rf.title = t('notion_refresh'); rf.onclick = () => nselOpen(btn, true);
   const top = el('div', 'nsel-top'); top.append(q, rf);
   const list = el('div', 'nsel-list'), foot = el('div', 'nsel-foot');
   list.append(el('div', 'nsel-msg', t('notion_loading')));
-  pop.append(top, list, foot); document.body.append(pop);
-  nsel = { pop, btn, items: [], hi: 0, out: (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) nselClose(); },
-    key: (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); nselClose(); btn.focus(); } } };
-  btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
-  document.addEventListener('mousedown', nsel.out, true); document.addEventListener('keydown', nsel.key, true); window.addEventListener('resize', nselClose);
+  pop.append(top, list, foot);
   nselPlace(); q.focus();
   const me = nsel; let data;
   try { data = await api('/api/notion/projects' + (refresh ? '?refresh=1' : '')); }
@@ -1530,6 +1539,32 @@ async function nselPick(x) {
   catch (e) { toast(e.message); } finally { bs.forEach(b => { b.disabled = false; b.classList.remove('busy'); }); }
 }
 for (const k of ['s', 'w']) $('#' + k + 'NotionBtn').onclick = (e) => nselOpen(e.currentTarget);
+// ---- "↑ Push to Notion": manual only (never on run completion). The server sends the project's attached context
+// file + the latest finished run's output (POST /api/notion/push). Not configured -> setup notice in the popover.
+let pushing = false;
+async function notionPushNow(btn) {
+  if (pushing) return; pushing = true; nselClose();
+  const pb = ['#sNotionPush', '#wNotionPush'].map(q => $(q)); pb.forEach(b => { b.disabled = true; b.classList.add('busy'); }); toast(t('notion_pushing'));
+  try {
+    const r = await fetch('/api/notion/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: curPid() }) });
+    const j = await r.json().catch(() => ({})); if (r.status === 401) showLogin();
+    if (r.ok) toast(tf('notion_pushed', { dest: j.destination, at: String(j.pushedAt || '').slice(11, 16) }));
+    else if (j.configured === false) pushNotice(btn, j.missing || [], j.error);
+    else toast(j.error || r.status);
+  } catch (e) { toast(e.message); }
+  finally { pushing = false; pb.forEach(b => { b.disabled = false; b.classList.remove('busy'); }); }
+}
+function pushNotice(btn, missing, err) {
+  const pop = nselShell(btn, 'nc').pop, box = el('div', 'nsel-nc');
+  box.append(el('div', 'nct', t('notion_push_nc_title')), el('p', 'ncd', err || ''));
+  const opt = (label, names, sep) => { const o = el('div', 'nco'), v = el('div', 'ncv'); o.append(el('div', 'ncl', label));
+    names.forEach((n, i) => { if (i) v.append(el('span', 'ncj', sep)); v.append(el('code', null, n)); }); o.append(v); return o; };
+  if (missing.includes('NOTION_PAGE_ID')) box.append(opt(t('notion_nc_api'), ['NOTION_PAGE_ID'], ''));
+  else box.append(opt(t('notion_nc_n8n'), ['NOTION_PUSH_URL'], ''), opt(t('notion_nc_api'), ['NOTION_TOKEN', 'NOTION_PAGE_ID'], '+'));
+  box.append(el('p', 'ncd dim', t('notion_push_nc_body')), el('p', 'ncd dim', t('notion_nc_restart')));
+  pop.append(box); nselPlace();
+}
+for (const k of ['s', 'w']) $('#' + k + 'NotionPush').onclick = (e) => notionPushNow(e.currentTarget);
 $('#filePick').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
 window.addEventListener('dragover', (e) => e.preventDefault()); window.addEventListener('drop', (e) => e.preventDefault()); // never navigate to a dropped file
 const hasFiles = () => ((S && S.sessionFiles) || []).length > 0;
