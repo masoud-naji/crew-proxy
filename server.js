@@ -829,11 +829,16 @@ function startRun(params, source = 'panel') {
   // attached files (/api/extract ids) -> prepended to the input (single: sent to the employee;
   // workflow: part of the original request every step sees). The chat bubble only lists the file names.
   // panel chat (single / workflow): the active chat files ride along with every message
-  const sess = source === 'panel' && ['single', 'workflow'].includes(mode) ? proj(pid).sessionFiles : [];
+  // /v1/chat/completions (continue): the resolved project's active chat files too, the same way
+  const projFiles = source === 'panel' || source === 'continue' ? proj(pid).sessionFiles : [];
+  const sess = ['single', 'workflow'].includes(mode) ? projFiles : [];
   const att = attachBlock(params.attachments, sess);
   if (params.attachments && params.attachments.length && att.files.length === sess.length) throw httpErr(410, 'Attached file expired — please attach it again');
   if (att.files.length && !['single', 'workflow'].includes(mode)) throw httpErr(400, 'Files can be attached in Single and Workflow modes');
-  const attNote = att.files.map(f => `Attached: ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
+  // continue -> manager mode: the files go in front of the manager's goal
+  const mAtt = source === 'continue' && mode === 'manager' ? attachBlock([], projFiles) : { files: [], text: '' };
+  if (mAtt.files.length) params.goal = mAtt.text + 'GOAL:\n' + (params.goal || '');
+  const attNote = [...att.files, ...mAtt.files].map(f => `Attached: ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
   const title = params.title || params.input || (att.files[0] && att.files[0].name) || params.goal || params.topic || mode;
   const run = newRun({ mode, title, source, useMemory: params.useMemory, projectId: pid });
   // repo structure: the active project's own repo + any project named in the request -> every step's prompt
@@ -1331,10 +1336,152 @@ function listNotionCache() {
   return [...out.values()];
 }
 // What the Settings page shows about Notion: is the n8n endpoint set up (host only, never the URL or token), is it switched off, how many caches exist.
+// ----- "Notion -> Attach" (panel button): pull Notion data as JSON into a project's active chat files -----
+// Sources, first one configured wins:
+//   1) n8n webhook: GET <NOTION_PULL_URL or NOTION_PROJECT_URL>?name=<name>  (header N8N_AUTOMATION_HEADER: N8N_AUTOMATION_TOKEN
+//      when set); the whole JSON response is saved.
+//   2) Notion API: NOTION_TOKEN + NOTION_PAGE_ID (page properties + blocks) or NOTION_DATABASE_ID (rows, filtered by name if given).
+const notionPullUrl = () => ENV.NOTION_PULL_URL || NOTION_URL;
+const notionDirectId = () => String(ENV.NOTION_PAGE_ID || ENV.NOTION_DATABASE_ID || '').trim();
+const notionPullInfo = () => ({ n8n: !!notionPullUrl(), direct: !!(ENV.NOTION_TOKEN && notionDirectId()) });
+async function pullJson(url, opt, what) {
+  let r; try { r = await fetch(url, { ...opt, signal: AbortSignal.timeout(30000) }); }
+  catch (e) { throw httpErr(502, `${what}: ${e.name === 'TimeoutError' ? 'timeout after 30 s' : e.message}`); }
+  const txt = await r.text();
+  if (!r.ok) throw httpErr(502, `${what}: HTTP ${r.status}${txt ? ' - ' + txt.slice(0, 200) : ''}`);
+  try { return JSON.parse(txt); } catch { if (txt.trim()) return { text: txt }; throw httpErr(502, `${what}: empty response`); }
+}
+// Notion property / block -> plain values (far fewer tokens than the raw API shape)
+const nText = (rt) => (Array.isArray(rt) ? rt : []).map(x => x.plain_text || '').join('');
+function nProp(v) {
+  if (!v || typeof v !== 'object') return v;
+  switch (v.type) {
+    case 'title': case 'rich_text': return nText(v[v.type]);
+    case 'select': case 'status': return v[v.type] ? v[v.type].name : null;
+    case 'multi_select': return (v.multi_select || []).map(x => x.name);
+    case 'date': return v.date ? (v.date.end ? { start: v.date.start, end: v.date.end } : v.date.start) : null;
+    case 'people': return (v.people || []).map(x => x.name || x.id);
+    case 'relation': return (v.relation || []).map(x => x.id);
+    case 'formula': return v.formula ? v.formula[v.formula.type] : null;
+    case 'rollup': return v.rollup ? (v.rollup.type === 'array' ? (v.rollup.array || []).map(nProp) : v.rollup[v.rollup.type]) : null;
+    case 'files': return (v.files || []).map(x => x.name);
+    case 'unique_id': return v.unique_id ? `${v.unique_id.prefix ? v.unique_id.prefix + '-' : ''}${v.unique_id.number}` : null;
+    case 'created_by': case 'last_edited_by': return v[v.type] && (v[v.type].name || v[v.type].id);
+    default: return v[v.type] ?? null; // number, checkbox, url, email, phone_number, created_time, last_edited_time
+  }
+}
+const nProps = (props) => Object.fromEntries(Object.entries(props || {}).map(([k, v]) => [k, nProp(v)]));
+const nTitle = (props) => { const t = Object.values(props || {}).find(v => v && v.type === 'title'); return t ? nText(t.title) : ''; };
+const NOTION_API = 'https://api.notion.com/v1';
+const notionHeaders = () => ({ Authorization: `Bearer ${ENV.NOTION_TOKEN}`, 'Notion-Version': '2022-06-28', 'Content-Type': 'application/json' });
+const notionIdOf = (v) => String(v || '').trim().replace(/^.*([0-9a-f]{32}).*$/i, '$1'); // a full Notion URL works too
+const notionIsDb = () => !!ENV.NOTION_DATABASE_ID && !ENV.NOTION_PAGE_ID;
+// status-like value of a Notion page / an n8n item: a "status" property, else the first status / select property
+function nStatus(x) {
+  if (!x || typeof x !== 'object') return '';
+  const direct = x.status ?? x.Status; if (direct != null) return String(typeof direct === 'object' ? direct.name || '' : direct);
+  const props = Object.entries(x.properties || {});
+  const hit = props.find(([k, v]) => /status/i.test(k) && v && ['status', 'select'].includes(v.type)) || props.find(([, v]) => v && v.type === 'status');
+  return hit ? String(nProp(hit[1]) || '') : '';
+}
+async function notionDbRows(dbId, max = 500) {
+  const rows = []; let cursor;
+  do { // pages of 100 rows
+    const j = await pullJson(`${NOTION_API}/databases/${dbId}/query`, { method: 'POST', headers: notionHeaders(), body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }) }, 'Notion API');
+    rows.push(...(j.results || [])); cursor = j.has_more ? j.next_cursor : null;
+  } while (cursor && rows.length < max);
+  return rows;
+}
+async function notionBlocks(pageId, max = 500) {
+  const out = []; let cursor;
+  do { // top-level blocks only
+    const j = await pullJson(`${NOTION_API}/blocks/${pageId}/children?page_size=100${cursor ? '&start_cursor=' + encodeURIComponent(cursor) : ''}`, { headers: notionHeaders() }, 'Notion API');
+    out.push(...(j.results || [])); cursor = j.has_more ? j.next_cursor : null;
+  } while (cursor && out.length < max);
+  return out;
+}
+async function notionPage(id) {
+  const page = await pullJson(`${NOTION_API}/pages/${id}`, { headers: notionHeaders() }, 'Notion API');
+  const blocks = (await notionBlocks(id)).map(b => { const v = b[b.type] || {};
+    return { type: b.type, text: nText(v.rich_text) || v.title || '', ...(b.type === 'to_do' ? { checked: !!v.checked } : {}), ...(b.has_children ? { hasChildren: true } : {}) }; });
+  return { page: { id: page.id, url: page.url, title: nTitle(page.properties), status: nStatus(page) || undefined, lastEdited: page.last_edited_time, properties: nProps(page.properties) }, blocks };
+}
+// notionId: an exact page (picked from the list); else the database rows (filtered by name) or the configured page
+async function notionApiPull(name, notionId) {
+  if (notionId) return notionPage(notionIdOf(notionId));
+  const id = notionIdOf(notionDirectId());
+  if (notionIsDb()) {
+    const rows = (await notionDbRows(id)).map(pg => ({ id: pg.id, url: pg.url, title: nTitle(pg.properties), status: nStatus(pg) || undefined, lastEdited: pg.last_edited_time, properties: nProps(pg.properties) }));
+    const want = normName(name), hits = want ? rows.filter(r => normName(r.title).includes(want)) : [];
+    return { database: id, ...(want ? { name, matched: hits.length } : {}), rows: hits.length ? hits : rows };
+  }
+  return notionPage(id);
+}
+// ----- list of Notion projects for the panel's picker -> { projects: [{ id, name, status }], source, note? } -----
+function normProjectList(j) {
+  const arr = Array.isArray(j) ? j : ['projects', 'items', 'results', 'data', 'pages', 'rows'].map(k => j && j[k]).find(Array.isArray);
+  if (!arr) return null;
+  const seen = new Set();
+  return arr.map(x => {
+    if (typeof x === 'string') return { id: x, name: x, status: '' };
+    if (!x || typeof x !== 'object') return null;
+    const name = String(x.name || x.title || x.Name || x.Title || (x.properties ? nTitle(x.properties) : '') || '').trim();
+    return { id: String(x.id || x.pageId || x.page_id || name), name, status: nStatus(x) };
+  }).filter(x => x && x.name && !seen.has(x.name.toLowerCase()) && seen.add(x.name.toLowerCase())).slice(0, 500);
+}
+// unconfigured -> the .env names still missing per route (names only, never values)
+const notionMissing = () => ({
+  n8n: notionPullUrl() ? [] : ['NOTION_PULL_URL', 'NOTION_PROJECT_URL'],
+  direct: [...(ENV.NOTION_TOKEN ? [] : ['NOTION_TOKEN']), ...(notionDirectId() ? [] : ['NOTION_DATABASE_ID', 'NOTION_PAGE_ID'])] });
+let notionListCache = null; // { at, value } - 60 s, so reopening the picker is instant
+async function notionProjects({ force = false } = {}) {
+  if (!force && notionListCache && Date.now() - notionListCache.at < 60000) return notionListCache.value;
+  let value = null, note = '';
+  const url = notionPullUrl();
+  if (url) {
+    const H = { Accept: 'application/json' }; if (ENV.N8N_AUTOMATION_TOKEN) H[ENV.N8N_AUTOMATION_HEADER || 'Authorization'] = ENV.N8N_AUTOMATION_TOKEN;
+    const u = new URL(url); u.searchParams.set('list', '1');
+    try { const list = normProjectList(await pullJson(u, { headers: H }, 'n8n Notion webhook'));
+      if (list && list.length) value = { projects: list, source: 'n8n' }; else note = 'The n8n webhook returned no project list for ?list=1.'; }
+    catch (e) { note = `The n8n webhook cannot list projects (${e.message.slice(0, 120)}). Add a ?list=1 branch to it that returns [{ id, name, status }].`; }
+  }
+  if (!value && ENV.NOTION_TOKEN && notionDirectId()) {
+    const id = notionIdOf(notionDirectId());
+    const projects = notionIsDb()
+      ? (await notionDbRows(id)).map(pg => ({ id: pg.id, name: nTitle(pg.properties), status: nStatus(pg) })).filter(x => x.name)
+      : (await notionBlocks(id)).filter(b => b.type === 'child_page' || b.type === 'child_database').map(b => ({ id: b.id, name: (b[b.type] || {}).title || '', status: b.type === 'child_database' ? 'database' : '' })).filter(x => x.name);
+    value = { projects, source: 'notion-api' };
+  }
+  if (!value) {
+    if (!url) return { projects: [], source: 'none', configured: false, missing: notionMissing() }; // the picker shows a setup notice
+    // the webhook only answers per name: offer the names this panel already knows
+    const names = [...new Set([...knownProjects(), ...listNotionCache().filter(x => x.status !== 'none').map(x => x.name)].map(n => String(n).trim()).filter(Boolean))];
+    value = { projects: names.map(n => ({ id: n, name: n, status: '' })), source: 'known', note };
+  }
+  notionListCache = { at: Date.now(), value };
+  return value;
+}
+async function notionPull(name, notionId) {
+  const url = notionPullUrl();
+  if (url) {
+    const H = { Accept: 'application/json' }; if (ENV.N8N_AUTOMATION_TOKEN) H[ENV.N8N_AUTOMATION_HEADER || 'Authorization'] = ENV.N8N_AUTOMATION_TOKEN;
+    const one = (n) => { const u = new URL(url); if (n) u.searchParams.set('name', n); return pullJson(u, { headers: H }, 'n8n Notion webhook'); };
+    if (name) return { source: 'n8n', data: await one(name) };
+    // "All / Full Workspace": the webhook's own answer if it has one, else every listed project (max 25, 4 at a time)
+    try { return { source: 'n8n', data: await one('') }; } catch (e) { if (e.status !== 502) throw e; }
+    const list = (await notionProjects()).projects.slice(0, 25), projects = new Array(list.length); let next = 0;
+    await Promise.all(Array.from({ length: Math.min(4, list.length) }, async () => { for (let i; (i = next++) < list.length;) {
+      try { projects[i] = { name: list[i].name, data: await one(list[i].name) }; } catch (e) { projects[i] = { name: list[i].name, error: e.message }; } } }));
+    if (!projects.some(x => x && x.data)) throw httpErr(502, 'n8n Notion webhook: no project could be fetched');
+    return { source: 'n8n', data: { workspace: true, projects } };
+  }
+  if (ENV.NOTION_TOKEN && notionDirectId()) return { source: 'notion-api', data: await notionApiPull(name, notionId) };
+  throw httpErr(400, 'Notion pull is not configured. Set NOTION_PULL_URL (or NOTION_PROJECT_URL) to an n8n webhook, or NOTION_TOKEN plus NOTION_PAGE_ID / NOTION_DATABASE_ID, in .env and restart.');
+}
 function notionInfo() {
   let host = ''; try { host = NOTION_URL ? new URL(NOTION_URL).host : ''; } catch {}
   let cached = 0; try { cached = fs.readdirSync(NOTION_CACHE_DIR).filter(f => f.endsWith('.json')).length; } catch {}
-  return { configured: !!(NOTION_URL && ENV.N8N_AUTOMATION_TOKEN), urlSet: !!NOTION_URL, tokenSet: !!ENV.N8N_AUTOMATION_TOKEN, host, knownProjects: KNOWN_PROJECTS.length, cached, off: !!state.settings.notionOff };
+  return { configured: !!(NOTION_URL && ENV.N8N_AUTOMATION_TOKEN), urlSet: !!NOTION_URL, tokenSet: !!ENV.N8N_AUTOMATION_TOKEN, host, knownProjects: KNOWN_PROJECTS.length, cached, off: !!state.settings.notionOff, pull: notionPullInfo() };
 }
 function deleteNotionCache(name) {
   try { fs.unlinkSync(path.join(NOTION_CACHE_DIR, notionSlug(name) + '.json')); } catch {}
@@ -1707,6 +1854,23 @@ function addSessionFile(attId, P = cur()) {
   P.sessionFiles.push({ id: String(attId), kind: a.kind || 'text', name: a.name, size: a.size, chars: a.chars, truncated: a.truncated, text: a.text, ...(a.kind === 'image' ? { mime: a.mime, data: a.data, url: a.url } : {}), at: Date.now() });
   sessionChanged(P);
 }
+// text pushed straight into a project's active chat files (n8n "attach_file", the panel's "Attach as JSON").
+// content: string, or any JSON value (pretty-printed). replace=false keeps an existing file of that name (409).
+function putSessionText(P, { filename, content, replace = true }) {
+  const name = path.basename(String(filename || '').replace(/\\/g, '/')).replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 120);
+  if (!name || name === '.' || name === '..') throw httpErr(400, 'filename required');
+  if (content === undefined || content === null) throw httpErr(400, 'content required');
+  let text = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+  if (!text.trim()) throw httpErr(400, 'content is empty');
+  const old = P.sessionFiles.find(f => f.name === name);
+  if (old && replace === false) throw httpErr(409, `"${name}" is already attached to this project (send replace: true to overwrite)`);
+  const size = Buffer.byteLength(text), chars = text.length, truncated = chars > ATTACH_MAX_CHARS;
+  if (truncated) text = text.slice(0, ATTACH_MAX_CHARS) + `\n\n[… truncated: first ${ATTACH_MAX_CHARS} of ${chars} characters]`;
+  P.sessionFiles = P.sessionFiles.filter(f => f.name !== name);
+  const f = { id: uid('att'), kind: 'text', name, size, chars, truncated, text, at: Date.now() };
+  P.sessionFiles.push(f); sessionChanged(P);
+  return { id: f.id, name, size, chars, truncated, replaced: !!old };
+}
 // prepend attached files to the user's text (the format every employee sees)
 function attachBlock(ids, extra = []) {
   const files = [...extra, ...(Array.isArray(ids) ? ids : []).map(id => attachments.get(String(id))).filter(Boolean)].filter(f => f.kind !== 'image'); // images -> Image Generator only
@@ -1918,8 +2082,14 @@ const server = http.createServer(async (req, res) => {
       if (M === 'POST' && p === '/api/n8n/trigger') {
         const b = await readBody(req);
         const action = b.action || b.mode;
+        if (action === 'attach_file') { // no LLM run: store the content in the project's active chat files
+          const ref = b.project === undefined || b.project === '' ? DEFAULT_PID : b.project;
+          const P = findProj(ref); if (!P) throw httpErr(404, 'Project not found: ' + ref);
+          const file = putSessionText(proj(P.id), b);
+          return send(res, 200, { ok: true, project: { id: P.id, name: P.name }, file });
+        }
         const map = { employee: 'single', single: 'single', workflow: 'workflow', chain: 'workflow', manager: 'manager', debate: 'debate' };
-        const mode = map[action]; if (!mode) throw httpErr(400, 'action must be one of: employee, workflow, manager, debate');
+        const mode = map[action]; if (!mode) throw httpErr(400, 'action must be one of: employee, workflow, manager, debate, attach_file');
         const params = { ...b, mode, employee: b.employee || b.employeeId || b.employeeName, chain: b.chain || b.chainId, manager: b.manager || b.managerId, input: b.input ?? b.text ?? b.prompt };
         if (mode === 'manager') params.goal = b.goal || params.input;
         if (mode === 'workflow' && !params.chain) throw httpErr(400, 'chain (id or name) required');
@@ -2079,7 +2249,9 @@ const server = http.createServer(async (req, res) => {
       if (M === 'GET') return send(res, 200, { files: sessionMeta() });
       if (M === 'POST') { const b = await readBody(req); // projectId: the project the upload started in (a switch mid-upload must not move it)
         const P = b.projectId ? findProj(b.projectId) : cur(); if (!P) throw httpErr(404, 'Project not found');
-        const Q = proj(P.id); addSessionFile(b.id, Q); return send(res, 200, { projectId: Q.id, files: sessionMeta(Q) }); }
+        const Q = proj(P.id);
+        if (b.filename !== undefined) { const file = putSessionText(Q, b); return send(res, 200, { projectId: Q.id, file, files: sessionMeta(Q) }); }
+        addSessionFile(b.id, Q); return send(res, 200, { projectId: Q.id, files: sessionMeta(Q) }); }
       if (M === 'DELETE') { cur().sessionFiles = []; sessionChanged(); return send(res, 200, { files: [] }); }
     }
     { const sm = p.match(/^\/api\/session-files\/([\w-]+)$/);
@@ -2095,6 +2267,17 @@ const server = http.createServer(async (req, res) => {
       if (M === 'DELETE') { const P = cur(); P.history = P.history.filter(r => active.has(r.id)); saveHistory(); P.sessionFiles = []; sessionChanged(P); broadcast('history.cleared', { projectId: P.id }); return send(res, 200, { ok: true }); }
     }
     // ---- Notion cache (Settings + the "save?" button in the chat) ----
+    if (M === 'GET' && p === '/api/notion/projects') return send(res, 200, await notionProjects({ force: url.searchParams.get('refresh') === '1' }));
+    if (M === 'POST' && p === '/api/notion/attach') { // pull Notion -> <project>/notion-context.json (active chat files)
+      const b = await readBody(req);
+      const P = b.projectId ? findProj(b.projectId) : projReg.list.find(x => x.id === projReg.active); if (!P) throw httpErr(404, 'Project not found');
+      const name = String(b.name || '').trim().slice(0, 120);
+      const r = await notionPull(name, b.notionId ? String(b.notionId).slice(0, 200) : '');
+      const file = putSessionText(proj(P.id), { filename: b.filename || 'notion-context.json', replace: b.replace !== false,
+        content: { source: r.source, name: name || undefined, fetchedAt: new Date().toISOString(), data: r.data } });
+      log(`notion attach -> ${P.name}/${file.name} (${r.source}, ${file.chars} chars)`);
+      return send(res, 200, { projectId: P.id, source: r.source, file, files: sessionMeta(proj(P.id)) });
+    }
     if (p === '/api/notion-cache' && M === 'GET') return send(res, 200, { items: listNotionCache(), repoFile: path.relative(ROOT, REPO_NOTION_FILE) });
     if (M === 'POST' && (p === '/api/notion-cache/save' || p === '/api/notion-cache/sync')) {
       const name = String((await readBody(req)).name || '').trim(); if (!name) throw httpErr(400, 'name required');

@@ -519,6 +519,36 @@ button,input,select,textarea{border-radius:var(--r-sm)}
 .msg .pq .pqb{border-radius:0}
 .tag,.msg .mh .mt,.msg .mh .tag.lb,.ep .mth,.att .ak,.ahead .cnt,.md code,.step .ct,.pv-models span{border-radius:var(--r-xs)}
 .cb pre,.cb code,.md .cb code{border-radius:0}
+.nselbtn{flex:0 0 auto;display:flex;align-items:center;gap:6px;max-width:170px;padding:6px 8px;background:transparent;border:1px solid var(--line);color:var(--mu);font-size:12px;border-radius:0!important;cursor:pointer}
+.nselbtn:hover,.nselbtn.open{border-color:#facc15;color:var(--tx2)}.nselbtn.open .ncar,.nselbtn:hover .nlogo{color:#facc15}
+.nselbtn .nlogo{font:700 11px/1 ui-monospace,monospace;border:1px solid currentColor;padding:2px 3px;border-radius:0}
+.nselbtn .ncur{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nselbtn .ncur:empty{display:none}.nselbtn .ncar{font-size:10px}
+.nselbtn:disabled,.nselbtn.busy{opacity:.55;cursor:wait}
+.nsel-pop{position:fixed;z-index:60;width:300px;max-width:calc(100vw - 12px);background:var(--p1);border:1px solid var(--line2);border-top:1px solid #facc15;box-shadow:0 10px 30px rgba(0,0,0,.55);border-radius:0;display:flex;flex-direction:column;font-size:13px}
+.nsel-pop *{border-radius:0!important}
+.nsel-top{display:flex;border-bottom:1px solid var(--line)}
+.nsel-top input{flex:1;min-width:0;background:var(--p3);border:0;color:var(--tx);padding:8px 10px;font-size:13px;outline:none}
+.nsel-top input:focus{box-shadow:inset 0 -1px 0 #facc15}
+.nsel-rf{background:transparent;border:0;border-inline-start:1px solid var(--line);color:var(--mu);padding:0 10px;cursor:pointer}.nsel-rf:hover{color:#facc15}
+.nsel-list{max-height:280px;overflow-y:auto;padding:3px 0}
+.nsel-it{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;color:var(--tx);border-inline-start:2px solid transparent}
+.nsel-it.hi{background:var(--hov);border-inline-start-color:#facc15}.nsel-it.sel .nn{color:#facc15}
+.nsel-it.all{border-bottom:1px solid var(--line);color:var(--mu)}
+.nsel-it .nn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nsel-it .ns{flex:0 0 auto;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);border:1px solid var(--line2);padding:1px 5px}
+.nsel-pop.nc{width:360px;border-top-color:#facc15}
+.nsel-nc{padding:12px;display:flex;flex-direction:column;gap:9px}
+.nsel-nc .nct{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:#facc15}
+.nsel-nc .ncd{margin:0;font-size:12px;color:var(--mu);line-height:1.5}.nsel-nc .ncd.dim{font-size:11px;color:var(--mu2)}
+.nsel-nc .nco{border:1px solid var(--line);border-inline-start:2px solid var(--line2);background:var(--p3);padding:7px 9px}
+.nsel-nc .ncl{font-size:11px;color:var(--tx2);margin-bottom:5px}
+.nsel-nc .ncv{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.nsel-nc code{font:11px ui-monospace,monospace;color:#facc15;background:var(--bg);border:1px solid var(--line2);padding:1px 5px}
+.nsel-nc .ncj{font-size:10px;color:var(--mu)}
+.nsel-nc .nca{display:flex;gap:6px}.nsel-nc .nca button{flex:1;padding:6px 8px;font-size:12px;cursor:pointer;background:transparent;border:1px solid var(--line2);color:var(--tx)}
+.nsel-nc .nca button:hover{border-color:#facc15;color:#facc15}.nsel-nc .nca button.pri{border-color:#facc15;color:#facc15}.nsel-nc .nca button.pri:hover{background:#facc15;color:#111}
+.nsel-msg{padding:10px;color:var(--mu);font-size:12px}.nsel-msg.err{color:var(--err)}
+.nsel-foot{border-top:1px solid var(--line);padding:5px 10px;font-size:10.5px;color:var(--mu2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .proj{border-radius:var(--r)}.proj button,.proj select,.proj .pl{border-radius:0}
 nav button,.modes button,.modes button:last-child,.snav button{border-radius:0}
 .dot{border-radius:50%}
@@ -664,6 +694,7 @@ button{padding:7px 13px}button.sm{padding:4px 10px}
         <div class="row"><div class="auto" style="width:240px"><select id="sEmp"></select></div>
           <div><textarea id="sInput" data-i18n-ph="ph_task" style="min-height:44px"></textarea></div>
           <button class="attbtn" id="sAttBtn" data-i18n-title="attach_title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.3-4.3l-5 5a4.4 4.4 0 0 0 6.2 6.2l4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg></button>
+          <button class="nselbtn" id="sNotionBtn" data-i18n-title="notion_attach_title" aria-haspopup="listbox" aria-expanded="false"><span class="nlogo">N</span><span class="ncur"></span><span class="ncar">▾</span></button>
           <button class="pri auto" id="sRun" data-i18n="run"></button></div>
       </div>
 
@@ -680,6 +711,7 @@ button{padding:7px 13px}button.sm{padding:4px 10px}
           <button class="auto sm" id="addStep" data-i18n="add_step"></button>
           <textarea id="wInput" data-i18n-ph="ph_wf_input" style="min-height:38px"></textarea>
           <button class="attbtn" id="wAttBtn" data-i18n-title="attach_title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.3-4.3l-5 5a4.4 4.4 0 0 0 6.2 6.2l4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg></button>
+          <button class="nselbtn" id="wNotionBtn" data-i18n-title="notion_attach_title" aria-haspopup="listbox" aria-expanded="false"><span class="nlogo">N</span><span class="ncur"></span><span class="ncar">▾</span></button>
           <button class="pri auto" id="wRun" data-i18n="run_chain"></button>
         </div>
 
@@ -939,7 +971,13 @@ fa: {
   online:'● متصل', offline:'○ قطع', models_found:'{n} مدل پیدا شد: {list}', hook_res:'نتیجه: {r}', committing:'در حال ثبت…',
   api_intro:'n8n یا هر سیستم دیگری در شبکه می‌تواند با این آدرس‌ها تیم را اجرا کند. همهٔ درخواست‌ها هدر امنیتی می‌خواهند.',
   api_key:'کلید دسترسی (LOCAL_API_KEY)', api_header:'هدر امنیتی', api_endpoints:'آدرس‌ها', api_samples:'نمونه JSON برای نود HTTP Request (Body → JSON)',
-  api_ex_emp:'۱) اجرای یک کارمند خاص', api_ex_wf:'۲) اجرای زنجیرهٔ ذخیره‌شده', api_ex_mgr:'۳) سپردن هدف به مدیر', api_ex_deb:'۴) گفتگو (اختیاری)',
+  api_ex_emp:'۱) اجرای یک کارمند خاص', api_ex_wf:'۲) اجرای زنجیرهٔ ذخیره‌شده', api_ex_mgr:'۳) سپردن هدف به مدیر', api_ex_deb:'۴) گفتگو (اختیاری)', api_ex_att:'۵) افزودن فایل به فایل‌های فعال چت یک پروژه (بدون مصرف توکن)',
+  api_ex_att_d:'مثلاً JSON پروژه از Notion. content می‌تواند متن یا آبجکت JSON باشد؛ با replace:true فایل هم‌نام جایگزین می‌شود. از آن به بعد همراه هر پیام پنل و هر درخواست /v1/chat/completions همان پروژه فرستاده می‌شود.',
+  notion_attach_title:'دریافت داده از Notion (n8n یا API نوشن) و ذخیره به‌صورت notion-context.json در فایل‌های فعال چت این پروژه',
+  notion_pulling:'در حال دریافت از Notion…', notion_loading:'در حال بارگذاری Notion…', notion_search:'جستجوی پروژه‌های Notion…', notion_all:'همه / کل فضای کاری',
+  notion_none:'پروژه‌ای پیدا نشد', notion_nc_title:'Notion وصل نیست', notion_nc_desc:'برای فهرست و پیوست پروژه‌های Notion یکی از این دو راه را در .env تنظیم کنید:',
+  notion_nc_n8n:'۱) وب‌هوک n8n', notion_nc_api:'۲) API مستقیم Notion', notion_nc_or:'یا', notion_nc_alt:'یا بدون تنظیم: این workflow را در n8n وارد کنید تا notion-context.json را با action:"attach_file" مستقیم به این پروژه بفرستد.',
+  notion_copy_wf:'کپی JSON ورک‌فلو n8n', notion_copy_sample:'کپی JSON نمونه', notion_nc_restart:'پس از ویرایش .env سرویس را ری‌استارت کنید: systemctl --user restart ai-team', notion_refresh:'بارگذاری دوباره فهرست', notion_src:'{n} پروژه · منبع: {src}', notion_attached:'«{name}» از Notion ({src}) به فایل‌های فعال چت اضافه شد.', 
   api_wait:'نکته: با "wait": true (پیش‌فرض) پاسخ بعد از اتمام کار برمی‌گردد (Timeout نود HTTP را بالا ببرید، مثلاً 600000ms). با "wait": false فوراً runId برمی‌گردد و نتیجه به Webhook خروجی POST می‌شود.',
   api_outbound:'Webhook خروجی', api_out_hint:'بعد از اتمام هر اجرا (event: run.completed) و هر به‌روزرسانی حافظه (event: memory.updated) یک POST با JSON به این آدرس ارسال می‌شود:',
   imp_hint:'یک آبجکت JSON با name و آرایهٔ steps (هر قدم: employeeName و instruction) را اینجا Paste کن. اگر زنجیره‌ای با همین اسم باشد، جایگزین می‌شود.',
@@ -977,7 +1015,13 @@ en: {
   online:'● online', offline:'○ offline', models_found:'{n} models: {list}', hook_res:'Result: {r}', committing:'Saving…',
   api_intro:'n8n or any system on your LAN can drive the team with these endpoints. Every request needs the security header.',
   api_key:'Access key (LOCAL_API_KEY)', api_header:'Security header', api_endpoints:'Endpoints', api_samples:'Sample JSON bodies for the HTTP Request node (Body → JSON)',
-  api_ex_emp:'1) Run one employee', api_ex_wf:'2) Run a saved workflow', api_ex_mgr:'3) Give a goal to a manager', api_ex_deb:'4) Debate (optional)',
+  api_ex_emp:'1) Run one employee', api_ex_wf:'2) Run a saved workflow', api_ex_mgr:'3) Give a goal to a manager', api_ex_deb:'4) Debate (optional)', api_ex_att:'5) Attach a file to a project\'s active chat files (no LLM tokens)',
+  api_ex_att_d:'E.g. a Notion project JSON. content may be a string or a JSON object; replace:true overwrites a file of the same name. From then on it rides along with every panel message and every /v1/chat/completions request for that project.',
+  notion_attach_title:'Pull Notion data (n8n webhook or Notion API) and save it as notion-context.json in this project\'s active chat files',
+  notion_pulling:'Pulling from Notion…', notion_loading:'Loading Notion…', notion_search:'Search Notion projects…', notion_all:'All / Full Workspace',
+  notion_none:'No matching projects', notion_nc_title:'Notion is not connected', notion_nc_desc:'To list and attach Notion projects, set one of these in .env:',
+  notion_nc_n8n:'1) n8n webhook', notion_nc_api:'2) Direct Notion API', notion_nc_or:'or', notion_nc_alt:'Or skip .env: import this workflow into n8n; it pushes notion-context.json straight into this project with action:"attach_file".',
+  notion_copy_wf:'Copy n8n Workflow JSON', notion_copy_sample:'Copy Sample JSON', notion_nc_restart:'After editing .env, restart the service: systemctl --user restart ai-team', notion_refresh:'Reload the list', notion_src:'{n} projects · source: {src}', notion_attached:'"{name}" from Notion ({src}) added to the active chat files.', 
   api_wait:'Note: with "wait": true (default) the response returns when the work is done (raise the HTTP node timeout, e.g. 600000 ms). With "wait": false you get a runId immediately and the result is POSTed to the outbound webhook.',
   api_outbound:'Outbound webhook', api_out_hint:'After each run (event: run.completed) and each memory update (event: memory.updated) a JSON POST is sent to:',
   imp_hint:'Paste a JSON object with "name" and a "steps" array (each step: employeeName and instruction). A chain with the same name is replaced.',
@@ -1313,6 +1357,7 @@ function renderAtt() {
   const box = $('#actFiles'); box.textContent = '';
   const list = [...((S && S.sessionFiles) || []), ...uploading];
   $('#actBar').classList.toggle('on', list.length > 0);
+  try { nselPaint(); } catch {} // Notion picker label follows the open project
   for (const f of list) {
     const chip = el('span', 'att' + (f.busy ? ' busy' : '') + (f.truncated ? ' warn' : ''));
     const nm = el('span', 'an', f.name); nm.title = f.name;
@@ -1347,6 +1392,144 @@ for (const k of ['s', 'w']) {
   zone.addEventListener('dragleave', (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('drag'); });
   zone.addEventListener('drop', (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); zone.classList.remove('drag'); addFiles([...e.dataTransfer.files]); });
 }
+// ---- Notion picker: lists Notion projects (GET /api/notion/projects); a click pulls one into notion-context.json
+// (POST /api/notion/attach) of the open project. The choice is remembered per project (browser only).
+const NSEL_ALL = { id: '', name: '' }; // "All / Full Workspace"
+const nselKey = () => 'notionSel:' + curPid();
+const nselGet = () => { try { return JSON.parse(localStorage.getItem(nselKey()) || 'null'); } catch { return null; } };
+function nselPaint() { const c = nselGet(); for (const k of ['s', 'w']) { const v = $('#' + k + 'NotionBtn .ncur'); if (v) v.textContent = c ? (c.name || t('notion_all')) : ''; } }
+let nsel = null; // { pop, btn, items, hi }
+function nselClose() { if (!nsel) return; nsel.pop.remove(); nsel.btn.classList.remove('open'); nsel.btn.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('mousedown', nsel.out, true); document.removeEventListener('keydown', nsel.key, true); window.removeEventListener('resize', nselClose); nsel = null; }
+function nselPlace() { if (!nsel) return; const r = nsel.btn.getBoundingClientRect(), p = nsel.pop, h = p.offsetHeight, w = p.offsetWidth;
+  const below = innerHeight - r.bottom, up = below < h + 8 && r.top > below;
+  p.style.top = Math.max(6, up ? r.top - h - 4 : r.bottom + 4) + 'px';
+  p.style.left = Math.min(Math.max(6, (document.dir === 'rtl' ? r.right - w : r.left)), innerWidth - w - 6) + 'px'; }
+async function nselOpen(btn, refresh = false) {
+  if (nsel && nsel.btn === btn && !refresh) return nselClose();
+  nselClose();
+  const pop = el('div', 'nsel-pop'); pop.setAttribute('role', 'listbox');
+  const q = el('input'); q.type = 'text'; q.placeholder = t('notion_search'); q.setAttribute('aria-label', t('notion_search'));
+  const rf = el('button', 'nsel-rf', '↻'); rf.title = t('notion_refresh'); rf.onclick = () => nselOpen(btn, true);
+  const top = el('div', 'nsel-top'); top.append(q, rf);
+  const list = el('div', 'nsel-list'), foot = el('div', 'nsel-foot');
+  list.append(el('div', 'nsel-msg', t('notion_loading')));
+  pop.append(top, list, foot); document.body.append(pop);
+  nsel = { pop, btn, items: [], hi: 0, out: (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) nselClose(); },
+    key: (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); nselClose(); btn.focus(); } } };
+  btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('mousedown', nsel.out, true); document.addEventListener('keydown', nsel.key, true); window.addEventListener('resize', nselClose);
+  nselPlace(); q.focus();
+  const me = nsel; let data;
+  try { data = await api('/api/notion/projects' + (refresh ? '?refresh=1' : '')); }
+  catch (e) { if (nsel !== me) return; list.textContent = ''; list.append(el('div', 'nsel-msg err', e.message)); nselPlace(); return; }
+  if (nsel !== me) return; // closed / reopened meanwhile
+  if (data.configured === false) { top.remove(); pop.classList.add('nc'); list.replaceWith(nselNotice(data.missing || {})); foot.textContent = ''; foot.remove(); nselPlace(); return; }
+  const cur = nselGet();
+  const all = [NSEL_ALL, ...(data.projects || [])];
+  const paint = () => {
+    const f = q.value.trim().toLowerCase(); list.textContent = '';
+    me.items = all.filter(x => !f || (x.name || t('notion_all')).toLowerCase().includes(f) || String(x.status || '').toLowerCase().includes(f));
+    if (!me.items.length) list.append(el('div', 'nsel-msg', t('notion_none')));
+    me.hi = Math.min(me.hi, Math.max(0, me.items.length - 1));
+    me.items.forEach((x, i) => {
+      const it = el('div', 'nsel-it' + (i === me.hi ? ' hi' : '') + (cur && cur.name === x.name ? ' sel' : '') + (x === NSEL_ALL ? ' all' : ''));
+      it.setAttribute('role', 'option'); it.append(el('span', 'nn', x.name || t('notion_all')));
+      if (x.status) it.append(el('span', 'ns', x.status));
+      it.onmouseenter = () => { me.hi = i; list.querySelectorAll('.nsel-it').forEach((n, j) => n.classList.toggle('hi', j === i)); };
+      it.onclick = () => nselPick(x); list.append(it);
+    });
+  };
+  q.oninput = () => { me.hi = 0; paint(); };
+  q.onkeydown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); me.hi = (me.hi + (e.key === 'ArrowDown' ? 1 : -1) + me.items.length) % Math.max(1, me.items.length); paint();
+      const h = list.querySelector('.hi'); if (h) h.scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter' && me.items[me.hi]) { e.preventDefault(); nselPick(me.items[me.hi]); }
+  };
+  foot.textContent = tf('notion_src', { n: (data.projects || []).length, src: data.source }) + (data.note ? ' — ' + data.note : '');
+  foot.title = data.note || '';
+  paint(); nselPlace();
+}
+// not configured: which .env names are missing + a ready-to-import n8n workflow and a starter notion-context.json
+function nselNotice(miss) {
+  const box = el('div', 'nsel-nc');
+  box.append(el('div', 'nct', t('notion_nc_title')), el('p', 'ncd', t('notion_nc_desc')));
+  const opt = (label, names, joiner) => { const o = el('div', 'nco'); o.append(el('div', 'ncl', label));
+    const v = el('div', 'ncv'); names.forEach((n, i) => { if (i) v.append(el('span', 'ncj', joiner(i))); v.append(el('code', null, n)); }); o.append(v); return o; };
+  box.append(opt(t('notion_nc_n8n'), miss.n8n && miss.n8n.length ? miss.n8n : ['NOTION_PULL_URL', 'NOTION_PROJECT_URL'], () => t('notion_nc_or')),
+    opt(t('notion_nc_api'), miss.direct && miss.direct.length ? miss.direct : ['NOTION_TOKEN', 'NOTION_DATABASE_ID', 'NOTION_PAGE_ID'], (i) => i === 1 && (miss.direct || []).includes('NOTION_TOKEN') ? '+' : t('notion_nc_or')));
+  box.append(el('p', 'ncd', t('notion_nc_alt')));
+  const acts = el('div', 'nca'), wf = el('button', 'pri', t('notion_copy_wf')), sm = el('button', null, t('notion_copy_sample'));
+  wf.onclick = () => copyText(JSON.stringify(notionN8nWorkflow(), null, 2)); sm.onclick = () => copyText(JSON.stringify(notionSample(), null, 2));
+  acts.append(wf, sm); box.append(acts, el('p', 'ncd dim', t('notion_nc_restart')));
+  return box;
+}
+// n8n: Manual / hourly trigger -> Notion database query (Notion credential) -> compact rows -> POST attach_file to this panel
+function notionN8nWorkflow() {
+  const B = S.baseUrl || 'http://127.0.0.1:3131', K = S.newApiKey || 'YOUR_LOCAL_API_KEY', proj = (S.projects.list.find(p => p.id === curPid()) || {}).name || 'Default';
+  const code = [
+    '// Notion database query -> compact rows (far fewer tokens than the raw API shape)',
+    "const text = (rt) => (rt || []).map(t => t.plain_text || '').join('');",
+    'const val = (p) => { if (!p) return null; switch (p.type) {',
+    "  case 'title': case 'rich_text': return text(p[p.type]);",
+    "  case 'select': case 'status': return p[p.type] ? p[p.type].name : null;",
+    "  case 'multi_select': return p.multi_select.map(x => x.name);",
+    "  case 'date': return p.date ? p.date.start : null;",
+    "  case 'people': return p.people.map(x => x.name || x.id);",
+    "  case 'relation': return p.relation.map(x => x.id);",
+    "  case 'formula': return p.formula ? p.formula[p.formula.type] : null;",
+    '  default: return p[p.type] ?? null; } };',
+    'const rows = $input.all().flatMap(i => i.json.results || []).map(pg => {',
+    "  const t = Object.values(pg.properties || {}).find(v => v.type === 'title');",
+    "  return { id: pg.id, url: pg.url, title: t ? text(t.title) : '', lastEdited: pg.last_edited_time,",
+    '    properties: Object.fromEntries(Object.entries(pg.properties || {}).map(([k, v]) => [k, val(v)])) };',
+    '});',
+    "return [{ json: { content: { source: 'n8n', fetchedAt: new Date().toISOString(), data: { rows } } } }];",
+  ].join('\n');
+  const hdr = (list) => ({ parameters: list.map(([name, value]) => ({ name, value })) });
+  return {
+    name: 'CrewProxy: Notion -> notion-context.json',
+    nodes: [
+      { parameters: {}, id: 'a1f0c1e2-0001-4c00-9000-000000000001', name: 'Manual Trigger', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 0] },
+      { parameters: { rule: { interval: [{ field: 'hours', hoursInterval: 1 }] } }, id: 'a1f0c1e2-0002-4c00-9000-000000000002', name: 'Every Hour', type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.2, position: [0, 200] },
+      { parameters: { method: 'POST', url: 'https://api.notion.com/v1/databases/YOUR_NOTION_DATABASE_ID/query', authentication: 'predefinedCredentialType', nodeCredentialType: 'notionApi',
+          sendHeaders: true, headerParameters: hdr([['Notion-Version', '2022-06-28']]), sendBody: true, specifyBody: 'json', jsonBody: '{ "page_size": 100 }', options: {} },
+        id: 'a1f0c1e2-0003-4c00-9000-000000000003', name: 'Query Notion Database', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [240, 100] },
+      { parameters: { jsCode: code }, id: 'a1f0c1e2-0004-4c00-9000-000000000004', name: 'Compact Rows', type: 'n8n-nodes-base.code', typeVersion: 2, position: [480, 100] },
+      { parameters: { method: 'POST', url: B + '/api/n8n/trigger', sendHeaders: true, headerParameters: hdr([['X-API-Key', K]]), sendBody: true, specifyBody: 'json',
+          jsonBody: `={{ JSON.stringify({ action: 'attach_file', project: ${JSON.stringify(proj)}, filename: 'notion-context.json', content: $json.content, replace: true }) }}`, options: {} },
+        id: 'a1f0c1e2-0005-4c00-9000-000000000005', name: 'Attach to CrewProxy', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [720, 100] },
+    ],
+    connections: {
+      'Manual Trigger': { main: [[{ node: 'Query Notion Database', type: 'main', index: 0 }]] },
+      'Every Hour': { main: [[{ node: 'Query Notion Database', type: 'main', index: 0 }]] },
+      'Query Notion Database': { main: [[{ node: 'Compact Rows', type: 'main', index: 0 }]] },
+      'Compact Rows': { main: [[{ node: 'Attach to CrewProxy', type: 'main', index: 0 }]] },
+    },
+    settings: { executionOrder: 'v1' }, pinData: {},
+  };
+}
+// starter notion-context.json (same envelope the panel writes: source / name / fetchedAt / data)
+const notionSample = () => ({
+  source: 'manual', name: 'My Project', fetchedAt: new Date().toISOString(),
+  data: {
+    page: { id: '', url: 'https://www.notion.so/...', title: 'My Project', status: 'In progress', lastEdited: '',
+      properties: { Owner: 'Name', Priority: 'High', Due: '2026-01-31', Tags: ['backend', 'ui'] } },
+    summary: 'One paragraph: what the project is and where it stands.',
+    tasks: [{ title: 'First task', status: 'Todo', owner: '', due: '' }, { title: 'Second task', status: 'Done', owner: '', due: '' }],
+    decisions: [{ date: '', decision: 'What was decided and why' }],
+    openQuestions: ['Anything still undecided'],
+    links: [{ title: 'Repo', url: '' }],
+  },
+});
+async function nselPick(x) {
+  const pid = curPid(); localStorage.setItem(nselKey(), JSON.stringify({ id: x.id, name: x.name })); nselPaint(); nselClose();
+  const bs = ['#sNotionBtn', '#wNotionBtn'].map(q => $(q)); bs.forEach(b => { b.disabled = true; b.classList.add('busy'); }); toast(t('notion_pulling'));
+  try { const r = await api('/api/notion/attach', { method: 'POST', body: { projectId: pid, name: x.name, notionId: x.id && x.id !== x.name ? x.id : undefined } });
+    if (inProj(r.projectId)) { S.sessionFiles = r.files; renderAtt(); } toast(tf('notion_attached', { name: x.name || t('notion_all'), src: r.source })); }
+  catch (e) { toast(e.message); } finally { bs.forEach(b => { b.disabled = false; b.classList.remove('busy'); }); }
+}
+for (const k of ['s', 'w']) $('#' + k + 'NotionBtn').onclick = (e) => nselOpen(e.currentTarget);
 $('#filePick').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
 window.addEventListener('dragover', (e) => e.preventDefault()); window.addEventListener('drop', (e) => e.preventDefault()); // never navigate to a dropped file
 const hasFiles = () => ((S && S.sessionFiles) || []).length > 0;
@@ -1883,6 +2066,8 @@ function renderApi() {
   card(g2, t('api_ex_wf'), pre(JSON.stringify({ action:'workflow', chain: c0.name, input:'{{ $json.text }}', wait:true }, null, 2)));
   card(g2, t('api_ex_mgr'), pre(JSON.stringify({ action:'manager', manager: mg ? mg.name : 'MANAGER_NAME_OR_ID', goal:'Draft a three-step plan to speed up the landing page', maxSteps:6, wait:false }, null, 2)));
   card(g2, t('api_ex_deb'), pre(JSON.stringify({ action:'debate', a: e0 ? e0.name : 'A', b: (S.employees[1]||e0||{}).name || 'B', roleA:'Pro', roleB:'Con', topic:'Should we split the API into microservices?', rounds:3, judge: e0 ? e0.name : 'JUDGE' }, null, 2)));
+
+  card(g2, t('api_ex_att'), t('api_ex_att_d'), pre(JSON.stringify({ action:'attach_file', project:'Default', filename:'notion-context.json', content:{ project:'{{ $json.name }}', status:'{{ $json.status }}', tasks:[] }, replace:true }, null, 2)));
 
   const g3 = section(t('api_sec_ref'), t('api_sec_ref_d'));
   card(g3, t('api_curl'), pre(`curl -s -H "X-API-Key: ${K}" ${B}/api/n8n/status\n\ncurl -s -X POST ${B}/api/n8n/trigger \\\n  -H "X-API-Key: ${K}" -H "Content-Type: application/json" \\\n  -d '{"action":"employee","employee":"${e0 ? e0.name : 'NAME'}","input":"Say hello"}'`));
