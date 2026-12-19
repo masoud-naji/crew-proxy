@@ -104,6 +104,7 @@ All settings are optional; see [`.env.example`](.env.example) for the full, comm
 | `CORS_ORIGINS` | - | Extra browser origins allowed to call the API |
 | `DATA_DIR` | `./data` | Everything the app writes |
 | `AGENT_WORKDIR` | `DATA_DIR/workspace` | Folder the agent CLIs work in |
+| `CLIENT_ISOLATED_DIR` | `<tmp>/crewproxy-isolated-<id>` | Empty folder agent CLIs use when the run's files are on the editor's machine |
 | `DEFAULT_LANG` | `en` | First-run UI language (`en` / `fa`) |
 | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | First-run default Ollama / OpenAI-compatible server |
 | `NVIDIA_API_KEY` | - | Default key for NVIDIA NIM employees (comma-separate several keys) |
@@ -134,14 +135,79 @@ Each preset defines the base URL, the auth style (`Authorization: Bearer`, a hea
 
 An employee of type **Provider (API)** chooses a provider and one of its models from a dropdown. The older employee types (Claude / Codex / Gemini CLI, *Ollama / OpenAI-compatible* with a Base URL and keys) keep working unchanged.
 
-Adding a provider in code: a new entry in `lib/providers/catalog.js` (if an existing adapter fits), or a new adapter file with `listModels`, `chat`, `ping` (and optionally `toolCall`) registered in `ADAPTERS` in `lib/providers/index.js`.
+**Refresh models** (next to the model dropdown) asks the provider for its current list; otherwise the list comes from a cache (`DATA_DIR/model-cache.json`, 6 hours by default, `MODEL_CACHE_TTL_MIN`; local servers 30 seconds). It works for Provider (API), *Ollama / OpenAI-compatible*, and for Gemini CLI / Image Generator employees that have Gemini API keys. Claude Code, Codex and a Gemini CLI login without a key have no model list to ask for, so they keep their built-in entries. Your saved model and *Custom* are never changed by a refresh.
+
+With several API keys every key is asked, and the panel keeps two things apart:
+
+- **Listed** - the key's model list contains the model. This does not prove that the key may run it.
+- **Verified to run** (✓) / **refused** (✕) - a real request with that key worked or was refused. This is learned from normal runs (not from agent CLIs, which can switch models on their own) or from **Verify access**, which sends one tiny request per key and uses a few tokens. A rate limit or an outage changes nothing. It is not offered for the Image Generator, where a test would bill an image.
+
+The cache file holds model names and one-way fingerprints, never keys.
+
+Adding a provider in code: a new entry in `lib/providers/catalog.js` (if an existing adapter fits), or a new adapter file with `listModels`, `chat`, `ping` (and optionally `toolCall`, and `verify` when `ping` does not really run the model) registered in `ADAPTERS` in `lib/providers/index.js`.
 
 **Fallback:** when an employee fails (rate limit / quota, outage, stall, empty or cut-off answer) the same step is retried with a backup:
 1. the employee's own order (employee dialog -> *Backups*: custom order or *none*),
 2. otherwise *Settings -> Global fallback order*,
-3. otherwise the automatic order by type (Gemini -> Claude -> Codex -> API models; API models -> Codex -> Claude).
+3. otherwise, only when *Settings -> Automatic fallback* is on (off by default): the other employees of the same kind
+   (agent CLI for an agent CLI, API model for an API model) in the panel's order,
+4. otherwise no backup: the error is shown.
+
+Client-tool steps follow the same plan. In *Settings -> Routing* you choose the workflow Continue uses when a request names
+no chain, the Continue manager, its delegation rules and step limit, the **tool executor** (the employee that applies a
+manager answer with the editor's tools) and the maximum number of tool rounds per step. Nothing there is chosen for you:
+an unset field makes the request fail with a clear message.
+
+**Auxiliary requests.** Editors also send small helper requests on the same model (automatic chat titles, summaries).
+*Settings -> Routing -> Auxiliary requests* recognises them by request shape (no `tools` and `max_tokens` at most N) or by
+your own regular expressions on the latest user message. A match gets one direct answer from the chosen employee and never
+starts a workflow or the manager (no Notion, repo structure, memory or chat files). With no employee chosen, a matching
+request is refused with HTTP 409 instead of running. Off by default (`maxTokens: 0`, no patterns). The header
+`X-Crew-Route: auxiliary` or `team` overrides the rules.
+
+**Client-workspace runs.** When the files are on the editor's machine, agent CLIs (and every client-tool turn) work in an
+empty folder outside every repository (`CLIENT_ISOLATED_DIR`, default under the system temp folder), so this server's own
+`CLAUDE.md` / `AGENTS.md` / git status never reach that run. The folder must be owned by the server's user and closed to
+others. CLIs that require folder trust (Gemini CLI) are trusted for that folder only, per call, and only while it holds no
+workspace configuration (`.gemini`, `.env`, instruction files, `.git`); every other folder keeps the CLI's own trust check, and
+a `GEMINI_CLI_TRUST_WORKSPACE` set on the server is not passed on. Approval modes are unchanged. Each run's report records the workflow it executed, every step's
+effective configuration, its capabilities, the recorded tool calls (arguments and the start of the real results) and the
+request the client sent. The step after a step gets the engine's evidence for that step's output.
 
 Local models (local Ollama, LM Studio, vLLM, llama.cpp) are skipped unless *Allow fallback to local models* is on. `GET /api/employees/<id>/fallback` shows the order that applies right now.
+
+### Workflow JSON (export / import)
+
+*Export JSON* (next to *Import JSON* in the Workflow tab, or `GET /api/chains/<id>/export`) downloads the saved workflow;
+*Import JSON* (`POST /api/chains/import`) reads the same document back. A workflow with the same name is replaced.
+
+```json
+{ "schema": "crewproxy.workflow", "schemaVersion": 2, "name": "My flow",
+  "steps": [ { "employeeId": "emp_...", "employeeName": "Planner", "instruction": "Plan the task.",
+               "attachments": ["*.md"], "context": ["external"], "input": "request", "memory": true } ],
+  "employees": [ { "id": "emp_...", "name": "Planner", "type": "ollama", "model": "..." } ] }
+```
+
+Employees are matched by `employeeId` when it exists here, else by `employeeName` (or `employee`). The `employees` list
+is for reference: import never creates or changes employees. Older documents (`name` + `steps` with `employeeName` and
+`instruction`) still import. Values that cannot be kept are returned as `warnings`.
+
+Optional step settings (absent = the default):
+
+| Setting | Values | Default |
+|---|---|---|
+| `useClientTools` | `true` | not a `>_` tool step (none flagged: the last step) |
+| `input` | `full`, `request` | `full`: the whole original input; `request`: only the verbatim request |
+| `history` | `previous`, `all`, `none` | `previous`: the previous step's output |
+| `attachments` | `all`, `none`, `["name", "*.json"]` | text steps: all attached files; a `>_` tool step: none |
+| `context` | `all`, `none`, `["external"]`, `["structure"]` | text steps: both; a `>_` tool step: external |
+| `memory` | `true`, `false` | only the first step; the run's *Use memory* switch turns it off for every step |
+| `requires` | `["tools", "client_tools", "native_tool_calling", "agent_tools", "local_workspace"]` | none |
+| `onMissing` | `block`, `skip`, `continue` | `block` |
+| `maxToolRounds` | 1-200 | the global setting |
+
+Each selected file, document and earlier output is delivered whole. Files a step does not receive are listed by name and
+size in its prompt, and the run report records what every step received (`report.stages[].context`).
 
 ---
 

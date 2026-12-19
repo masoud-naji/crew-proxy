@@ -8,17 +8,25 @@ const path = require('path');
 const crypto = require('crypto');
 const structure = require('./lib/structure');
 const { execFile } = require('child_process');
-const { CONNECTORS, detectBins, runCli, STEP_TIMEOUT_MS, OLLAMA_STALL_MS: DEF_STALL, OLLAMA_MAX_MS: DEF_MAX, parseKeys, withKeys, ollamaBase, postNoTimeout, childEnv, keyCtx, outcomeOf } = require('./lib/connectors');
-const { adapterOf, connOf, catalog } = require('./lib/providers');
+const { CONNECTORS, detectBins, runCli, STEP_TIMEOUT_MS, OLLAMA_STALL_MS: DEF_STALL, OLLAMA_MAX_MS: DEF_MAX, parseKeys, withKeys, ollamaBase, postNoTimeout, childEnv, keyCtx, outcomeOf, redactKeys } = require('./lib/connectors');
+const { ADAPTERS, adapterOf, connOf, catalog } = require('./lib/providers');
 const { createKeyStore } = require('./lib/providers/store');
+const { createDiscovery, classify } = require('./lib/providers/discovery');
 const workspace = require('./lib/workspace');
 const imagegen = require('./lib/imagegen');
 const migrations = require('./lib/migrations');
 const templates = require('./lib/templates');
+const wf = require('./lib/workflow-engine');
 // Image Generator (Gemini): a panel-side employee type (Gemini API, not the CLI) - runs are handled by runImageStep.
 CONNECTORS['gemini-image'] = {
   type: 'gemini-image', label: 'Image Generator (Gemini)', defaultModel: 'gemini-2.5-flash-image',
   staticModels: () => imagegen.MODELS, async listModels() { return imagegen.MODELS; },
+  // no canVerify: a test request would render (and bill) an image - access is learned from real runs only
+  discovery({ apiKey }) {
+    const keys = parseKeys(apiKey || ENV.GEMINI_API_KEYS || ENV.GEMINI_API_KEY), ad = ADAPTERS.gemini;
+    return keys.length ? { adapter: ad, conn: ad.keyConn(), keys, models: imagegen.MODELS, canVerify: false,
+      listOpts: { methods: ['generateContent', 'predict'] }, filter: (m) => /image/i.test(m.value) } : null;
+  },
   async run() { throw new Error('Image Generator runs through runImageStep'); },
 };
 
@@ -38,6 +46,41 @@ const SESSION_FILES_FILE = path.join(DATA_DIR, 'session-files.json'); // active 
 const WORKDIR = path.resolve(expandHome(ENV.AGENT_WORKDIR || path.join(DATA_DIR, 'workspace')));
 for (const d of [DATA_DIR, OUTPUT_DIR, WORKDIR]) fs.mkdirSync(d, { recursive: true });
 const insideWorkdir = (d) => d === WORKDIR || d.startsWith(WORKDIR + path.sep);
+// Agent CLIs load instruction files (CLAUDE.md, AGENTS.md, GEMINI.md) and git status from their working folder and its
+// parents. Runs whose files are on the editor's machine, and every client-tool turn, use this empty folder outside
+// every repository instead of WORKDIR, so the server's own workspace never leaks into another workspace's run.
+// CLIENT_ISOLATED_DIR overrides it. Folders that would load instructions are reported at startup.
+const ISOLATED_DIR = path.resolve(expandHome(ENV.CLIENT_ISOLATED_DIR || path.join(os.tmpdir(), 'crewproxy-isolated-' + crypto.createHash('sha1').update(DATA_DIR).digest('hex').slice(0, 8))));
+const INSTRUCTION_FILES = ['CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md', 'GEMINI.md', '.git'];
+function instructionSources(dir) { // instruction files / repositories in dir and its parents (home-level user files excluded)
+  const found = []; const home = path.resolve(os.homedir());
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    if (d !== home) for (const f of INSTRUCTION_FILES) if (fs.existsSync(path.join(d, f))) found.push(path.join(d, f));
+    if (path.dirname(d) === d) break;
+  }
+  return found;
+}
+// The folder must be a real directory (not a symlink) owned by this user and closed to others: it may live in a shared
+// temp folder, and CLIs that ask for folder trust (Gemini) are told to trust it (isolatedTrust below).
+function isolatedDir() {
+  fs.mkdirSync(ISOLATED_DIR, { recursive: true, mode: 0o700 });
+  const st = fs.lstatSync(ISOLATED_DIR);
+  if (!st.isDirectory() || (typeof process.getuid === 'function' && st.uid !== process.getuid()))
+    throw new Error(`Isolated folder ${ISOLATED_DIR} is not a directory owned by this user; refusing to run there (set CLIENT_ISOLATED_DIR).`);
+  if (st.mode & 0o077) fs.chmodSync(ISOLATED_DIR, 0o700);
+  return ISOLATED_DIR;
+}
+// Workspace configuration a trusted CLI would load from its folder. The isolated folder is trusted only while it holds
+// none of these, so nothing an earlier run left there (an agent with write access, e.g. Codex workspace-write) is loaded.
+const WORKSPACE_CONFIG = ['.gemini', '.env', '.claude', '.codex', '.mcp.json', ...INSTRUCTION_FILES];
+// Trust for one CLI call: only when cwd IS the isolated folder and it is clean. Any other folder keeps the CLI's own
+// trust decision (trustedFolders.json etc.); trust is never granted globally.
+function isolatedTrust(cwd) {
+  if (!cwd || path.resolve(cwd) !== ISOLATED_DIR) return false;
+  const found = WORKSPACE_CONFIG.filter(f => fs.existsSync(path.join(ISOLATED_DIR, f)));
+  if (found.length) { log(`[isolation] ${ISOLATED_DIR} holds ${found.join(', ')} - not trusted for this call`); return false; }
+  return instructionSources(ISOLATED_DIR).length === 0;
+}
 workspace.assertAgentDir(WORKDIR); // never "/", the home folder itself or a system folder
 // Agents of a project work in its own folder: WORKDIR for the default project (and for every project when AGENT_WORKDIR
 // is set explicitly - then that one folder is the workspace), WORKDIR/projects/<id> otherwise.
@@ -76,7 +119,23 @@ const memoryHeader = (lang) => MEMORY_HEADERS[lang === 'fa' ? 'fa' : 'en'];
 const DEFAULT_SETTINGS = {
   // first-run defaults (Settings overrides them): DEFAULT_LANG, OLLAMA_BASE_URL, N8N_WEBHOOK_URL (empty = no outbound webhook)
   lang: ENV.DEFAULT_LANG === 'fa' ? 'fa' : 'en', ollamaUrl: ENV.OLLAMA_BASE_URL || 'http://localhost:11434/v1', webhookUrl: ENV.N8N_WEBHOOK_URL || '',
-  useMemory: true, autoMemory: true, localFallback: false, summarizer: { type: 'gemini', model: 'gemini-3.5-flash-lite' }, bins: {},
+  useMemory: true, autoMemory: true, localFallback: false, summarizer: { type: '', model: '' }, bins: {},
+  // routing (Settings -> Routing & Fallback / Continue). Nothing is chosen for the user: empty = not configured.
+  autoFallback: false,      // automatic backups when an employee has no own order and the global order is empty
+  toolExecutor: '',         // employee that turns a team answer into editor tool calls (Continue + tools, manager mode)
+  continueChain: '',        // Continue without a chain in the request: '' = the project's panel selection, a chain id, or 'manager'
+  continueManager: '',      // manager employee for Continue manager mode (CONTINUE_MANAGER in .env also works)
+  managerRules: '',         // delegation rules for that manager ('' = choose by role)
+  managerMaxSteps: 6,       // delegation steps for Continue manager mode
+  maxToolRounds: 20,        // tool-call rounds one client-tool step may request (a step can set its own)
+  // auxiliary client requests (e.g. an editor's automatic chat title / summary calls) recognised by request SHAPE or
+  // by user-configured patterns - nothing about a client or a prompt is built in. A match is answered by one direct
+  // call to the chosen employee, never by a workflow / manager run (no Notion, repo structure, memory or chat files).
+  //   maxTokens: requests WITHOUT tools whose max_tokens is at most this value (0 = off)
+  //   patterns:  regular expressions (case-insensitive) tested against the latest user message ([] = none)
+  //   employee:  who answers them; '' = not configured -> a matching request is refused (HTTP 409), not run
+  // Header X-Crew-Route (or body crew_route): "auxiliary" forces this route, "team" bypasses it.
+  auxRouting: { employee: '', maxTokens: 0, patterns: [] },
 };
 function readJson(f, def) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } }
 function writeJson(f, v) { const tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(v, null, 2), 'utf8'); fs.renameSync(tmp, f); }
@@ -103,6 +162,12 @@ state.firstRunCompleted = true;
 // Records live in state.json (no keys); keys are encrypted in DATA_DIR/provider-keys.json (lib/providers/store.js).
 if (!ENV.PROVIDER_KEY_SECRET) setVar('PROVIDER_KEY_SECRET', crypto.randomBytes(32).toString('hex'));
 const provKeys = createKeyStore(path.join(DATA_DIR, 'provider-keys.json'), ENV.PROVIDER_KEY_SECRET);
+// discovered models (Refresh models): cached per connection + key in DATA_DIR/model-cache.json, without keys
+const discovery = createDiscovery({ file: path.join(DATA_DIR, 'model-cache.json'), secret: ENV.PROVIDER_KEY_SECRET, ttlMs: num('MODEL_CACHE_TTL_MIN', 360) * 60e3 });
+async function discoverModels(c, ctx, refresh) {
+  const spec = c.discovery && c.discovery(ctx);
+  return spec ? discovery.discover(spec, { refresh }) : { models: c.staticModels(), discovery: { supported: false } };
+}
 const findProvider = (id) => state.providers.find(p => p.id === id) || null;
 // plain key only inside the server: stored key, else the preset's .env variable (e.g. NVIDIA_API_KEY)
 function resolveProvider(id, draft) {
@@ -154,10 +219,16 @@ async function testProvider(P) {
     return { status: 'ready', ms: Date.now() - t0, models: models.length, detail: `${models.length} model(s) @ ${host}` };
   } catch (e) {
     const msg = e.name === 'TimeoutError' ? 'timeout (no answer)' : (e.cause && e.cause.code) ? `${e.message} (${e.cause.code})` : e.message;
-    return { status: e.status === 429 || /\b429\b|rate.?limit|quota/i.test(msg) ? 'rate_limited' : 'error', ms: Date.now() - t0, detail: String(msg).slice(0, 300) };
+    return { status: e.status === 429 || /\b429\b|rate.?limit|quota/i.test(msg) ? 'rate_limited' : 'error', ms: Date.now() - t0, detail: redactKeys(msg, parseKeys(P.apiKey)).slice(0, 300) };
   }
 }
 // employee kinds
+// adapter facts (protocol, not preference): image generators produce no text; these connectors run agent CLIs with their own tools
+const NO_TEXT_TYPES = new Set(['gemini-image']), AGENT_CLI_TYPES = new Set(['claude', 'codex', 'gemini']);
+const textCapable = (e) => !!e && !NO_TEXT_TYPES.has(e.type);
+// per-employee capability overrides (employee -> caps: { native_tool_calling, agent_tools }); absent = detected
+const capOverride = (e, k) => (e && e.caps && typeof e.caps[k] === 'boolean' ? e.caps[k] : undefined);
+const isAgentCli = (e) => capOverride(e, 'agent_tools') ?? AGENT_CLI_TYPES.has(e.type);
 const isApiEmp = (e) => e.type === 'ollama' || e.type === 'provider';                       // model over HTTP (system prompt, stall timer)
 const isLocalEmp = (e) => (e.type === 'ollama' && !e.baseUrl) || (e.type === 'provider' && !!(resolveProvider(e.providerId) || {}).local);
 const isCloudApiEmp = (e) => (e.type === 'ollama' && !!e.baseUrl) || (e.type === 'provider' && !isLocalEmp(e));
@@ -209,6 +280,10 @@ function proj(pid = projReg.active) {
     for (const d of [paths.dir, paths.output]) fs.mkdirSync(d, { recursive: true });
     if (!fs.existsSync(paths.memory)) fs.writeFileSync(paths.memory, memoryHeader(state.settings.lang), 'utf8');
     P = { id: pid, paths, history: readJson(paths.history, []), sessionFiles: readJson(paths.files, []) };
+    if (!Array.isArray(P.sessionFiles)) P.sessionFiles = [];
+    // files attached by older versions: every entry needs an id the preview / remove routes can address
+    let fixed = 0; for (const f of P.sessionFiles) if (f && !/^[\w-]{1,80}$/.test(String(f.id || ''))) { f.id = uid('att'); fixed++; }
+    if (fixed) writeJson(paths.files, P.sessionFiles);
     loadedProjects.set(pid, P);
   }
   return P;
@@ -330,8 +405,15 @@ function fallbackReason(e, kind) {
 // context for one employee step: withKeys() reports every key attempt here (lib/providers/util.js keyCtx)
 function stepKeyCtx(run, emp) {
   const ctx = { emp, msg: null, attempts: 0, last: null };
+  // real runs also tell which key may execute the model. Not for agent CLIs: they can switch models on their own.
+  const c = CONNECTORS[emp.type], model = emp.model; let spec = null;
+  try { if (model && c.discovery && !AGENT_CLI_TYPES.has(emp.type)) spec = c.discovery({ settings: state.settings, ...empConn(emp) }); } catch {}
   ctx.onKey = (ev) => {
     ctx.attempts++; ctx.last = ev;
+    if (spec && spec.keys.length === ev.total) {
+      const st = Number((String(ev.outcome).match(/^HTTP (\d{3})$/) || [])[1]);
+      discovery.record(spec, ev.slot, model, ev.outcome === 'success' ? 'ok' : st ? classify({ status: st, message: ev.detail }) : '');
+    }
     const bad = ev.outcome !== 'success';
     reqLog(`[req] ${empWho(emp)} ${keyLabel(ev)} -> ${ev.outcome}${ev.ms != null ? ` (${ev.ms} ms)` : ''}${bad && ev.detail ? `: ${ev.detail}` : ''}`, bad);
     if (ev.next) reqLog(`[rotate] ${empWho(emp)} ${keyLabel(ev)} ${ev.outcome} -> ${keyLabel(ev.next)}`, true);
@@ -370,37 +452,28 @@ function fallbackKind(e) {
   if (CONN_RE.test(msg)) return 'conn';
   return '';
 }
-// Backup order (by type of the employee that failed); local Ollama only with Settings -> localFallback ON:
-//   gemini        -> Claude -> Codex -> local coder / remote Ollama (-> local Ollama)
-//   claude        -> Gemini -> Codex -> remote Ollama (-> local)
-//   codex         -> Gemini -> Claude -> remote Ollama (-> local)
-//   remote Ollama (NVIDIA...) -> Codex -> Claude (-> local); also on an empty / cut-off / blocked answer
-// Configurable: employee -> "Backups" (Automatic / custom order / none), or Settings -> global fallback order.
+// Backup order, in this priority (explicit configuration always wins, nothing is preferred by provider or model):
+//   1. the employee's own "Backups": 'none' = never, [ids] = exactly these, in this order
+//   2. Settings -> global fallback order
+//   3. Settings -> "Automatic fallback" ON: the other employees of the same execution kind (see autoFallback)
+//   4. otherwise none: the error is shown as it is
 // Local models (local Ollama, LM Studio, vLLM, llama.cpp providers) only with Settings -> localFallback ON.
-// Empty lists = the automatic order below.
 function fallbackPlan(emp) {
-  const usable = (e) => e && e.id !== emp.id && e.type !== 'gemini-image' && (state.settings.localFallback || !isLocalEmp(e));
+  const usable = (e) => e && e.id !== emp.id && textCapable(e) && (state.settings.localFallback || !isLocalEmp(e));
   const pick = (ids) => { const seen = new Set(); return ids.map(id => state.employees.find(e => e.id === id)).filter(e => usable(e) && !seen.has(e.id) && seen.add(e.id)); };
   if (emp.fallback === 'none') return { mode: 'none', list: [] };
   if (Array.isArray(emp.fallback) && emp.fallback.length) return { mode: 'employee', list: pick(emp.fallback) };
   const g = state.settings.fallbackOrder;
   if (Array.isArray(g) && g.length) return { mode: 'global', list: pick(g) };
-  return { mode: 'auto', list: autoFallback(emp) };
+  if (!state.settings.autoFallback) return { mode: 'off', list: [] }; // default: no model the user did not choose
+  return { mode: 'auto', list: autoFallback(emp).filter(usable) };
 }
 const fallbackCandidates = (emp) => fallbackPlan(emp).list;
+// Automatic order (only with Settings -> autoFallback ON): the other employees of the same execution kind (agent CLI
+// for an agent CLI, API model for an API model), in the panel's order - no provider, model or role is preferred.
+// Local models are added only with Settings -> localFallback (checked by fallbackPlan's usable()).
 function autoFallback(emp) {
-  const E = state.employees.filter(e => e.id !== emp.id);
-  const first = (type) => E.filter(e => e.type === type).slice(0, 1); // one per subscription is enough
-  const wc = localCoder();
-  const remote = [wc, ...E.filter(e => e.type === 'ollama' && e.baseUrl), ...E.filter(e => e.type === 'provider' && isCloudApiEmp(e))].filter(e => e && e.id !== emp.id && isApiEmp(e));
-  // other local Ollama employees only when Settings -> "Allow fallback to local models" is ON (default OFF: cloud errors surface)
-  const local = state.settings.localFallback ? E.filter(e => isLocalEmp(e)) : [];
-  let list = [];
-  if (emp.type === 'gemini') list = [...first('claude'), ...first('codex'), ...remote, ...local];
-  else if (emp.type === 'claude') list = [...first('gemini'), ...first('codex'), ...remote, ...local];
-  else if (emp.type === 'codex') list = [...first('gemini'), ...first('claude'), ...remote, ...local];
-  else if (isCloudApiEmp(emp)) list = [...first('codex'), ...first('claude'), ...local]; // NVIDIA -> Codex -> Claude (cloud)
-  const seen = new Set(); return list.filter(e => !seen.has(e.id) && seen.add(e.id));
+  return state.employees.filter(e => e.id !== emp.id && isApiEmp(e) === isApiEmp(emp));
 }
 // ---------- images mentioned in an employee's text answer ----------
 // Any employee (Codex, Claude, Gemini CLI, Ollama...) may write a path to an image it produced. Paths that resolve
@@ -432,7 +505,7 @@ function imageSink(run, m, since = Date.now()) {
   const hashes = new Set(), urls = [];
   const webOf = (abs) => '/storyboards/' + path.relative(STORY_DIR, abs).split(path.sep).join('/');
   const freeName = (prefix, ext) => { let n = urls.length + 1, f; do { f = path.join(dir, `${prefix}_${String(n).padStart(2, '0')}${ext}`); n++; } while (fs.existsSync(f)); return f; };
-  return { dir, urls, since, cwd: agentDir(run.projectId),
+  return { dir, urls, since, cwd: runCwd(run),
     // a file already written into dir (Codex watcher copy): keep it unless its content is already here
     adopt(abs) {
       let buf; try { buf = fs.readFileSync(abs); } catch { return false; }
@@ -566,11 +639,11 @@ async function runStep(run, emp, prompt, opts = {}) {
   }
 }
 
-// Rule put at the very start of every Gemini CLI prompt: the user's code lives on Windows, not on this
-// Linux server - so Gemini must not loop over file tools looking for it.
-const GEMINI_NO_FILES_RULE = 'The project\'s code files live on the user\'s own machine, not on this server. ' +
-  'Do NOT use file read or search tools (read_file, list_directory, glob, grep). Base your analysis and technical design only on ' +
-  'the Notion report and the attached file contents in this prompt, and answer in one text reply.';
+// Agent CLIs (any employee with its own file tools) in a run whose files are on the user's machine and not on this
+// server (Continue request without a local workspace): do not search this server for them.
+const REMOTE_FILES_NOTE = 'The project\'s code files live on the user\'s own machine, not on this server. ' +
+  'Do not search this server for them with file read or search tools. Base your analysis and technical design on the request, ' +
+  'the project context and the attached file contents in this prompt, and answer in one text reply.';
 // Reply language: always the language of the user's request - master prompts written in another language must not change it.
 const LANG_RULE = '<language_rule>Always respond in the same language as the user\'s input prompt unless explicitly asked otherwise. ' +
   'Instructions above may be written in another language; that does not change the language of your reply.</language_rule>';
@@ -583,14 +656,13 @@ function masterPrompt(emp) {
   parts.push(LANG_RULE);
   return parts.join('\n\n');
 }
-// CLIs (Claude Code, Codex, Gemini): master prompts go at the start of the prompt
-// (for Gemini right after the Windows-files rule). Ollama gets them in the system message instead.
+// CLIs (Claude Code, Codex, Gemini): master prompts go at the start of the prompt. Ollama gets them in the system message instead.
 const withEmployeeRules = (emp, p) => {
   const mp = masterPrompt(emp);
   // Ollama: master prompts are in the system message AND repeated atop the user message -
   // small local models follow them far more reliably that way (tested with qwen2.5-coder:7b).
   if (isApiEmp(emp)) return mp ? `Follow these master prompts strictly:\n${mp}\n\n---\n\n${p}` : p;
-  return [emp.type === 'gemini' ? GEMINI_NO_FILES_RULE : '', mp, p].filter(Boolean).join('\n\n');
+  return [mp, p].filter(Boolean).join('\n\n');
 };
 const ollamaSystem = (emp) => [OLLAMA_WORKER_SYSTEM, masterPrompt(emp)].filter(Boolean).join('\n\n');
 
@@ -601,17 +673,28 @@ const OLLAMA_WORKER_SYSTEM = 'You are a senior software engineer working as one 
   'never placeholders, "..." or partial snippets, and do not ask for confirmation. Write prose in the language of the request.';
 const SHORT_REPLY_RE = /^\W*(ok(ay)?|done|sure|understood|ready|yes|got it|باشه|حتما|حتماً|انجام شد|فهمیدم)\W*$/i;
 
-// Claude / Codex in a non-default project: keep the files they create in that project's own folders.
-function projectNote(run, emp) {
-  if (!run.projectId || run.projectId === DEFAULT_PID || !['claude', 'codex'].includes(emp.type)) return '';
-  const P = proj(run.projectId), cwd = agentDir(run.projectId), rel = (d) => (workspace.isInside(cwd, d) ? path.relative(cwd, d).split(path.sep).join('/') : d);
+// Workspace instructions for employees with their own file tools, from what this run really has:
+//   files on the user's machine (Continue, no local repo) -> do not search this server (client-tool workflows get
+//   CLIENT_ANALYSIS_NOTE instead); a non-default project -> where to save the files it creates
+function workspaceNote(run, emp) {
+  if (!isAgentCli(emp)) return '';
+  const ws = run.workspace || {};
+  if (!ws.local && run.source === 'continue' && ws.source !== 'client') return REMOTE_FILES_NOTE + '\n\n';
+  if (!run.projectId || run.projectId === DEFAULT_PID) return '';
+  const P = proj(run.projectId), cwd = runCwd(run), rel = (d) => (workspace.isInside(cwd, d) ? path.relative(cwd, d).split(path.sep).join('/') : d);
   const nm = projName(run.projectId).replace(/[&"<>]/g, '');
   return `<workspace project="${nm}">This task belongs to the project "${nm}". Save any files you create under ${rel(P.paths.output)}/ ` +
     `(images: ${rel(P.paths.story)}/), not in other projects' folders.</workspace>\n\n`;
 }
+// The agents' working folder: the run's resolved target workspace (a project repo); a run whose files are on the
+// editor's machine (client workspace, or a Continue request without a local repo) -> the isolated folder, so the CLI
+// does not load this server's own repository instructions; otherwise the project's agent folder.
+const clientSideRun = (run) => !!run && !(run.workspace && run.workspace.local) && ((run.workspace && run.workspace.source === 'client') || run.source === 'continue');
+const runCwd = (run) => (run && run.workspace && run.workspace.local ? run.workspace.path : clientSideRun(run) ? isolatedDir() : agentDir(run.projectId));
 // Run one employee step, streaming into a chat bubble.
-async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, imageSource, imageFallback, backup } = {}) {
-  const useMem = run.useMemory && !noMemory; // workflow steps 2+ skip MEMORY.md (only step 1 gets it)
+async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, noStructure = false, imageSource, imageFallback, backup } = {}) {
+  const useMem = run.useMemory && !noMemory; // workflow steps: wf.stepMemory decides (default: only step 1 gets MEMORY.md)
+  const structure = noStructure ? '' : (run.structure || ''); // workflow steps can opt out (step option "context")
   if (run.ctrl.signal.aborted) { const e = new Error('Stopped'); e.code = 'stopped'; throw e; }
   if (emp.type === 'gemini-image') return runImageStep(run, emp, { source: imageSource ?? prompt, fallback: imageFallback, label });
   const conn = CONNECTORS[emp.type];
@@ -628,12 +711,14 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
     try { collectImages(text, sink); } catch (e) { log(`image detection failed: ${e.message}`); }
     return sink.urls.slice();
   };
+  const tools = []; // tool runs the CLI actually reported (not what the answer claims)
+  const onTool = (t) => { const ex = t.id && tools.find(x => x.id === t.id); if (ex) Object.assign(ex, t); else tools.push({ source: emp.type, ...t }); };
   try {
-    const res = await conn.run({ imageDir: sink.dir, onImage,
-      prompt: withEmployeeRules(emp, projectNote(run, emp) + (run.structure || '') + withMemory(prompt, useMem, run.projectId)), ...empConn(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: agentDir(run.projectId), signal: run.ctrl.signal, settings: state.settings,
+    const res = await conn.run({ imageDir: sink.dir, onImage, onTool,
+      prompt: withEmployeeRules(emp, workspaceNote(run, emp) + structure + withMemory(prompt, useMem, run.projectId)), ...empConn(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: runCwd(run), trustCwd: isolatedTrust(runCwd(run)), signal: run.ctrl.signal, settings: state.settings,
       bins: state.settings.bins, outputDir: OUTPUT_DIR,
       // Codex sandbox: the project's output folders stay writable when they are outside the agents' working folder
-      writableDirs: [proj(run.projectId).paths.output, proj(run.projectId).paths.story].filter(d => !workspace.isInside(agentDir(run.projectId), d) && [DATA_DIR, OUTPUT_DIR, STORY_DIR].some(r => workspace.isInside(r, d))),
+      writableDirs: [proj(run.projectId).paths.output, proj(run.projectId).paths.story].filter(d => !workspace.isInside(runCwd(run), d) && [DATA_DIR, OUTPUT_DIR, STORY_DIR].some(r => workspace.isInside(r, d))),
       // Ollama: stall timeout + 45-min cap; CLIs (Claude / Codex / Gemini): 30-min step timeout (STEP_TIMEOUT_MIN in .env)
       timeoutMs: isApiEmp(emp) ? OLLAMA_MAX_MS : CLI_STEP_MS, stallMs: OLLAMA_STALL_MS,
       system: isApiEmp(emp) ? ollamaSystem(emp) : undefined,
@@ -644,9 +729,9 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
       log(`${emp.name}: too-short reply ${JSON.stringify(String(res.text || '').slice(0, 30))} → retrying once`);
       const sep = '\n\n— ↻ —\n\n'; m.text += sep; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: sep });
       const again = await conn.run({
-        prompt: (run.structure || '') + withMemory(prompt, useMem, run.projectId) + '\n\nIMPORTANT: Your previous reply was only an acknowledgement. That is not acceptable. ' +
+        prompt: structure + withMemory(prompt, useMem, run.projectId) + '\n\nIMPORTANT: Your previous reply was only an acknowledgement. That is not acceptable. ' +
           'Do the task above NOW and output the complete deliverable (full, runnable code for every file if code is involved).',
-        ...empConn(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: agentDir(run.projectId), signal: run.ctrl.signal, settings: state.settings, bins: state.settings.bins,
+        ...empConn(emp), log: (msg) => log(`${emp.name}: ${msg}`), cwd: runCwd(run), trustCwd: isolatedTrust(runCwd(run)), signal: run.ctrl.signal, settings: state.settings, bins: state.settings.bins,
         outputDir: OUTPUT_DIR, timeoutMs: OLLAMA_MAX_MS, stallMs: OLLAMA_STALL_MS, system: ollamaSystem(emp),
         onDelta: (t) => { m.text += t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); },
       });
@@ -664,7 +749,7 @@ async function runStepOnce(run, emp, prompt, { label = '', noMemory = false, ima
     if (images.length) run.images.push(...images);
     endMsg(run, m, { images });
     setEmpStatus(emp, 'done');
-    return { text: res.text || m.text, images };
+    return { text: res.text || m.text, images, tools };
   } catch (e) {
     const key = ['ollama_off', 'stopped', 'timeout', 'stalled', 'max_duration'].includes(e.code) ? e.code : '';
     // a failed / timed-out step still shows the images it made (and any image paths in its partial answer)
@@ -694,9 +779,17 @@ async function finishRun(run, err) {
   if (err) sysMsg(run, err.code === 'stopped' ? 'sys_stopped' : 'sys_error', { error: err.message });
   else sysMsg(run, 'sys_done', {});
   broadcast('run.end', { run: { ...run, messages: undefined } }); saveHistory();
-  const imgs = run.images.map(u => baseUrl() + u);
-  postWebhook({ event: run.status === 'done' ? 'run.completed' : 'run.failed', runId: run.id, mode: run.mode, title: run.title, status: run.status, error: run.error, output: run.output, images: imgs, startedAt: run.startedAt, finishedAt: run.finishedAt, trigger: run.source });
-  if (!err && state.settings.autoMemory) commitMemory(run).catch(e => log('memory failed', e.message));
+  // a workflow paused for the editor's tools, or a continuation of one, is not complete yet: its first run emits
+  // run.completed / run.failed and writes memory once the whole workflow is over (completeWorkflow)
+  if (run.workflowStatus === 'awaiting_tools' || run.continuationOf) { run.completionPending = true; return; }
+  emitCompletion(run, { status: run.status, error: run.error, output: run.output, images: run.images, finishedAt: run.finishedAt, err: !!err });
+}
+// run.completed / run.failed + the memory summary, exactly once per run
+function emitCompletion(run, { status, error, output, images, finishedAt, err, messages }) {
+  if (run.completionSent) return; run.completionSent = true; delete run.completionPending;
+  postWebhook({ event: status === 'done' ? 'run.completed' : 'run.failed', runId: run.id, mode: run.mode, title: run.title, status, error, output, images: (images || []).map(u => baseUrl() + u), startedAt: run.startedAt, finishedAt, trigger: run.source,
+    ...(run.workflowStatus ? { workflowStatus: run.workflowStatus } : {}) });
+  if (!err && state.settings.autoMemory && !run.auxiliary) commitMemory(run, messages ? { messages } : {}).catch(e => log('memory failed', e.message));
 }
 
 // --- modes ---
@@ -707,46 +800,100 @@ async function modeSingle(run, { employee, input, userMessage }) {
 }
 function rolePrompt(emp, text) { return emp.role ? `Your role in the team: ${emp.role}\n\n${text}` : text; }
 
-async function modeWorkflow(run, { steps, input, context, request, clientTools }) {
+// ----- workflow (chain) mode: lib/workflow-engine.js runs the configured steps -----
+// Every step gets the run header (run id + the verbatim request), the full original input, the external context
+// (e.g. Notion) and the previous output. Optional markers ([STOP_CHAIN], STATUS: BLOCKED, ...) stop the chain;
+// a step's own COMPLETE does not. A report (steps, transitions, observed tool runs, git changes) is kept on the run.
+const CLIENT_ANALYSIS_NOTE = 'NOTE: you are an ANALYSIS step for a developer working in VS Code on THEIR OWN machine. The project files are not on this server: ' +
+  'do not read, search or modify files on this Linux machine and do not run commands — work only from the request, the context and the previous output above. ' +
+  'Steps that have the editor\'s tools (>_) apply changes and run commands in the editor.';
+const NO_CLIENT_TOOLS_NOTE = 'NOTE: this step is configured for the editor\'s tools, but this run has no editor tools. Do not claim that you executed tools, ' +
+  'edited files or ran commands through the editor; describe exactly what should be applied instead.';
+async function modeWorkflow(run, { steps, input, context, request, clientTools, resume, attachedFiles, chain, contextDocs, contextInfo }) {
   if (!Array.isArray(steps) || !steps.length) throw new Error('Workflow has no steps');
-  const toolIdx = clientTools ? toolStepIndex(steps) : -1; // Continue sent tools -> this step works with the client's tools
-  // Every step sees: the ORIGINAL user request + the FULL output of the previous step, and its own
-  // instruction comes LAST (models - especially small local ones - follow what they read last).
-  // context (e.g. the live Notion report) and MEMORY.md go ONLY to step 1. Later steps get just the user's request
-  // (`request`, when the caller has a short one) + the previous step's output - keeps local CPU models fast.
+  // Continue sent tools -> every step flagged >_ works with the client's tools (none flagged: the last step)
+  // ... and whose employee can take a tool turn; a flagged step whose employee cannot (e.g. an image model) runs as a
+  // text step - its "requires" policy decides what happens, nobody is substituted for it
+  const isTool = (i) => !!clientTools && isToolStepOf(steps, i) && canToolTurn(findEmp(steps[i].employeeId || steps[i].employee));
+  const flaggedNoTools = (i) => !!clientTools && isToolStepOf(steps, i) && !isTool(i);
+  const ws = run.workspace || { path: null, source: 'none', local: false };
+  const empOf = (s, i) => { const e = findEmp(s.employeeId || s.employee); if (!e) throw new Error(`Step ${i + 1}: employee not found`); return e; };
+  steps.forEach(empOf); // fail before the first step, not halfway
   const original = input ? String(input) : '';
-  const laterOriginal = request ? String(request) : original;
-  let prev = '', prevName = '';
-  for (let i = 0; i < steps.length; i++) {
-    const s = steps[i]; const emp = findEmp(s.employeeId || s.employee);
-    if (!emp) throw new Error(`Step ${i + 1}: employee not found`);
-    const parts = [];
-    const orig = i === 0 ? original : laterOriginal;
-    if (i === 0 && context) parts.push(String(context).trim());
-    if (orig) parts.push(`ORIGINAL USER REQUEST:\n"""\n${orig}\n"""`);
-    if (i > 0) parts.push(`FULL OUTPUT OF THE PREVIOUS STEP (step ${i}, by ${prevName}):\n"""\n${prev}\n"""`);
-    if (i === toolIdx) { // the execution step: Continue's tools, then its tool_calls go back to the editor
-      const emp2 = emp.type === 'gemini-image' ? (state.employees.find(e => e.type === 'claude') || emp) : emp;
-      parts.push(`YOUR TASK — step ${i + 1} of ${steps.length} (execution with the editor's tools):\n${s.instruction || 'Apply the result in the editor.'}`);
-      sysMsg(run, 'sys_step', { n: i + 1, total: steps.length, name: emp2.name + ' · tools' });
-      const ctx = parts.join('\n\n');
-      const r = await clientToolTurn(run, emp2, clientTools, ctx, { label: `${i + 1}/${steps.length} · tools`, signal: run.ctrl.signal });
-      run.toolResult = r; run.output = r.content || '';
-      Object.defineProperty(run, 'toolSession', { value: { empId: emp2.id, context: ctx }, enumerable: false, configurable: true });
-      if (i < steps.length - 1) sysMsg(run, 'sys_tool_skip', { n: steps.length - i - 1 });
-      return;
-    }
-    if (clientTools && i < toolIdx) parts.push('NOTE: you are an ANALYSIS step for a developer working in VS Code on THEIR OWN machine. The project files are not on this server: ' +
-      'do not read, search or modify files on this Linux machine and do not run commands — work only from the request, the context and the previous output above. A later step applies the changes in the editor.');
-    parts.push(`YOUR TASK — step ${i + 1} of ${steps.length}:\n${s.instruction || 'Complete the request.'}\n\n` +
-      `Base your work on ${orig ? 'the original user request' : 'the task'}${i > 0 ? ' and the full output of the previous step' : ''} above, and deliver the complete result of this step now.`);
-    sysMsg(run, 'sys_step', { n: i + 1, total: steps.length, name: emp.name });
-    const r = await runStep(run, emp, rolePrompt(emp, parts.join('\n\n')), { label: `${i + 1}/${steps.length}`, noMemory: i > 0,
-      // Image Generator: extract the Image Prompts from the previous step's output (step 1: from the request)
-      imageSource: i > 0 ? prev : original, imageFallback: i > 0 ? prev : (request || original) });
-    prev = r.text; prevName = (r.by || emp).name;
+  const startLen = clientTools && Array.isArray(clientTools.messages) ? clientTools.messages.length : 0;
+  const files = Array.isArray(attachedFiles) ? attachedFiles : [];
+  const r = await wf.runWorkflow({
+    // attached / active chat files: delivered per step (step option "attachments"), each in full, in the same block
+    // single mode uses; memory: the run's switch, the step's option decides within it (same rule for tool steps)
+    attachments: files, formatAttachments: (fs_) => attachBlock([], fs_).text.trim(), memory: !!run.useMemory,
+    // a tool step's memory / structure go into its prompt, which its later tool rounds reuse
+    leadParts: (i, s, sel) => [sel.memory ? withMemory('', true, run.projectId).trim() : '', sel.structure ? (run.structure || '').trim() : ''],
+    runId: resume ? resume.workflowRunId : run.id, steps, input: original, request: request || original, context,
+    // the documents inside `context` (freshness / completeness / hash, recorded per step) and the run's context policy;
+    // a continuation after a tool step keeps the ones the run started with
+    contextDocs: resume ? (resume.extContextDocs || []) : (contextDocs || []), contextInfo: resume ? null : (contextInfo || null),
+    // which saved workflow this run executes (recorded in the report with every step's effective configuration)
+    workflow: chain ? { id: chain, name: (findChain(chain) || {}).name || '' } : { id: null, name: '(unsaved steps)' },
+    startIndex: resume ? resume.index + 1 : 0, prev: resume ? resume.prev : '', prevName: resume ? resume.prevName : '',
+    report: resume ? resume.report : null, outputs: resume ? resume.outputs : null, workspace: { path: ws.path, source: ws.source, project: ws.project },
+    git: ws.local ? { dir: ws.path } : null,
+    gitUnavailable: ws.source === 'client' ? 'client workspace: the files are on the editor\'s machine, so no server-side git snapshot exists' : 'no local workspace for this run',
+    isToolStep: (i) => isTool(i),
+    // a tool step gets the conversation natively (messages + the editor's system prompt), so its prompt skips the copy
+    includeInput: (i) => !isTool(i),
+    capabilities: (i, s) => stepCapabilities(run, empOf(s, i), isTool(i)),
+    stageName: (s, i) => (findEmp(s.employeeId || s.employee) || {}).name || `Step ${i + 1}`,
+    extraParts: (i, s) => [clientTools && !isTool(i) ? CLIENT_ANALYSIS_NOTE : '', (!clientTools && s.useClientTools) || flaggedNoTools(i) ? NO_CLIENT_TOOLS_NOTE : ''],
+    onEvent: (type, e) => {
+      if (type === 'stage') sysMsg(run, 'sys_step', { n: e.index + 1, total: e.total, name: e.name + (isTool(e.index) ? ' · tools' : '') });
+      if (type === 'stage' && flaggedNoTools(e.index)) sysMsg(run, 'sys_tools_unsupported', { n: e.index + 1, stage: e.name });
+      if (type === 'capability') sysMsg(run, 'sys_capability_missing', { n: e.index + 1, stage: e.name, missing: e.missing.join(', '), policy: e.policy });
+    },
+    executeStep: async ({ index, step, prompt, prev, selection }) => {
+      const emp = empOf(step, index);
+      const x = await runStep(run, emp, rolePrompt(emp, prompt), { label: `${index + 1}/${steps.length}`, noMemory: !selection.memory, noStructure: !selection.structure,
+        // Image Generator: extract the Image Prompts from the previous step's output (step 1: from the request)
+        imageSource: index > 0 ? prev : original, imageFallback: index > 0 ? prev : (request || original) });
+      return { text: x.text, by: (x.by || emp).name, tools: x.tools };
+    },
+    executeToolStep: async ({ index, step, prompt }) => { // this step uses the editor's tools; its tool_calls go back to the editor
+      const emp = empOf(step, index);
+      const ct = { ...clientTools, messages: wf.stepMessages(clientTools.messages, startLen, step) };
+      const x = await clientToolTurn(run, emp, ct, prompt, { label: `${index + 1}/${steps.length} · tools`, signal: run.ctrl.signal });
+      Object.defineProperty(run, 'toolEmp', { value: emp, enumerable: false, configurable: true });
+      return { ...x, by: x.by || emp.name };
+    },
+  });
+  run.report = r.report; run.workflowStatus = r.status;
+  if (r.status === 'awaiting_tools') { // the editor runs the tool calls; follow-up requests continue this same step (see oaiChat)
+    run.toolResult = r.toolStep.result; run.output = r.toolStep.result.content || '';
+    Object.defineProperty(run, 'toolSession', { enumerable: false, configurable: true, value: {
+      empId: run.toolEmp.id, context: r.toolStep.prompt, runId: run.id, rootRunId: resume ? (resume.rootRunId || resume.runId) : run.id,
+      workflowRunId: r.report.runId, steps, index: r.toolStep.index, msgStart: startLen, outputs: r.outputs, rounds: 1,
+      input: original, request: request || original, extContext: context || '', extContextDocs: resume ? (resume.extContextDocs || []) : (contextDocs || []), attachedFiles: files, report: r.report, projectId: run.projectId, workspace: ws, title: resume ? resume.title : run.title } });
+    return;
   }
-  run.output = prev;
+  run.output = r.output;
+  if (r.status !== 'complete') {
+    sysMsg(run, 'sys_contract_halt', { n: r.stoppedAt, stage: (r.report.stages.find(x => x.index === r.stoppedAt - 1) || {}).name || '', status: r.status.toUpperCase(), reason: r.reason });
+    run.output += `\n\n---\nWorkflow stopped after step ${r.stoppedAt} of ${steps.length} (${r.status}): ${r.reason}`;
+  }
+  if (clientTools) run.toolResult = { content: run.output, tool_calls: [] }; // finished without (more) editor tool calls
+}
+// what a step can do in this run (checked against the step's optional "requires"); nothing is inferred from names
+//   client_tools         the run has the editor's tools and this step is flagged to use them
+//   native_tool_calling  the employee's API does function calling (detected from the adapter, or the employee's override)
+//   agent_tools          the employee is an agent CLI with its own tools (detected from the adapter, or the override)
+//   local_workspace      the run's target folder is on this server
+//   tools                the step can execute tools against the target files: client_tools, or agent_tools + local_workspace
+function stepCapabilities(run, emp, isToolStep) {
+  const caps = new Set();
+  if (isToolStep) caps.add('client_tools');
+  if (toolCapable(emp)) caps.add('native_tool_calling');
+  if (isAgentCli(emp)) caps.add('agent_tools');
+  if (run.workspace && run.workspace.local) caps.add('local_workspace');
+  if (caps.has('client_tools') || (caps.has('agent_tools') && caps.has('local_workspace'))) caps.add('tools');
+  return caps;
 }
 
 function extractJson(text) {
@@ -808,16 +955,66 @@ async function modeDebate(run, { a, b, roleA, roleB, topic, rounds, judge }) {
 
 const MODES = { single: modeSingle, workflow: modeWorkflow, manager: modeManager, debate: modeDebate };
 
+// a project's repo as an agents' working folder (never home / system folders)
+function localRepoDir(name) {
+  const d = repoDirFor(name); if (!d) return null;
+  try { return workspace.assertAgentDir(d); } catch (e) { log(`workspace refused for "${name}": ${e.message}`); return null; }
+}
+// ---------- workflow JSON export / import ----------
+// One document format for both directions: export -> import -> export gives the same workflow. A step keeps every saved
+// field (absent = the default, see lib/workflow-engine.js); employees are referenced by id and name (import uses the id
+// when it exists in this installation, else the name). The employees list is for reference only: import never creates
+// or changes employees.
+const WORKFLOW_SCHEMA = 'crewproxy.workflow', WORKFLOW_SCHEMA_VERSION = 2;
+function exportChainDoc(ch) {
+  const emps = new Map();
+  const steps = ch.steps.map(s => {
+    const e = state.employees.find(x => x.id === s.employeeId);
+    if (e) emps.set(e.id, { id: e.id, name: e.name, type: e.type, ...(e.role ? { role: e.role } : {}), ...(e.model ? { model: e.model } : {}) });
+    return { employeeId: s.employeeId, employeeName: e ? e.name : null, instruction: String(s.instruction || ''),
+      ...(s.useClientTools ? { useClientTools: true } : {}), ...wf.cleanStepOptions(s) };
+  });
+  const cp = wf.cleanContextPolicy(ch.contextPolicy); // optional; a workflow without one exports exactly as before
+  return { schema: WORKFLOW_SCHEMA, schemaVersion: WORKFLOW_SCHEMA_VERSION, name: ch.name, exportedAt: new Date().toISOString(), ...(cp ? { contextPolicy: cp } : {}), steps, employees: [...emps.values()] };
+}
+const STEP_KEYS = new Set(['employeeId', 'employeeName', 'employee', 'instruction', 'useClientTools', ...wf.STEP_OPTION_KEYS]);
+function importChainDoc(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw httpErr(400, 'The JSON must be an object with "name" and "steps"');
+  if (b.schema !== undefined && b.schema !== WORKFLOW_SCHEMA) throw httpErr(400, `Unknown "schema": ${JSON.stringify(b.schema)} (expected "${WORKFLOW_SCHEMA}")`);
+  if (b.schemaVersion !== undefined && !(Number.isInteger(b.schemaVersion) && b.schemaVersion >= 1 && b.schemaVersion <= WORKFLOW_SCHEMA_VERSION))
+    throw httpErr(400, `Unsupported "schemaVersion": ${JSON.stringify(b.schemaVersion)} (this CrewProxy reads 1 to ${WORKFLOW_SCHEMA_VERSION})`);
+  const name = String(b.name || '').trim(); if (!name) throw httpErr(400, 'JSON needs a "name"');
+  if (!Array.isArray(b.steps) || !b.steps.length) throw httpErr(400, 'JSON needs a non-empty "steps" array');
+  const missing = [], warnings = [];
+  const steps = b.steps.map((s0, i) => {
+    const s = s0 && typeof s0 === 'object' ? s0 : {};
+    const byId = s.employeeId && state.employees.find(e => e.id === s.employeeId);
+    const ref = s.employeeName || s.employee || s.employeeId;
+    const emp = byId || findEmp(s.employeeName) || findEmp(s.employee) || findEmp(s.employeeId);
+    if (!emp) missing.push(`step ${i + 1}: "${ref ?? ''}"`);
+    if (typeof s.instruction !== 'string' && s.instruction !== undefined) warnings.push(`step ${i + 1}: instruction must be text (converted)`);
+    const v = wf.validateStepOptions(s);
+    for (const w of v.warnings) warnings.push(`step ${i + 1}: ${w}`);
+    for (const k of Object.keys(s)) if (!STEP_KEYS.has(k)) warnings.push(`step ${i + 1}: unknown field "${k}" (ignored)`);
+    return { employeeId: emp ? emp.id : '', instruction: s.instruction == null ? '' : String(s.instruction), ...(s.useClientTools ? { useClientTools: true } : {}), ...v.options };
+  });
+  if (missing.length) throw httpErr(400, `Employee not found → ${missing.join(', ')}. Available: ${state.employees.map(e => e.name).join(', ')}`);
+  const cpv = wf.validateContextPolicy(b.contextPolicy); for (const w of cpv.warnings) warnings.push(w);
+  let ch = state.chains.find(c => c.name.toLowerCase() === name.toLowerCase());
+  if (ch) { ch.steps = steps; delete ch.template; } else { ch = { id: uid('chain'), name, steps }; state.chains.push(ch); }
+  if (cpv.policy) ch.contextPolicy = cpv.policy; else delete ch.contextPolicy;
+  saveState(); broadcast('state', {});
+  return { chain: ch, warnings };
+}
 function startRun(params, source = 'panel') {
   const mode = params.mode;
   if (!MODES[mode]) throw httpErr(400, 'Unknown mode: ' + mode);
   // which project the run belongs to (history, MEMORY.md, repo structure, output folders):
   //   panel -> the project the page shows; it must still be the active one (another tab may have switched)
   //   API callers -> params.project (id or name) if given, else panel: active / continue: Default (see oaiChat)
-  let pid = projReg.active;
-  if (source === 'panel' && params.projectId && params.projectId !== projReg.active) throw httpErr(409, 'The active project changed in another window — reload the page');
-  if (source !== 'panel' && params.project !== undefined && params.project !== '') { const P = findProj(params.project); if (!P) throw httpErr(404, 'Project not found: ' + params.project); pid = P.id; }
-  else if (source === 'continue') pid = DEFAULT_PID;
+  const ip = wf.resolveInvocationProject({ source, explicit: params.project, panelProjectId: params.projectId, activeId: projReg.active, defaultId: DEFAULT_PID, findProject: findProj });
+  if (ip.error) throw httpErr(ip.error, ip.message);
+  const pid = ip.id;
   // validate early so API callers get 400s
   if (mode === 'single' && !findEmp(params.employee)) throw httpErr(404, 'Employee not found');
   if (mode === 'manager' && !findEmp(params.manager)) throw httpErr(404, 'Manager not found');
@@ -831,7 +1028,7 @@ function startRun(params, source = 'panel') {
   // panel chat (single / workflow): the active chat files ride along with every message
   // /v1/chat/completions (continue): the resolved project's active chat files too, the same way
   const projFiles = source === 'panel' || source === 'continue' ? proj(pid).sessionFiles : [];
-  const sess = ['single', 'workflow'].includes(mode) ? projFiles : [];
+  const sess = ['single', 'workflow'].includes(mode) && !params.resume && !params.noContext ? projFiles : []; // a resumed workflow already has them in its input
   const att = attachBlock(params.attachments, sess);
   if (params.attachments && params.attachments.length && att.files.length === sess.length) throw httpErr(410, 'Attached file expired — please attach it again');
   if (att.files.length && !['single', 'workflow'].includes(mode)) throw httpErr(400, 'Files can be attached in Single and Workflow modes');
@@ -842,18 +1039,46 @@ function startRun(params, source = 'panel') {
   const attNote = [...att.files, ...mAtt.files].map(f => `Attached: ${f.name} (${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})`).join('\n');
   const title = params.title || params.input || (att.files[0] && att.files[0].name) || rawGoal || params.topic || mode;
   const run = newRun({ mode, title, source, useMemory: params.useMemory, projectId: pid });
+  if (params.resume) run.continuationOf = params.resume.rootRunId || params.resume.runId || null;
+  if (params.auxiliary) run.auxiliary = true;
   // repo structure: the active project's own repo + any project named in the request -> every step's prompt
   const reqText = String(params.request || params.userMessage || params.input || rawGoal || params.topic || '');
-  const sNames = [...new Set([...workspaceRepoNames(run.projectId), ...(Array.isArray(params.projectNames) ? params.projectNames : projectNames(reqText))])];
+  // noContext (auxiliary requests): no repo structure, no target workspace, no chat files
+  const sNames = params.noContext ? [] : [...new Set([...workspaceRepoNames(run.projectId), ...(Array.isArray(params.projectNames) ? params.projectNames : projectNames(reqText))])];
   const sRefresh = params.refreshStructure ?? REFRESH_STRUCT_RE.test(reqText);
+  // target workspace (where the files live), resolved independently of the run's project id: the panel project's own
+  // repo, then a project named in the request. None (or files on the editor's machine) -> the project's agent folder.
+  run.workspace = params.resume ? params.resume.workspace
+    : wf.resolveWorkspace({ candidates: sNames, repoDirFor: localRepoDir, clientTools: !!params.clientTools });
   Object.defineProperty(run, 'structure', { value: '', enumerable: false, writable: true });
   Object.defineProperty(run, 'structureNames', { value: [], enumerable: false, writable: true });
   const userText = [params.input || rawGoal || params.topic || '', attNote].filter(Boolean).join('\n\n');
   params.userMessage = params.input || '';
-  if (att.files.length) params.input = att.text + (params.input ? `USER MESSAGE:\n${params.input}` : 'USER MESSAGE: (none — work with the attached file(s) above)');
+  // workflow: the files are delivered per step (step option "attachments"), not inside the input every step gets;
+  // a resumed workflow keeps the snapshot it started with. Single: prepended to the input, as before.
+  if (mode === 'workflow') params.attachedFiles = params.resume ? (params.resume.attachedFiles || []) : att.files.map(({ name, text, size, chars, truncated, source }) => ({ name, text, size, chars, truncated,
+    ...(source === 'external' ? { completeness: externalFileInfo({ text, truncated }).completeness } : {}) }));
+  else if (att.files.length) params.input = att.text + (params.input ? `USER MESSAGE:\n${params.input}` : 'USER MESSAGE: (none — work with the attached file(s) above)');
+  if (mode === 'workflow' && !params.input && att.files.length) params.input = 'USER MESSAGE: (none — work with the attached file(s))';
   // attached pictures (active chat files) are shown in the user's bubble
   const userImages = sess.filter(f => f.kind === 'image' && f.url).map(f => f.url);
-  if (userText || userImages.length) { const m = addMsg(run, { kind: 'user', text: String(userText), mode, ...(userImages.length ? { images: userImages } : {}) }); endMsg(run, m); }
+  if (!params.resume && (userText || userImages.length)) { const m = addMsg(run, { kind: 'user', text: String(userText), mode, ...(userImages.length ? { images: userImages } : {}) }); endMsg(run, m); }
+  // external context: the policy and every document's freshness / completeness are kept on the run (history) and
+  // anything that is not fresh and complete is named in the run - never silent
+  if (params.contextInfo && !params.resume) {
+    run.externalContext = params.contextInfo;
+    const at = (x) => String(x || '').slice(0, 16).replace('T', ' ');
+    for (const d of params.contextInfo.documents || []) {
+      if (d.refreshed) sysMsg(run, 'sys_ctx_refreshed', { name: d.name });
+      if (d.freshness === 'unavailable') sysMsg(run, 'sys_ctx_unavailable', { name: d.name, error: d.error || '' });
+      else if (d.freshness === 'stale') sysMsg(run, 'sys_ctx_stale', { name: d.name, at: at(d.fetchedAt) });
+      if (d.freshness !== 'unavailable' && d.completeness === 'incomplete') sysMsg(run, 'sys_ctx_incomplete', { name: d.name, detail: d.detail || '' });
+      else if (d.freshness !== 'unavailable' && d.completeness === 'unknown') sysMsg(run, 'sys_ctx_unknown', { name: d.name });
+    }
+  }
+  // never silent: a file stored cut (over ATTACH_MAX_CHARS when it was attached) is named in the run
+  if (!params.resume) for (const f of [...att.files, ...mAtt.files].filter(x => x.truncated)) sysMsg(run, 'sys_att_truncated', { name: f.name, kept: ATTACH_MAX_CHARS, chars: f.chars });
+  if (!params.resume && !params.noContext) for (const f of (['single', 'workflow', 'manager'].includes(mode) ? projFiles : []).filter(x => !fileInfo(x).available)) sysMsg(run, 'sys_att_unavailable', { name: f.name });
   const prep = sNames.length ? structureContext(sNames, run.projectId, sRefresh).then((sItems) => {
     run.structure = sItems.filter(x => x.text).map(x => x.text).join(''); run.structureNames = sItems.filter(x => x.text).map(x => x.name);
     for (const it of sItems) sysMsg(run, 'sys_struct_' + it.status, { name: it.name, files: it.files || 0, root: it.root || '', at: String(it.at || '').slice(0, 16).replace('T', ' '), error: it.error || '',
@@ -869,9 +1094,9 @@ const langOf = (t) => { const s = String(t || ''); const fa = (s.match(/[\u0600-
 async function summarize(text, request) {
   const lang = langOf(request || text) === 'fa' ? 'Persian (Farsi)' : 'English'; // the language of the run's request, not the UI language
   const prompt = `Summarize the following team run in EXACTLY 5 short lines in ${lang}. Lines 1-4: what was asked, what was done, the key result/decisions. Line 5 must start with "${lang.startsWith('P') ? 'قدم بعدی:' : 'Next step:'}". No intro, no markdown headings.\n\n"""\n${text.slice(0, 12000)}\n"""`;
+  // the configured summarizer only; none configured (or it fails) -> the first lines of the run, no model call
   const s = state.settings.summarizer || {};
-  const order = [s, ...(state.settings.localFallback ? [{ type: 'ollama' }] : []), { type: 'gemini', model: 'gemini-3.5-flash-lite' }];
-  for (const cand of order) {
+  for (const cand of s.type ? [s] : []) {
     const conn = CONNECTORS[cand.type]; if (!conn) continue;
     try {
       let model = cand.model;
@@ -884,9 +1109,9 @@ async function summarize(text, request) {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   return { text: lines.slice(0, 5).join('\n').slice(0, 800), by: 'fallback' };
 }
-async function commitMemory(run) {
+async function commitMemory(run, { messages } = {}) {
   if (!run) throw httpErr(404, 'No run');
-  const transcript = run.messages.filter(m => m.kind !== 'system').map(m => `[${m.name || 'user'}]: ${m.text}`).join('\n\n');
+  const transcript = (messages || run.messages).filter(m => m.kind !== 'system').map(m => `[${m.name || 'user'}]: ${m.text}`).join('\n\n');
   if (!transcript.trim()) throw httpErr(400, 'Run is empty');
   broadcast('memory.busy', { runId: run.id, projectId: run.projectId });
   const sum = await summarize(`Title: ${run.title}\nMode: ${run.mode}\n\n${transcript}`, (run.messages.find(m => m.kind === 'user') || {}).text || run.title);
@@ -908,30 +1133,14 @@ function partText(c) {
   if (Array.isArray(c)) return c.map(p => p && (p.type === 'image_url' ? '[image]' : p.text || '')).filter(Boolean).join('\n');
   return c && c.text ? String(c.text) : '';
 }
-// Manager for Continue: env CONTINUE_MANAGER (id or name) > role contains manager/مدیر > first Claude > first employee
-function continueManager() {
-  return findEmp(ENV.CONTINUE_MANAGER) || state.employees.find(e => /مدیر|manager/i.test(e.role || ''))
-    || state.employees.find(e => e.type === 'claude') || state.employees[0] || null;
-}
-// The "local coder": LOCAL_CODER (employee name or id) in .env, else the first Ollama employee whose role says
-// "coder" / "local coder" / «کدنویس». Coding work for local models goes only to it; without one, any Ollama employee.
-function localCoder() {
-  return findEmp(ENV.LOCAL_CODER) || state.employees.find(e => e.type === 'ollama' && /\bcoder\b|کدنویس/i.test(e.role || '')) || null;
-}
-function localCoderRule(by) {
-  const wc = localCoder();
-  if (wc) return `- Simple coding tasks, boilerplate and local coding work → ${wc.name} (id: ${wc.id}). Do NOT give coding work to other local models.`;
-  return `- Simple tasks and boilerplate → a local Ollama employee: ${by('ollama')}.`;
-}
-function continueRules() {
-  const by = (...types) => state.employees.filter(e => types.includes(e.type)).map(e => `${e.name} (id: ${e.id})`).join(', ') || '(none available)';
-  return [
-    `- UI design, layout, CSS and styling work → the Gemini employee: ${by('gemini')}.`,
-    `- Complex coding, debugging, refactoring and architecture → Claude or Codex: ${by('claude', 'codex')}.`,
-    localCoderRule(by),
-    `- The "final" answer goes straight back to a developer in VS Code: make it complete and ready to use (code blocks where relevant), in the user's language.`,
-  ].join('\n');
-}
+// Manager for Continue manager mode: Settings -> Continue manager, else CONTINUE_MANAGER in .env (id or name).
+// Nobody is picked by role, type or position: without one, manager mode answers with a clear configuration error.
+function continueManager() { return findEmp(state.settings.continueManager) || findEmp(ENV.CONTINUE_MANAGER) || null; }
+// delegation rules: Settings -> manager rules; empty = choose by the roles listed in TEAM (no employee or provider named)
+const DEFAULT_MANAGER_RULES = '- Delegate each task to the employee whose role (see TEAM) fits it best.\n' +
+  '- The "final" answer goes straight back to a developer in VS Code: make it complete and ready to use (code blocks where relevant), in the user\'s language.';
+const managerRules = () => String(state.settings.managerRules || '').trim() || DEFAULT_MANAGER_RULES;
+const managerMaxSteps = () => Math.max(1, Math.min(20, Number(state.settings.managerMaxSteps) || 6));
 // Continue may send several rounds: tool results arrive as role "tool" or - with system-message tools
 // (e.g. MCP servers such as Notion) - as role "user" right after an assistant tool call.
 // Classify every user/tool message so the user's real request is never mistaken for a tool result.
@@ -990,8 +1199,10 @@ function continueGoal(messages, overrideLast) {
   const budget = (arr, total) => { const out = []; let used = 0; for (const x of [...arr].reverse()) { if (used + x.length > total) break; out.unshift(x); used += x.length; } return out; };
   const sys = msgs.filter(m => m && m.role === 'system').map(m => partText(m.content)).filter(Boolean).join('\n\n');
   let ctx = '';
-  if (sys) ctx += `CONTEXT FROM THE EDITOR (system prompt):\n${sys.slice(-12000)}\n\n`;
-  const earlier = budget(c.earlierUsers.map((t, i) => `(${i + 1}) ${clip(t, 4000)}`), 12000);
+  // the editor's system prompt (rules / restrictions) and the chat's first request are never truncated
+  if (sys) ctx += `CONTEXT FROM THE EDITOR (system prompt):\n${sys}\n\n`;
+  const firstReq = c.earlierUsers.length ? [`(1, original request) ${c.earlierUsers[0]}`] : [];
+  const earlier = [...firstReq, ...budget(c.earlierUsers.slice(1).map((t, i) => `(${i + 2}) ${clip(t, 4000)}`), 12000)];
   if (earlier.length) ctx += `EARLIER USER MESSAGES IN THIS CHAT:\n${earlier.join('\n\n')}\n\n`;
   const asst = budget(c.assistants.slice(-4).map(x => clip(x.text, 2500)), 8000);
   if (asst.length) ctx += `RECENT ASSISTANT REPLIES:\n${asst.join('\n\n---\n\n')}\n\n`;
@@ -1007,7 +1218,7 @@ function continueGoal(messages, overrideLast) {
 const teamCache = new Map(); // sha1(last user text) -> { text, at }
 const turnKey = (t) => crypto.createHash('sha1').update(String(t)).digest('hex');
 function cacheTeam(key, text) {
-  teamCache.set(key, { text, at: Date.now() });
+  teamCache.set(key, { text, at: Date.now(), rounds: 0 });
   for (const [k, v] of teamCache) if (teamCache.size > 50 || Date.now() - v.at > 3 * 3600e3) teamCache.delete(k);
 }
 const AGENT_SCHEMA = JSON.stringify({ type: 'object', required: ['content', 'tool_calls'], properties: {
@@ -1025,7 +1236,7 @@ function agentTranscript(messages) {
   return out.slice(-45000);
 }
 function agentPrompt({ messages, tools, teamText }) {
-  const sys = (Array.isArray(messages) ? messages : []).filter(m => m && m.role === 'system').map(m => partText(m.content)).join('\n\n').slice(-12000);
+  const sys = (Array.isArray(messages) ? messages : []).filter(m => m && m.role === 'system').map(m => partText(m.content)).join('\n\n'); // never truncated (rules)
   const toolDefs = tools.map(t => t && t.function ? { name: t.function.name, description: t.function.description || '', parameters: t.function.parameters || {} } : null).filter(Boolean);
   const prompt = `You are the TOOL-CALLING EXECUTOR for an AI team connected to the Continue extension in VS Code (the user's machine may be Windows).
 The team has already analysed the request and produced the final solution (below). Your job is to apply it in the user's editor by emitting tool calls, using ONLY the tools listed. The editor executes them and sends back results.
@@ -1044,7 +1255,7 @@ AVAILABLE TOOLS (JSON schemas):
 ${JSON.stringify(toolDefs).slice(0, 30000)}
 
 TEAM RESULT (analysis + final code to apply):
-${teamText ? String(teamText).slice(0, 40000) : '(no team result available — work from the conversation)'}
+${teamText || '(no team result available — work from the conversation)'}
 
 CONVERSATION SO FAR:
 ${agentTranscript(messages)}`;
@@ -1057,19 +1268,20 @@ function toOaiCalls(list, toolDefs) {
     .map(c => ({ id: 'call_' + crypto.randomBytes(9).toString('hex'), type: 'function', function: { name: c.name, arguments: typeof c.arguments === 'string' ? c.arguments : JSON.stringify(c.arguments || {}) } }));
 }
 // Claude Code (subscription CLI, its own tools disabled) with a strict JSON schema
+// Claude Code CLI (its own tools disabled) answering with a strict JSON schema: the tool turn of a Claude-type employee.
+// Model: the employee's own, else AGENT_TOOL_MODEL from .env, else the CLI's default.
 async function agentToolStep({ messages, tools, teamText, signal, model: forceModel }) {
-  const claudeEmp = state.employees.find(e => e.type === 'claude');
-  const model = forceModel || ENV.AGENT_TOOL_MODEL || (claudeEmp && claudeEmp.model) || 'sonnet';
+  const model = forceModel || ENV.AGENT_TOOL_MODEL || '';
   const { prompt, toolDefs } = agentPrompt({ messages, tools, teamText });
   let result = null, structured = null, isError = false;
-  const r = await runCli({ bin: state.settings.bins.claude, cwd: WORKDIR, signal, prompt,
-    args: ['-p', '--output-format', 'json', '--model', model, '--tools', '', '--no-session-persistence', '--json-schema', AGENT_SCHEMA],
+  const r = await runCli({ bin: state.settings.bins.claude, cwd: isolatedDir(), signal, prompt, // files are on the editor's machine
+    args: ['-p', '--output-format', 'json', ...(model ? ['--model', model] : []), '--tools', '', '--no-session-persistence', '--json-schema', AGENT_SCHEMA],
     onJson: (ev) => { if (ev.type === 'result') { structured = ev.structured_output; result = ev.result; isError = !!ev.is_error; } } });
   if (!structured && typeof result === 'string') { try { structured = JSON.parse(result); } catch {} }
   if (isError || !structured) throw new Error((typeof result === 'string' && result) || `tool-calling step failed (exit ${r.code})`);
   const calls = toOaiCalls(structured.tool_calls, toolDefs);
   const dropped = (structured.tool_calls || []).length - calls.length;
-  log(`agent step (${model}): ${calls.map(c => c.function.name).join(', ') || 'no tool calls'}${dropped ? ` (dropped ${dropped} unknown)` : ''}`);
+  log(`agent step (${model || 'default model'}): ${calls.map(c => c.function.name).join(', ') || 'no tool calls'}${dropped ? ` (dropped ${dropped} unknown)` : ''}`);
   return { content: String(structured.content || ''), tool_calls: calls };
 }
 
@@ -1078,16 +1290,18 @@ async function agentToolStep({ messages, tools, teamText, signal, model: forceMo
 // receives Continue's tools + tool_choice and the conversation; its tool_calls go back to Continue unchanged.
 // Follow-up rounds (role "tool" results) go straight to that same step - the chain is NOT re-run.
 //   Ollama / OpenAI-compatible (NVIDIA...) -> native /v1/chat/completions with tools (real function calling)
-//   Claude -> Claude Code CLI with a strict JSON schema; Codex / Gemini CLI -> JSON answer parsed
-// If the tool step fails (rate limit, outage, empty / blocked answer) the Claude executor takes over the same turn.
+//   Claude Code -> CLI with a strict JSON schema; other CLIs / APIs without function calling -> JSON answer parsed
+// If the tool step fails (rate limit, outage, empty / blocked answer) the employee's configured backups take over the
+// same turn (see fallbackPlan); without one the error is returned.
 const CLIENT_TOOL_RULES = `You are the EXECUTION step of an AI team, connected to the Continue extension in the developer's VS Code.
 The project files live on the DEVELOPER'S machine (may be Windows) — NOT on the server you run on. Use ONLY the provided tools to read, search and edit files; the editor executes each call and returns the result in the next message.
 - Use exact tool and argument names from the tool schemas and file paths exactly as they appear in the conversation.
 - Read a file before editing it if you have not seen it; prefer targeted edit tools over rewriting whole files.
 - Emit only the calls needed for the next step (several independent calls at once are fine). Check earlier tool results: never repeat work that already succeeded; fix failures.
 - When everything is done (or no change is needed), answer without tool calls with a short summary in the user's language.`;
-const toolSessions = new Map(); // sha1(model + user request) -> { empId, context, runId, chain, at }
-function saveToolSession(key, v) { toolSessions.set(key, { ...v, at: Date.now() }); for (const [k, x] of toolSessions) if (toolSessions.size > 50 || Date.now() - x.at > 6 * 3600e3) toolSessions.delete(k); }
+// tool-step sessions: found by the ids of the tool calls the editor answers, else by conversation + request
+// (never by the request text alone - a new or compacted chat must not continue another run)
+const toolSessions = wf.createSessionRegistry();
 function oaiMessages(messages) {
   return (Array.isArray(messages) ? messages : []).filter(m => m && m.role && m.role !== 'system').map(m => {
     const o = { role: m.role, content: m.content == null ? (m.role === 'assistant' ? null : '') : (typeof m.content === 'string' ? m.content : partText(m.content)) };
@@ -1098,14 +1312,18 @@ function oaiMessages(messages) {
   });
 }
 const toolDefsOf = (tools) => tools.map(t => t && t.function ? { name: t.function.name, description: t.function.description || '', parameters: t.function.parameters || {} } : null).filter(Boolean);
-const toolCapable = (emp) => emp.type === 'ollama' || (emp.type === 'provider' && !!((resolveProvider(emp.providerId) || {}).caps || {}).tools);
+// native function calling: the employee's override (Edit employee -> Tool calling), else what the adapter supports
+const toolCapable = (emp) => capOverride(emp, 'native_tool_calling') ?? (emp.type === 'ollama' || (emp.type === 'provider' && !!((resolveProvider(emp.providerId) || {}).caps || {}).tools));
+// can take a tool turn at all (natively or through a JSON answer); image generators cannot
+const canToolTurn = (emp) => !!emp && textCapable(emp) && !!CONNECTORS[emp.type];
 async function nativeToolCall(emp, { messages, tools, tool_choice }, context, signal) {
   const P = emp.type === 'provider' ? resolveProvider(emp.providerId) : null;
   if (emp.type === 'provider' && !P) throw new Error('Provider connection not found');
   const base = P ? P.baseUrl : ollamaBase(state.settings, emp.baseUrl);
-  const editorSys = (Array.isArray(messages) ? messages : []).filter(m => m && m.role === 'system').map(m => partText(m.content)).join('\n\n').slice(-12000);
+  const editorSys = (Array.isArray(messages) ? messages : []).filter(m => m && m.role === 'system').map(m => partText(m.content)).join('\n\n'); // never truncated (rules)
   const sys = [CLIENT_TOOL_RULES, masterPrompt(emp), emp.role ? `Your role in the team: ${emp.role}` : '',
-    context ? `TEAM CONTEXT (analysis from the earlier chain steps — apply it with the tools):\n${String(context).slice(0, 40000)}` : '',
+    // head (run header, request) and tail (this step's task) are kept; only the middle of a very long context is trimmed
+    context ? `TEAM CONTEXT (analysis from the earlier chain steps — apply it with the tools):\n${context}` : '',
     editorSys ? `EDITOR SYSTEM PROMPT:\n${editorSys}` : ''].filter(Boolean).join('\n\n');
   const bodyObj = { model: emp.model, messages: [{ role: 'system', content: sys }, ...oaiMessages(messages)], tools, ...(tool_choice ? { tool_choice } : {}), stream: false, temperature: 0.2 };
   const body = JSON.stringify(bodyObj);
@@ -1127,17 +1345,17 @@ async function nativeToolCall(emp, { messages, tools, tool_choice }, context, si
   if (!calls.length && !String(content || '').trim()) throw Object.assign(new Error(`${emp.model}: empty answer (no text, no tool calls)`), { code: 'incomplete' });
   return { content: content || '', tool_calls: calls };
 }
-async function jsonToolCall(emp, ct, context, signal) { // Codex / Gemini CLI: same executor prompt, JSON parsed from the answer
+async function jsonToolCall(emp, ct, context, signal) { // CLIs / APIs without function calling: executor prompt, JSON parsed from the answer
   const { prompt, toolDefs } = agentPrompt({ messages: ct.messages, tools: ct.tools, teamText: context });
   const conn = CONNECTORS[emp.type];
   const r = await conn.run({ prompt: prompt + '\n\nReply with ONLY that JSON object — no prose, no code fences. Do not run commands or touch files on this machine.',
-    ...empConn(emp), cwd: WORKDIR, signal, onDelta: () => {}, bins: state.settings.bins, settings: state.settings, timeoutMs: CLI_STEP_MS, system: isApiEmp(emp) ? masterPrompt(emp) : undefined });
+    ...empConn(emp), cwd: isolatedDir(), trustCwd: isolatedTrust(ISOLATED_DIR), signal, onDelta: () => {}, bins: state.settings.bins, settings: state.settings, timeoutMs: CLI_STEP_MS, system: isApiEmp(emp) ? masterPrompt(emp) : undefined });
   const txt = String(r.text || '');
   let j = null; for (let i = txt.indexOf('{'); i >= 0 && !j; i = txt.indexOf('{', i + 1)) { const e = txt.lastIndexOf('}'); try { const x = JSON.parse(txt.slice(i, e + 1)); if (x && ('tool_calls' in x || 'content' in x)) j = x; } catch {} }
   if (!j) throw Object.assign(new Error(`${emp.name}: no JSON tool answer`), { code: 'incomplete' });
   return { content: String(j.content || ''), tool_calls: toOaiCalls(j.tool_calls, toolDefs) };
 }
-// one tool-step turn (initial or follow-up), shown in the panel; falls back to the Claude executor
+// one tool-step turn (initial or follow-up), shown in the panel; on failure the employee's configured backups
 async function clientToolTurn(run, emp, ct, context, opts = {}) {
   const ctx = stepKeyCtx(run, emp), t0 = Date.now();
   try { const r = await keyCtx.run(ctx, () => clientToolTurnInner(run, emp, ct, context, opts)); logKeylessStep(ctx, emp, t0); return r; }
@@ -1150,31 +1368,93 @@ async function clientToolTurnInner(run, emp, ct, context, { label = 'client tool
     m.text = t; broadcast('msg.delta', { runId: run.id, msgId: m.id, text: t }); endMsg(run, m); };
   setEmpStatus(emp, 'working');
   try {
-    const r = toolCapable(emp) ? await nativeToolCall(emp, ct, context, signal)
-      : emp.type === 'claude' ? await agentToolStep({ messages: ct.messages, tools: ct.tools, teamText: context, signal, model: emp.model || undefined })
-      : (emp.type === 'codex' || emp.type === 'gemini' || emp.type === 'provider') ? await jsonToolCall(emp, ct, context, signal)
-      : await agentToolStep({ messages: ct.messages, tools: ct.tools, teamText: context, signal });
+    const r = await toolCallWith(emp, ct, context, signal);
     log(`client tools [${emp.name}]: ${r.tool_calls.map(c => c.function.name).join(', ') || 'final answer'}`);
     setEmpStatus(emp, 'done'); show(r); return r;
   } catch (e) {
     setEmpStatus(emp, e.code === 'stopped' ? 'idle' : 'error', e.message);
     if (e.code === 'stopped' || (signal && signal.aborted)) { if (m) endMsg(run, m, { status: 'error', error: 'Stopped', errorKey: 'stopped' }); throw e; }
-    if (emp.type === 'claude') { if (m) endMsg(run, m, { status: 'error', error: e.message }); throw e; }
-    log(`client tools [${emp.name}] failed (${e.message}) → Claude executor`);
-    { const reason = fallbackReason(e, fallbackKind(e) || 'incomplete'), kc = keyCtx.getStore();
-      reqLog(`[fallback] ${empWho(emp)} -> Claude (tool executor) reason: ${reason}${kc && kc.last && kc.last.total ? ` (last key ${keyLabel(kc.last)})` : ''}`, true);
-      setEmpKey(emp, { fallback: { to: 'Claude executor', reason, at: now() } });
-      if (m) m.backup = { name: 'Claude executor', for: emp.name, from: emp.name, reason }; }
-    if (run) sysMsg(run, 'sys_fallback_' + (fallbackKind(e) || 'incomplete'), { from: emp.name, to: 'Claude (tool executor)', sec: Math.round(OLLAMA_STALL_MS / 1000), min: Math.round(OLLAMA_MAX_MS / 60000) });
-    const r = await agentToolStep({ messages: ct.messages, tools: ct.tools, teamText: context, signal });
-    show(r, 'Claude executor'); return r;
+    // only the backups this employee is configured for (employee -> global -> automatic when enabled); none -> the error
+    const kind = fallbackKind(e) || 'incomplete', reason = fallbackReason(e, kind), cands = toolFallbackFor(emp);
+    if (!cands.length) {
+      reqLog(`[fallback] ${empWho(emp)} tool step failed (${reason}) -> no backup configured`, true);
+      if (run) sysMsg(run, 'sys_fallback_none', { from: emp.name });
+      if (m) endMsg(run, m, { status: 'error', error: e.message }); throw e;
+    }
+    let lastErr = e, from = emp;
+    for (const next of cands) {
+      log(`client tools [${from.name}] failed (${lastErr.message}) → ${next.name}`);
+      { const kc = keyCtx.getStore();
+        reqLog(`[fallback] ${empWho(from)} -> ${empWho(next)} (tool step) reason: ${fallbackReason(lastErr, fallbackKind(lastErr) || 'incomplete')}${kc && kc.last && kc.last.total ? ` (last key ${keyLabel(kc.last)})` : ''}`, true);
+        setEmpKey(from, { fallback: { to: next.name, reason, at: now() } });
+        if (m) m.backup = { name: next.name, for: emp.name, from: from.name, reason }; }
+      if (run) sysMsg(run, 'sys_fallback_' + (fallbackKind(lastErr) || 'incomplete'), { from: from.name, to: next.name, sec: Math.round(OLLAMA_STALL_MS / 1000), min: Math.round(OLLAMA_MAX_MS / 60000) });
+      try { const r = await toolCallWith(next, ct, context, signal); r.by = next.name; show(r, next.name); return r; }
+      catch (e2) { if (e2.code === 'stopped' || (signal && signal.aborted)) throw e2; lastErr = e2; from = next; }
+    }
+    if (run) sysMsg(run, 'sys_fallback_none', { from: from.name });
+    if (m) endMsg(run, m, { status: 'error', error: lastErr.message }); throw lastErr;
   }
 }
-const toolStepIndex = (steps) => { const i = steps.findIndex(s => s && s.useClientTools); return i >= 0 ? i : steps.length - 1; };
+// one tool-calling turn with a given employee: native function calling where the API has it, else the CLI paths
+async function toolCallWith(emp, ct, context, signal) {
+  if (!canToolTurn(emp)) throw Object.assign(new Error(`${emp.name} cannot take a tool-calling turn (type ${emp.type})`), { code: 'incapable' });
+  return toolCapable(emp) ? nativeToolCall(emp, ct, context, signal)
+    : emp.type === 'claude' ? agentToolStep({ messages: ct.messages, tools: ct.tools, teamText: context, signal, model: emp.model || undefined })
+    : jsonToolCall(emp, ct, context, signal);
+}
+// backups for a failed tool step: exactly the employee's fallback plan (any type), minus employees that cannot call tools
+const toolFallbackFor = (emp) => fallbackPlan(emp).list.filter(canToolTurn);
+// the employee that turns a team answer into editor tool calls (Continue + tools without a client-tool workflow):
+// Settings -> Tool executor. Not configured -> null (the request fails with a clear message, nobody is picked)
+const toolExecutor = () => findEmp(state.settings.toolExecutor) || null;
+// tool-call rounds one client-tool step may request: the step's own maxToolRounds, else Settings -> maxToolRounds
+const toolRoundLimit = (step) => Math.max(1, Math.min(200, Number(step && step.maxToolRounds) || Number(state.settings.maxToolRounds) || 20));
+const SESSION_EXPIRED = 'tool session expired: this conversation\'s workflow is no longer active on the server (restarted, or idle too long), ' +
+  'so its tool results cannot be continued reliably. Nothing was re-run. Send your request again to start a new run.';
+// One workflow can span several history entries (the first run + one continuation per finished tool step). After a
+// follow-up, every entry of it describes the same workflow: shared report/status; once it is over, the first run's
+// top-level output and finishedAt are the final answer and time (before, they still showed the tool step's preamble).
+function syncWorkflowRuns(sess, { cont, final, error }) {
+  const ids = [...new Set([sess.rootRunId, sess.runId].filter(Boolean))];
+  const runs = ids.map(id => allRuns().find(r => r.id === id)).filter(Boolean);
+  const root = runs[0];
+  const status = sess.report ? sess.report.status : null;
+  for (const r of runs) { r.report = sess.report; r.workflowStatus = status; }
+  if (cont) {
+    cont.continuationOf = root ? root.id : sess.runId; cont.workflowStatus = status;
+    for (const r of runs) r.continuedIn = [...new Set([...(r.continuedIn || []), cont.id])];
+  }
+  if (status !== 'awaiting_tools' && root) {
+    if (final != null) root.output = final;
+    if (error) root.workflowError = error;
+    root.finishedAt = (sess.report && sess.report.finishedAt) || now();
+    completeWorkflow(root, { error });
+  }
+}
+// the whole workflow is over: run.completed / run.failed and the memory summary, once, on its first run, covering the
+// messages and images of every continuation
+function completeWorkflow(root, { error } = {}) {
+  if (!root || root.completionSent) return;
+  const all = [root, ...(root.continuedIn || []).map(id => allRuns().find(r => r.id === id)).filter(Boolean)];
+  emitCompletion(root, { status: error ? 'error' : 'done', error: error || undefined, output: root.output, images: all.flatMap(r => r.images || []),
+    finishedAt: root.finishedAt, err: !!error, messages: all.flatMap(r => r.messages || []) });
+}
+// a follow-up tool turn failed (after any configured backups): the step and the workflow end with that error
+function failToolStage(sess, reason) {
+  if (!sess.report || !['awaiting_tools', 'running'].includes(sess.report.status)) return;
+  const st = sess.report.stages.find(x => x.index === sess.index);
+  if (st) { st.status = 'error'; st.error = reason; st.finishedAt = now(); }
+  sess.report.errors.push({ stage: sess.index + 1, error: reason });
+  wf.finishReport(sess.report, { status: 'error', reason });
+}
+// steps that use the editor's tools: every step flagged useClientTools; none flagged -> the last step (as before)
+const isToolStepOf = (steps, i) => (steps.some(s => s && s.useClientTools) ? !!(steps[i] && steps[i].useClientTools) : i === steps.length - 1);
 
 // ----- Live Notion report via n8n -----
 // GET <NOTION_PROJECT_URL>?name=<project>  (header auth: .env N8N_AUTOMATION_HEADER / N8N_AUTOMATION_TOKEN). Off unless both are set.
-// Any failure (no token, 401/403/404, timeout) is silent: the request continues normally.
+// A failure (no token, 401/403/404, timeout) does not stop a request on its own: the document is reported as unavailable,
+// and only a workflow / request that requires fresh or complete context is refused (see contextBlockers).
 const NOTION_URL = ENV.NOTION_PROJECT_URL || '';
 // Known projects (priority 1). Extend with .env: NOTION_PROJECTS=Name A,name-b,...
 const KNOWN_PROJECTS = (ENV.NOTION_PROJECTS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -1193,7 +1473,8 @@ const NAME_STOP = new Set([
   'notion', 'mcp', 'project', 'projects', 'page', 'report', 'status', 'for', 'in', 'on', 'of', 'with', 'and', 'or', 'the', 'a', 'an', 'my', 'our', 'this', 'that', 'from', 'to', 'is', 'what', 'which',
   'check', 'read', 'review', 'see', 'show', 'get', 'update', 'fix', 'build', 'create', 'please', 'tasks', 'task', 'file', 'code', 'new', 'current',
 ]);
-const normName = (x) => String(x || '').toLowerCase().replace(/[‌]/g, ' ').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+const normName = wf.projectKey; // one key per project: case, '-', '_' and extra spaces do not matter
+const pk = wf.projectKey;
 const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // whole verb forms only (so names like «کنکور» or «میلاد» are not rejected): بکن، ببین، بخونی، میخوام، میشه، نمی‌کنم...
 const isVerbish = (w) => /^(ن?می[‌]?|ن?ب)?(کن|بین|خون|خوان|نویس|ساز|گو|ده|فرست)(م|ی|د|یم|ید|ند|ین)?$/.test(w) || /^ن?می[‌]?(خوا|خا|شه|شود|کن|تون|توان|گ|ده|بین|رس|دون|دان)\S*$/.test(w);
@@ -1222,7 +1503,9 @@ function projectNames(msgsOrText) {
   if (known.length) return known.slice(0, 3);
   // 2) only the phrase right after "پروژه" / "project" (never after "Notion")
   const out = [];
-  const add = (n) => { const c = cleanProjectName(n); if (c && !out.some(o => o.toLowerCase() === c.toLowerCase())) out.push(c); };
+  // an alias spelling of a configured project ("example-project" for "Example Project") resolves to that project's name
+  const canon = (c) => knownProjects().find(k => pk(k) === pk(c)) || projReg.list.find(p => pk(p.name) === pk(c))?.name || c;
+  const add = (n) => { const c0 = cleanProjectName(n), c = c0 && canon(c0); if (c && !out.some(o => pk(o) === pk(c))) out.push(c); };
   const KW = '(?:پروژه(?:‌ی|ی|ٔ|‌ٔ)?|project)';
   // quoted: پروژه «X» / project "X"
   for (const m of request.matchAll(new RegExp(KW + '\\s*[:：]?\\s*(?:«([^»\\n]{2,60})»|"([^"\\n]{2,60})"|“([^”\\n]{2,60})”|`([^`\\n]{2,60})`)', 'gi'))) add(m[1] || m[2] || m[3] || m[4]);
@@ -1241,21 +1524,65 @@ function projectNames(msgsOrText) {
   }
   return out.slice(0, 3);
 }
-const notionCache = new Map(); // name(lower) -> { report, at }
+const notionCache = new Map(); // name(lower) -> { doc, at } - a short reuse window for Continue's agent rounds
+// Everything the source returns besides the text is kept as the document's metadata (ids, properties, tasks,
+// truncation flags...), so canonical ids reach every step unchanged. Only an oversized value is left out - and named.
+const META_MAX_CHARS = 60000;
+function docMeta(j) {
+  const meta = {}, omitted = [];
+  for (const [k, v] of Object.entries(j || {})) { if (k !== 'report') meta[k] = v; }
+  let size = JSON.stringify(meta).length;
+  for (const k of Object.keys(meta).sort((a, b) => JSON.stringify(meta[b]).length - JSON.stringify(meta[a]).length)) {
+    if (size <= META_MAX_CHARS) break;
+    const n = JSON.stringify(meta[k]).length; delete meta[k]; size -= n; omitted.push(`${k} (${n} chars)`);
+  }
+  if (omitted.length) meta.metadataOmitted = omitted;
+  return meta;
+}
+const NOTION_FETCH_MS = (Number(ENV.NOTION_FETCH_TIMEOUT_SEC) || 20) * 1000;
+const NOTION_MAX_PAGES = Math.max(1, Math.min(200, Number(ENV.NOTION_MAX_PAGES) || 50));
+const nextCursorOf = (j) => { const pg = (j && j.pagination) || {}; return String(pg.nextCursor || pg.next_cursor || (j && (j.nextCursor || j.next_cursor)) || ''); };
+// GET <NOTION_PROJECT_URL>?name=<project>[&cursor=<nextCursor>] -> { report, meta, completeness, error? }
+//   completeness comes from the source's own flags (wf.sourceCompleteness). When it reports more pages and a cursor,
+//   the next pages are requested with ?cursor= and appended; a source that ignores the cursor (returns the same page
+//   again) or fails part-way leaves the document marked incomplete, with the reason in meta.paginationNote.
 async function fetchNotionReport(name, { force = false } = {}) {
-  const key = name.toLowerCase(); const hit = notionCache.get(key);
-  if (!force && hit && Date.now() - hit.at < 2 * 60 * 1000) return hit.report; // Continue agent rounds reuse it
-  if (!ENV.N8N_AUTOMATION_TOKEN || !NOTION_URL) return null;
+  const key = pk(name); const hit = notionCache.get(key);
+  if (!force && hit && Date.now() - hit.at < 2 * 60 * 1000) return hit.doc;
+  if (!ENV.N8N_AUTOMATION_TOKEN || !NOTION_URL) return { report: null, error: 'Notion (n8n) is not configured' };
+  const H = { [ENV.N8N_AUTOMATION_HEADER || 'Authorization']: ENV.N8N_AUTOMATION_TOKEN, Accept: 'application/json' };
+  const get = async (cursor) => {
+    const u = new URL(NOTION_URL); u.searchParams.set('name', name); if (cursor) u.searchParams.set('cursor', cursor);
+    const r = await fetch(u, { headers: H, signal: AbortSignal.timeout(NOTION_FETCH_MS) });
+    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
+    return r.json().catch(() => ({}));
+  };
+  let doc;
   try {
-    const r = await fetch(`${NOTION_URL}?name=${encodeURIComponent(name)}`, {
-      headers: { [ENV.N8N_AUTOMATION_HEADER || 'Authorization']: ENV.N8N_AUTOMATION_TOKEN, Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
-    if (!r.ok) { log(`notion "${name}": HTTP ${r.status}`); notionCache.set(key, { report: null, at: Date.now() }); return null; }
-    const j = await r.json().catch(() => ({}));
-    const report = typeof j.report === 'string' && j.report.trim() ? j.report.trim() : null;
-    log(`notion "${name}": ${report ? report.length + ' chars' : 'no report'}`);
-    notionCache.set(key, { report, at: Date.now() });
-    return report;
-  } catch (e) { log(`notion "${name}": ${e.name === 'TimeoutError' ? 'timeout 6s' : e.message}`); return null; }
+    let j = await get('');
+    const first = typeof j.report === 'string' && j.report.trim() ? j.report.trim() : null;
+    if (!first) doc = { report: null, notFound: true, error: 'the source returned no report for this name' };
+    else {
+      const parts = [first], seenKeys = new Set([wf.docKey(first)]), seenCursors = new Set(); let note = '', last = j;
+      while (wf.sourceCompleteness(docMeta(last)) === 'incomplete' && nextCursorOf(last) && parts.length < NOTION_MAX_PAGES) {
+        const c = nextCursorOf(last);
+        if (seenCursors.has(c)) { note = 'the source returned the same cursor twice; pagination stopped'; break; }
+        seenCursors.add(c);
+        let k; try { k = await get(c); } catch (e) { note = `page ${parts.length + 1} could not be fetched (${e.name === 'TimeoutError' ? 'timeout' : e.message})`; break; }
+        const more = typeof k.report === 'string' ? k.report.trim() : '';
+        if (!more || seenKeys.has(wf.docKey(more))) { note = 'the source does not support the cursor parameter (it returned the first page again), so only the first page is available'; break; }
+        seenKeys.add(wf.docKey(more)); parts.push(more); last = k;
+      }
+      if (parts.length >= NOTION_MAX_PAGES && wf.sourceCompleteness(docMeta(last)) === 'incomplete' && !note) note = `stopped after ${NOTION_MAX_PAGES} pages (NOTION_MAX_PAGES)`;
+      // the first page's metadata (ids, title, properties) with the LAST page's truncation / pagination state
+      const meta = { ...docMeta(j), ...(parts.length > 1 ? { truncated: last.truncated, pagination: last.pagination, pagesFetched: parts.length } : {}), ...(note ? { paginationNote: note } : {}) };
+      if (parts.length > 1 && last.truncated === undefined) delete meta.truncated;
+      doc = { report: parts.join('\n\n'), meta, completeness: wf.sourceCompleteness(meta) };
+    }
+  } catch (e) { doc = { report: null, ...(e.status === 404 ? { notFound: true } : {}), error: e.name === 'TimeoutError' ? `timeout after ${NOTION_FETCH_MS / 1000} s` : e.message }; }
+  log(`notion "${name}": ${doc.report ? `${doc.report.length} chars, ${doc.completeness}${doc.meta.paginationNote ? ' (' + doc.meta.paginationNote + ')' : ''}` : doc.error}`);
+  notionCache.set(key, { doc, at: Date.now() });
+  return doc;
 }
 // ----- Per-project Notion cache (local cache first) -----
 // A project's Notion report is cached in TWO places that are always written together:
@@ -1266,59 +1593,67 @@ async function fetchNotionReport(name, { force = false } = {}) {
 // First time (no cache): fetched once, used for that request, summarized, and saved only after the user confirms
 // ("Save Notion cache" in the next message, or the Save button in the panel).
 const NOTION_CACHE_DIR = path.join(DATA_DIR, 'notion-cache');
-const REPO_NOTION_FILE = path.join(ROOT, 'docs', 'notion_cache.json');
+// NOTION_SELF_CACHE_FILE (optional) moves this panel's own copy, e.g. so an isolated instance or a test never touches the real one
+const REPO_NOTION_FILE = ENV.NOTION_SELF_CACHE_FILE ? path.resolve(expandHome(ENV.NOTION_SELF_CACHE_FILE)) : path.join(ROOT, 'docs', 'notion_cache.json');
 // project -> repo path: NOTION_REPO_DIRS in .env (editable in Settings) - "Name=/abs/path;Other=/path2".
 // Built-in: SELF_REPO ("crew-proxy", or "ai-team" on older installs) = this panel's own folder. A name without a mapping that matches ~/<name>/ (a git or
 // package repo in the home folder) is used too.
 const parseRepoDirs = (v) => String(v || '').split(/[;\n]/).map(x => x.split('=')).filter(x => x.length >= 2 && x[0].trim())
   .map(([n, ...d]) => [n.trim(), d.join('=').trim().replace(/^~(?=\/|$)/, os.homedir())]).filter(([, d]) => d);
 const repoDirsList = () => parseRepoDirs(ENV.NOTION_REPO_DIRS);
-const NOTION_REPO_DIRS = { filter: (f) => repoDirsList().map(([n, d]) => [n.toLowerCase(), d]).filter(f) }; // legacy shape used below
+const NOTION_REPO_DIRS = { filter: (f) => repoDirsList().map(([n, d]) => [pk(n), d]).filter(f) }; // legacy shape used below
 function repoDirFor(name) {
-  const k = String(name || '').toLowerCase(); if (!k) return null;
+  const k = pk(name); if (!k) return null;
   const local = (d) => { try { return structure.assertLocalDir(d); } catch (e) { log(`repo path refused for "${name}": ${e.message}`); return null; } };
-  const ws = projReg.list.find(p => p.repo && p.name.toLowerCase() === k); if (ws) return local(ws.repo);
-  const m = repoDirsList().find(([n]) => n.toLowerCase() === k); if (m) return local(m[1]);
-  if (k === SELF_REPO.toLowerCase() || ['crew-proxy', 'crew proxy', 'crewproxy', 'ai-team', 'ai team'].includes(k)) return ROOT;
+  const ws = projReg.list.find(p => p.repo && pk(p.name) === k); if (ws) return local(ws.repo);
+  const m = repoDirsList().find(([n]) => pk(n) === k); if (m) return local(m[1]);
+  if (k === pk(SELF_REPO) || ['crew proxy', 'crewproxy', 'ai team'].includes(k)) return ROOT;
   const guess = path.join(os.homedir(), String(name).trim());
   try { if (path.dirname(guess) === os.homedir() && !structure.IGNORE_DIRS.has(path.basename(guess)) && fs.lstatSync(guess).isDirectory()
     && ['.git', 'package.json', 'pyproject.toml', 'go.mod', 'Cargo.toml'].some(f => fs.existsSync(path.join(guess, f)))) return local(guess); } catch {}
   return null;
 }
-function repoErr(name) { const m = repoDirsList().find(([n]) => n.toLowerCase() === String(name).toLowerCase()); if (!m) return ''; try { structure.assertLocalDir(m[1]); return ''; } catch (e) { return e.message; } }
+function repoErr(name) { const m = repoDirsList().find(([n]) => pk(n) === pk(name)); if (!m) return ''; try { structure.assertLocalDir(m[1]); return ''; } catch (e) { return e.message; } }
 const workspaceRepoNames = (pid) => { const p = projReg.list.find(x => x.id === pid); return p && p.repo ? [p.name] : []; };
 const knownProjects = () => [...new Set([...KNOWN_PROJECTS, ...repoDirsList().map(([n]) => n), ...projReg.list.filter(p => p.repo).map(p => p.name)])];
 const SYNC_NOTION_RE = /\b(?:sync|update|refresh)\s+notion\b|(?:همگام[\s‌]*سازی|به[\s‌]*روز[\s‌]*رسانی|آپدیت|بروزرسانی)\s*(?:ی\s*)?(?:کش\s*)?(?:نوشن|notion)/i;
 const SAVE_NOTION_RE = /\bsave\s+(?:the\s+)?notion\s+cache\b|ذخیره(?:\s*ی)?\s*(?:کش|کَش)\s*(?:نوشن|notion)|(?:کش|کَش)\s*(?:نوشن|notion)\s*(?:را|رو)?\s*ذخیره/i;
 const notionSlug = (n) => String(n).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'project';
 const notionPending = new Map(); // name(lower) -> { name, report, fetchedAt } - fetched, waiting for the user's OK
-const repoNotionFiles = (name) => [REPO_NOTION_FILE, ...NOTION_REPO_DIRS.filter(([n]) => n === String(name).toLowerCase()).map(([, d]) => path.join(d, 'docs', 'notion_cache.json'))];
+// internal caches stay out of target repos: the copies in mapped repos are written only with REPO_CACHE_COPIES=1
+// (REPO_NOTION_FILE is this panel's own git-ignored docs/ folder)
+const REPO_CACHE_COPIES = ENV.REPO_CACHE_COPIES === '1';
+const repoNotionFiles = (name, { write = false } = {}) => [REPO_NOTION_FILE, ...(write && !REPO_CACHE_COPIES ? [] : NOTION_REPO_DIRS).filter(([n]) => n === pk(name)).map(([, d]) => path.join(d, 'docs', 'notion_cache.json'))];
 const notionSummary = (report) => String(report || '').split('\n').map(l => l.replace(/^[#>*\-\s]+/, '').trim()).filter(Boolean).slice(0, 4).join(' · ').slice(0, 320);
 function readNotionCache(name) {
   const j = readJson(path.join(NOTION_CACHE_DIR, notionSlug(name) + '.json'), null);
-  if (j && j.report) return { ...j, source: `data/notion-cache/${notionSlug(name)}.json` };
+  // an entry written before completeness was recorded reads as "unknown" (its source's flags were not kept)
+  if (j && j.report) return { ...j, completeness: j.completeness || wf.sourceCompleteness(j.meta), source: `data/notion-cache/${notionSlug(name)}.json` };
   for (const f of repoNotionFiles(name)) {
     const d = readJson(f, null), ps = (d && d.projects) || {};
-    const k = Object.keys(ps).find(x => x.toLowerCase() === String(name).toLowerCase());
-    if (k && ps[k] && ps[k].report) return { project: k, ...ps[k], source: path.relative(ROOT, f) || f };
+    const k = Object.keys(ps).find(x => pk(x) === pk(name));
+    if (k && ps[k] && ps[k].report) return { project: k, ...ps[k], completeness: ps[k].completeness || wf.sourceCompleteness(ps[k].meta), source: path.relative(ROOT, f) || f };
   }
   return null;
 }
-function writeNotionCache(name, report, fetchedAt = now()) {
-  const entry = { project: name, report, fetchedAt, savedAt: now(), via: 'n8n notion-project' };
+// doc: { report, meta, completeness } from fetchNotionReport (a plain string = a report without metadata)
+function writeNotionCache(name, doc, fetchedAt = now()) {
+  const d0 = typeof doc === 'string' ? { report: doc } : doc || {};
+  const entry = { project: name, report: d0.report, fetchedAt, savedAt: now(), via: 'n8n notion-project',
+    ...(d0.meta ? { meta: d0.meta } : {}), completeness: d0.completeness || wf.sourceCompleteness(d0.meta) };
   fs.mkdirSync(NOTION_CACHE_DIR, { recursive: true });
   writeJson(path.join(NOTION_CACHE_DIR, notionSlug(name) + '.json'), entry);
   const written = [`data/notion-cache/${notionSlug(name)}.json`];
-  for (const f of repoNotionFiles(name)) {
+  for (const f of repoNotionFiles(name, { write: true })) {
     try {
       const d = readJson(f, null) || {}; d.version = 1; d.note = 'Notion cache written by the CrewProxy panel — local source of truth; refresh with "Sync Notion".';
       const ps = d.projects && typeof d.projects === 'object' ? d.projects : {};
-      for (const k of Object.keys(ps)) if (k.toLowerCase() === String(name).toLowerCase()) delete ps[k];
+      for (const k of Object.keys(ps)) if (pk(k) === pk(name)) delete ps[k];
       ps[name] = entry; d.projects = ps; d.updatedAt = now();
       fs.mkdirSync(path.dirname(f), { recursive: true }); writeJson(f, d); written.push(path.relative(ROOT, f) || f);
     } catch (e) { log(`notion cache: cannot write ${f}: ${e.message}`); }
   }
-  notionPending.delete(String(name).toLowerCase());
+  notionPending.delete(pk(name));
   log(`notion cache saved: ${name} → ${written.join(', ')}`);
   broadcast('notion.cache', {});
   return written;
@@ -1326,8 +1661,10 @@ function writeNotionCache(name, report, fetchedAt = now()) {
 function listNotionCache() {
   const out = new Map();
   try { for (const f of fs.readdirSync(NOTION_CACHE_DIR).filter(f => f.endsWith('.json'))) { const j = readJson(path.join(NOTION_CACHE_DIR, f), null);
-    if (j && j.project) out.set(j.project.toLowerCase(), { name: j.project, fetchedAt: j.fetchedAt, savedAt: j.savedAt, chars: String(j.report || '').length, summary: notionSummary(j.report), status: 'cached' }); } } catch {}
-  for (const p of notionPending.values()) if (!out.has(p.name.toLowerCase())) out.set(p.name.toLowerCase(), { name: p.name, fetchedAt: p.fetchedAt, chars: p.report.length, summary: notionSummary(p.report), status: 'pending' });
+    if (j && j.project) out.set(j.project.toLowerCase(), { name: j.project, fetchedAt: j.fetchedAt, savedAt: j.savedAt, chars: String(j.report || '').length, summary: notionSummary(j.report), status: 'cached',
+      completeness: j.completeness || wf.sourceCompleteness(j.meta), detail: wf.completenessDetail(j.meta) }); } } catch {}
+  for (const p of notionPending.values()) if (!out.has(p.name.toLowerCase())) out.set(p.name.toLowerCase(), { name: p.name, fetchedAt: p.fetchedAt, chars: p.report.length, summary: notionSummary(p.report), status: 'pending',
+    completeness: p.completeness || 'unknown', detail: wf.completenessDetail(p.meta) });
   for (const n of [SELF_REPO, ...repoDirsList().map(([x]) => x)]) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, status: 'none' });
   for (const st of listStructures()) if (!out.has(st.name.toLowerCase())) out.set(st.name.toLowerCase(), { name: st.name, status: 'none' });
   for (const it of out.values()) {
@@ -1542,41 +1879,95 @@ function notionInfo() {
 }
 function deleteNotionCache(name) {
   try { fs.unlinkSync(path.join(NOTION_CACHE_DIR, notionSlug(name) + '.json')); } catch {}
-  for (const f of repoNotionFiles(name)) {
+  for (const f of repoNotionFiles(name, { write: true })) {
     const d = readJson(f, null); if (!d || !d.projects) continue;
-    let ch = false; for (const k of Object.keys(d.projects)) if (k.toLowerCase() === String(name).toLowerCase()) { delete d.projects[k]; ch = true; }
+    let ch = false; for (const k of Object.keys(d.projects)) if (pk(k) === pk(name)) { delete d.projects[k]; ch = true; }
     if (ch) { d.updatedAt = now(); writeJson(f, d); }
   }
-  notionPending.delete(String(name).toLowerCase()); broadcast('notion.cache', {});
+  notionPending.delete(pk(name)); broadcast('notion.cache', {});
 }
-const notionTag = (name, report, attrs) => `<live_notion_status project="${String(name).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c])}"${attrs}>\n${String(report).slice(0, 20000).trim()}\n</live_notion_status>\n\n`;
-// -> { names, text, items: [{ name, status: cache|synced|saved|new|pending|sync_failed, summary, source, fetchedAt }] }
-async function notionContext(msgs) {
-  if (state.settings.notionOff) return { text: '', names: [], items: [] }; // Settings -> "Use Notion reports" unticked
+const notionTag = (name, body, attrs) => `<live_notion_status project="${attrEsc(name)}"${attrs}>\n${String(body).trim()}\n</live_notion_status>\n\n`;
+// a copy older than this is labelled "stale" (it is still delivered unless the policy requires a re-fetch)
+const NOTION_STALE_MS = (Number(ENV.NOTION_STALE_HOURS) > 0 ? Number(ENV.NOTION_STALE_HOURS) : 24) * 3600e3;
+const ageMs = (at) => Date.now() - Date.parse(at || '');
+// policy: wf.mergeContextPolicy(...) - freshness 'fresh' re-fetches every document (a failed fetch is reported, the
+// cache is never used in its place); maxAgeHours re-fetches only copies older than that. "Sync Notion" = fresh.
+// -> { names, text, docs, items: [{ name, report, meta, status: cache|synced|saved|new|pending|sync_failed|unavailable,
+//      freshness: fresh|cached|stale|unavailable, completeness: complete|incomplete|unknown, detail, error, summary, source, fetchedAt }] }
+async function notionContext(msgs, policy = {}) {
+  const none = { text: '', names: [], items: [], docs: [] };
+  if (state.settings.notionOff) return none; // Settings -> "Use Notion reports" unticked
   const last = lastUserText(msgs);
   const sync = SYNC_NOTION_RE.test(last), save = SAVE_NOTION_RE.test(last);
+  const fresh = sync || policy.freshness === 'fresh', maxAgeMs = (Number(policy.maxAgeHours) || 0) * 3600e3;
   let names = projectNames(msgs);
-  if (save) for (const p of notionPending.values()) if (!names.some(n => n.toLowerCase() === p.name.toLowerCase())) names.push(p.name); // "Save Notion cache" alone
-  if (!names.length) return { text: '', names: [], items: [] };
+  if (save) for (const p of notionPending.values()) if (!names.some(n => pk(n) === pk(p.name))) names.push(p.name); // "Save Notion cache" alone
+  if (!names.length) return none;
+  const known = (name) => knownProjects().some(k => pk(k) === pk(name));
   const items = await Promise.all(names.map(async (name) => {
-    const key = name.toLowerCase();
-    if (sync) {
+    const key = pk(name), c = readNotionCache(name);
+    const tooOld = !!(c && maxAgeMs && !(ageMs(c.fetchedAt) <= maxAgeMs));
+    const doc = (r, extra) => ({ name, report: r.report, meta: r.meta || null, completeness: r.completeness || wf.sourceCompleteness(r.meta), ...extra });
+    if (fresh || tooOld) {
       const r = await fetchNotionReport(name, { force: true });
-      if (r) { const fetchedAt = now(); const written = writeNotionCache(name, r, fetchedAt); return { name, report: r, status: 'synced', source: written.join(' + '), fetchedAt }; }
-      const c = readNotionCache(name); if (c) return { name, report: c.report, status: 'sync_failed', source: c.source, fetchedAt: c.fetchedAt };
-      return null;
+      if (r.report) {
+        const fetchedAt = now();
+        if (c || sync) { const written = writeNotionCache(name, r, fetchedAt); return doc(r, { status: 'synced', source: written.join(' + '), fetchedAt, freshness: 'fresh' }); }
+        // not cached yet: used for this run and kept for the user's OK to save, like a first fetch
+        const p = { name, report: r.report, meta: r.meta, completeness: r.completeness, fetchedAt }; notionPending.set(key, p);
+        return doc(r, { status: 'new', source: 'Notion (live, not cached yet)', fetchedAt, freshness: 'fresh', _p: p });
+      }
+      if (r.notFound && !c) return null; // the source has no document under this name
+      // fresh context was asked for: the stale cache is NOT used in its place (the caller stops the run)
+      return { name, report: null, status: 'sync_failed', source: 'Notion (live fetch failed)', fetchedAt: c ? c.fetchedAt : '', freshness: 'unavailable', completeness: 'unknown', error: r.error || 'no report', required: tooOld && !fresh };
     }
-    const c = readNotionCache(name);
-    if (c) return { name, report: c.report, status: 'cache', source: c.source, fetchedAt: c.fetchedAt };
-    let p = notionPending.get(key);
-    if (!p) { const r = await fetchNotionReport(name); if (!r) return null; p = { name, report: r, fetchedAt: now() }; notionPending.set(key, p); }
-    if (save) { const written = writeNotionCache(name, p.report, p.fetchedAt); return { name, report: p.report, status: 'saved', source: written.join(' + '), fetchedAt: p.fetchedAt }; }
-    return { name, report: p.report, status: notionPending.get(key) === p && p.asked ? 'pending' : 'new', source: 'Notion (live, not cached yet)', fetchedAt: p.fetchedAt, _p: p };
+    if (c) return doc(c, { status: 'cache', source: c.source, fetchedAt: c.fetchedAt, freshness: wf.contextFreshness({ fetchedAt: c.fetchedAt, maxAgeMs: NOTION_STALE_MS }) });
+    let p = notionPending.get(key), fetchedNow = false;
+    if (!p) {
+      const r = await fetchNotionReport(name);
+      if (!r.report) return r.notFound || !known(name) ? null // a guessed name without a document is not context
+        : { name, report: null, status: 'unavailable', source: 'Notion (live fetch failed)', fetchedAt: '', freshness: 'unavailable', completeness: 'unknown', error: r.error || 'no report' };
+      p = { name, report: r.report, meta: r.meta, completeness: r.completeness, fetchedAt: now() }; notionPending.set(key, p); fetchedNow = true;
+    }
+    const freshness = fetchedNow ? 'fresh' : wf.contextFreshness({ fetchedAt: p.fetchedAt, maxAgeMs: NOTION_STALE_MS });
+    if (save) { const written = writeNotionCache(name, p, p.fetchedAt); return doc(p, { status: 'saved', source: written.join(' + '), fetchedAt: p.fetchedAt, freshness }); }
+    return doc(p, { status: notionPending.get(key) === p && p.asked ? 'pending' : 'new', source: 'Notion (live, not cached yet)', fetchedAt: p.fetchedAt, freshness, _p: p });
   }));
   const found = items.filter(Boolean);
-  for (const it of found) { it.summary = notionSummary(it.report); if (it._p) { it._p.asked = true; delete it._p; } }
-  return { names: found.map(x => x.name), items: found,
-    text: found.map(x => notionTag(x.name, x.report, ` source="${x.status === 'new' || x.status === 'pending' ? 'notion-live' : 'local-cache'}" fetched_at="${x.fetchedAt || ''}"`)).join('') };
+  for (const it of found) { it.summary = it.report ? notionSummary(it.report) : ''; it.detail = wf.completenessDetail(it.meta); if (it._p) { it._p.asked = true; delete it._p; } }
+  const delivered = wf.dedupeDocuments(found.filter(x => x.report), (x) => x.report);
+  const docs = delivered.map(({ first: x, all }) => ({ label: all.map(y => y.name).join(', '), key: wf.docKey(x.report), chars: x.report.trim().length,
+    freshness: x.freshness, completeness: x.completeness, fetchedAt: x.fetchedAt || '', ...(docId(x.meta) ? { id: docId(x.meta) } : {}) }));
+  return { names: found.filter(x => x.report).map(x => x.name), items: found, docs, text: notionText(found) };
+}
+// one block per distinct document: aliases of one project ("Example", "example project", ...) that returned the very same
+// report are injected once, with every alias and its source kept in the tag's attributes
+const attrEsc = (v) => String(v).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]);
+const docId = (meta) => { const m = meta || {}; return String(m.pageId || m.page_id || m.id || ''); };
+function cacheAge(at) { const ms = Date.now() - Date.parse(at || ''); if (!Number.isFinite(ms) || ms < 0) return 'unknown'; const h = ms / 3600e3; return h < 1 ? `${Math.round(ms / 60000)} min` : h < 48 ? `${h.toFixed(1)} h` : `${Math.round(h / 24)} days`; }
+// every document says what it is: freshness (fresh / cached / stale) and completeness (complete / incomplete / unknown,
+// as its source reports it), in the tag and as a plain warning line; the source's metadata (ids, properties, flags)
+// follows verbatim; the document text itself is never altered. A document that could not be fetched is named too.
+function notionText(items) {
+  const blocks = wf.dedupeDocuments(items.filter(x => x.report), (x) => x.report).map(({ first: x, all }) => {
+    const notes = [];
+    if (x.completeness === 'incomplete') notes.push(`CONTEXT WARNING - INCOMPLETE DOCUMENT: its source reports that this copy is cut${x.detail ? ` (${x.detail})` : ''}. ` +
+      'Sections, tasks, requirements or conditions that are not shown here may still exist at the source: do not treat their absence as evidence, ' +
+      'and ask for a complete fetch before relying on anything that may be in the missing part.');
+    else if (x.completeness === 'unknown') notes.push('CONTEXT NOTE: the source did not report whether this document is complete.');
+    if (x.freshness === 'stale') notes.push(`CONTEXT WARNING - STALE COPY: cached ${cacheAge(x.fetchedAt)} ago and not fetched for this run; it may be out of date.`);
+    else if (x.freshness === 'cached') notes.push(`CONTEXT NOTE: cached copy (age ${cacheAge(x.fetchedAt)}), not fetched for this run; it may be out of date.`);
+    const meta = x.meta && Object.keys(x.meta).length ? `<source_metadata>\n${JSON.stringify(x.meta)}\n</source_metadata>\n` : '';
+    const id = docId(x.meta);
+    return notionTag(x.name, `${notes.length ? notes.join('\n') + '\n' : ''}${meta}${String(x.report).trim()}`,
+      ` source="${x.status === 'cache' ? 'local-cache' : 'notion-live'}" freshness="${x.freshness}" completeness="${x.completeness}" fetched_at="${x.fetchedAt || ''}"` +
+      (id ? ` id="${attrEsc(id)}"` : '') +
+      (all.length > 1 ? ` aliases="${attrEsc(all.map(y => y.name).join(', '))}" sources="${attrEsc([...new Set(all.map(y => y.source).filter(Boolean))].join(' | '))}"` : ''));
+  });
+  const missing = items.filter(x => !x.report && x.freshness === 'unavailable').map(x => notionTag(x.name,
+    `CONTEXT UNAVAILABLE: this project's document could not be fetched (${x.error || 'unknown error'}) and no copy is included. Do not assume its current status, requirements or restrictions.`,
+    ' freshness="unavailable" completeness="unknown"'));
+  return [...blocks, ...missing].join('');
 }
 // ----- Repo structure snapshots, stored in Project Memory -----
 // The snapshot (JSON) lives in the ACTIVE panel project's memory folder: data/projects/<id>/structure/<slug>.json
@@ -1611,15 +2002,18 @@ async function scanAndSaveStructure(name, pid = projReg.active) {
   const data = await runScanner(dir, { project: name });
   fs.mkdirSync(structDir(pid), { recursive: true }); writeJson(structFile(pid, name), data);
   const written = [path.relative(ROOT, structFile(pid, name))];
-  try { fs.mkdirSync(path.join(data.root, 'docs'), { recursive: true }); writeJson(path.join(data.root, 'docs', 'project_structure.json'), data); written.push(path.join(data.root, 'docs', 'project_structure.json')); }
-  catch (e) { log(`structure: cannot write ${data.root}/docs/project_structure.json: ${e.message}`); }
+  // scanning is read-only for the target repo: the docs/ copy is written only when REPO_CACHE_COPIES=1 allows it
+  if (REPO_CACHE_COPIES) {
+    try { fs.mkdirSync(path.join(data.root, 'docs'), { recursive: true }); writeJson(path.join(data.root, 'docs', 'project_structure.json'), data); written.push(path.join(data.root, 'docs', 'project_structure.json')); }
+    catch (e) { log(`structure: cannot write ${data.root}/docs/project_structure.json: ${e.message}`); }
+  }
   log(`structure scanned: ${name} [${projName(pid)}] (${data.stats.files} files, ${data.scanMs} ms) → ${written.join(', ')}`);
   broadcast('structure', { projectId: pid }); broadcast('notion.cache', {});
   return { data, written };
 }
 // -> { data, status: scanned | refreshed | updated | cache, diff? }
 async function ensureStructure(name, pid, { refresh = false } = {}) {
-  const key = pid + '|' + name.toLowerCase();
+  const key = pid + '|' + pk(name);
   while (structLocks.has(key)) await structLocks.get(key).catch(() => {});
   const job = (async () => {
     const c = readStructure(name, pid);
@@ -1643,15 +2037,15 @@ function deleteStructure(name, pid = projReg.active) {
   try { fs.unlinkSync(structFile(pid, name)); } catch {}
   broadcast('structure', { projectId: pid }); broadcast('notion.cache', {});
 }
-const structTag = (name, data, status) => `<project_structure project="${String(name).replace(/[&"<>]/g, '')}" root="${data.root}" source="${status === 'cache' ? 'project-memory' : 'fresh-scan'}" scanned_at="${data.scannedAt}">\n` +
-  `Use this map instead of exploratory ls/find commands (full snapshot: ${path.join(data.root, 'docs', 'project_structure.json')}).\n${structure.compactStructure(data)}\n</project_structure>\n\n`;
+const structTag = (name, data, status, pid) => `<project_structure project="${String(name).replace(/[&"<>]/g, '')}" root="${data.root}" source="${status === 'cache' ? 'project-memory' : 'fresh-scan'}" scanned_at="${data.scannedAt}">\n` +
+  `Use this map instead of exploratory ls/find commands (full snapshot: ${structFile(pid, name)}).\n${structure.compactStructure(data)}\n</project_structure>\n\n`;
 // -> [{ name, status, text, files, root, at, diff, error }]
 async function structureContext(names, pid, refresh) {
   const out = [];
   for (const name of names) {
     if (!repoDirFor(name)) continue;
     try { const r = await ensureStructure(name, pid, { refresh });
-      out.push({ name, status: r.status, diff: r.diff, root: r.data.root, files: r.data.stats.files, at: r.data.scannedAt, text: structTag(name, r.data, r.status) }); }
+      out.push({ name, status: r.status, diff: r.diff, root: r.data.root, files: r.data.stats.files, at: r.data.scannedAt, text: structTag(name, r.data, r.status, pid) }); }
     catch (e) { out.push({ name, status: 'error', error: e.message }); }
   }
   return out;
@@ -1666,6 +2060,76 @@ function listStructures(pid = projReg.active) {
   return out;
 }
 // the question / confirmation appended to the answer Continue receives
+// ----- external context policy, checked before a run starts -----
+// The workflow's saved contextPolicy, the caller's own contextPolicy (API body), the request header
+// X-Crew-Context ("fresh", "complete", "max-age=<hours>", comma separated) and "Sync Notion" in the message;
+// the strictest wins (wf.mergeContextPolicy).
+function headerContextPolicy(req) {
+  const h = String((req && req.headers && req.headers['x-crew-context']) || '').toLowerCase(), o = {};
+  for (const tok of h.split(/[\s,;]+/).filter(Boolean)) {
+    if (tok === 'fresh') o.freshness = 'fresh';
+    else if (tok === 'complete') o.requireComplete = true;
+    else { const m = tok.match(/^max-?age=(\d+(?:\.\d+)?)$/); if (m) o.maxAgeHours = Number(m[1]); }
+  }
+  return wf.cleanContextPolicy(o);
+}
+function runContextPolicy(params, { req = null, text = '' } = {}) {
+  const ch = params.chain ? findChain(params.chain) : null;
+  return wf.mergeContextPolicy(ch && ch.contextPolicy, wf.cleanContextPolicy(params.contextPolicy), headerContextPolicy(req),
+    SYNC_NOTION_RE.test(String(text || '')) ? { freshness: 'fresh' } : null);
+}
+// an active chat file that holds external context (attached by "Notion -> Attach": source 'external', CrewProxy's own
+// envelope { source, name, notionId?, fetchedAt, data }) -> when it was fetched, what its source reported about its
+// completeness, and how to fetch it again. A file CrewProxy itself stored cut (ATTACH_MAX_CHARS) is incomplete too.
+function externalFileInfo(f) {
+  let env = null; try { env = JSON.parse(String(f.text || '')); } catch {}
+  if (!env || typeof env !== 'object' || Array.isArray(env) || !('data' in env)) return { completeness: f.truncated ? 'incomplete' : 'unknown', detail: f.truncated ? 'stored cut by CrewProxy (ATTACH_MAX_CHARS)' : '', fetchedAt: '', pull: null };
+  const d = env.data, parts = Array.isArray(d && d.projects) ? d.projects.map(x => x && x.data).filter(Boolean) : [d];
+  const each = parts.map(x => wf.sourceCompleteness(x));
+  let completeness = each.includes('incomplete') ? 'incomplete' : each.length && each.every(x => x === 'complete') ? 'complete' : 'unknown';
+  const details = parts.map(x => wf.completenessDetail(x)).filter(Boolean);
+  if (f.truncated) { completeness = 'incomplete'; details.push('stored cut by CrewProxy (ATTACH_MAX_CHARS)'); }
+  const pull = ['n8n', 'notion-api'].includes(env.source) ? { name: String(env.name || ''), notionId: String(env.notionId || '') } : null;
+  return { completeness, detail: [...new Set(details)].join('; '), fetchedAt: String(env.fetchedAt || ''), pull };
+}
+// -> { policy, docs: [{ name, kind: 'file', freshness, completeness, detail, error, required, refreshed }] }
+// re-pulls the project's external files first when the policy asks for fresh context (or a copy is older than maxAgeHours)
+async function prepareExternalFiles(P, policy) {
+  const docs = [];
+  for (const f of [...P.sessionFiles].filter(x => x.source === 'external' && typeof x.text === 'string')) {
+    let info = externalFileInfo(f), error = '', refreshed = false;
+    const tooOld = policy.maxAgeHours > 0 && !(ageMs(info.fetchedAt) <= policy.maxAgeHours * 3600e3);
+    let freshness = wf.contextFreshness({ fetchedAt: info.fetchedAt, maxAgeMs: NOTION_STALE_MS });
+    if (policy.freshness === 'fresh' || tooOld) {
+      if (!info.pull) { freshness = 'unavailable'; error = 'it cannot be fetched again automatically (its source is not recorded); attach it again'; }
+      else {
+        try {
+          const r = await notionPull(info.pull.name, info.pull.notionId);
+          putSessionText(P, { filename: f.name, content: { source: r.source, name: info.pull.name || undefined, ...(info.pull.notionId ? { notionId: info.pull.notionId } : {}), fetchedAt: new Date().toISOString(), data: r.data } },
+            { source: 'external', origin: r.source });
+          info = externalFileInfo(P.sessionFiles.find(x => x.name === f.name)); freshness = 'fresh'; refreshed = true;
+          log(`context: ${projName(P.id)}/${f.name} re-fetched (${r.source}, ${info.completeness})`);
+        } catch (e) { freshness = 'unavailable'; error = e.message; }
+      }
+    }
+    docs.push({ name: f.name, kind: 'file', freshness, completeness: info.completeness, detail: info.detail, fetchedAt: info.fetchedAt, error, required: tooOld && policy.freshness !== 'fresh', refreshed });
+  }
+  return { policy, docs };
+}
+// the project a run will use (same rule as startRun) -> its active chat files' external context, prepared
+async function prepareRunFiles(params, source, policy) {
+  if (!['panel', 'continue'].includes(source) || params.noContext || params.resume) return { policy, docs: [] };
+  const ip = wf.resolveInvocationProject({ source, explicit: params.project, panelProjectId: params.projectId, activeId: projReg.active, defaultId: DEFAULT_PID, findProject: findProj });
+  if (ip.error) return { policy, docs: [] }; // startRun reports it
+  return prepareExternalFiles(proj(ip.id), policy);
+}
+const policyText = (p) => [p.freshness === 'fresh' ? 'fresh context' : '', p.requireComplete ? 'complete context' : '', p.maxAgeHours ? `copies at most ${p.maxAgeHours} h old` : ''].filter(Boolean).join(', ') || 'cached context allowed';
+function contextBlockedText(blockers, policy) {
+  return `⚠ The run was not started: this run requires ${policyText(policy)}, and that could not be provided.\n` +
+    blockers.map(b => `- "${b.name}": ${b.reason}`).join('\n') +
+    '\nNothing was substituted: a cached, stale or incomplete copy is never used in place of required context. ' +
+    'Fix the source (for a document its source reports as cut, the source must return the complete document), try again, or relax the workflow\'s context policy.';
+}
 function notionNote(items) {
   const lines = [];
   for (const it of items || []) {
@@ -1673,7 +2137,7 @@ function notionNote(items) {
       `Do you want me to save this Notion cache to the project so I reuse it from now on? Reply **Save Notion cache** (or press Save in the panel). Until then each new request reuses this fetched copy.`);
     else if (it.status === 'saved') lines.push(`✓ Notion cache for **${it.name}** saved (${it.source}). From now on it is reused without querying Notion; say **Sync Notion** to refresh it.`);
     else if (it.status === 'synced') lines.push(`🔄 Notion re-fetched for **${it.name}**; both cache copies overwritten (${it.source}).`);
-    else if (it.status === 'sync_failed') lines.push(`⚠ Sync Notion failed for **${it.name}** (Notion/n8n unreachable) — the existing cache from ${it.fetchedAt || '?'} was used.`);
+    else if (it.status === 'sync_failed') lines.push(`⚠ Sync Notion failed for **${it.name}** (Notion/n8n unreachable) — the cached copy was not used.`);
   }
   return lines.length ? '\n\n---\n' + lines.join('\n\n') : '';
 }
@@ -1694,19 +2158,52 @@ function teamParams(b, reqModel, projectRef = '') {
     const { goal } = continueGoal(b.messages, cmd.rest);
     return { mode: 'workflow', chain: cmd.chain.id, input: goal, request: cmd.rest, title: `Continue ⛓ ${cmd.chain.name}: ${cmd.rest.slice(0, 100)}` };
   }
-  // 3) no chain asked: the target project's saved workflow (uiState mode "workflow" + an existing chain)
-  const P = projectRef ? findProj(projectRef) : projReg.list.find(p => p.id === DEFAULT_PID);
-  const us = P && P.uiState, pch = us && us.mode === 'workflow' && findChain(us.selectedChainId);
+  // 3) no chain asked: Settings -> Continue workflow when set ('manager' = manager mode, else that chain - a deleted
+  //    chain is an error, never silently replaced); not set = the target project's panel selection (as before)
+  const cc = String(state.settings.continueChain || '');
+  let pch = null;
+  if (cc && cc !== 'manager') {
+    pch = findChain(cc);
+    if (!pch) throw httpErr(409, `The Continue workflow configured in Settings no longer exists (${cc}). Choose another one in Settings -> Routing.`);
+  } else if (!cc) {
+    const P = projectRef ? findProj(projectRef) : projReg.list.find(p => p.id === DEFAULT_PID);
+    const us = P && P.uiState; pch = us && us.mode === 'workflow' ? findChain(us.selectedChainId) : null;
+  }
   if (pch) {
     const { last, goal } = continueGoal(b.messages);
     return { mode: 'workflow', chain: pch.id, input: goal, request: last, title: `Continue ⛓ ${pch.name}: ${last.slice(0, 100)}` };
   }
-  // 4) otherwise -> manager mode
-  const mgr = continueManager(); if (!mgr) throw httpErr(503, 'No employees configured in the panel');
+  // 4) otherwise -> manager mode with the configured manager (never one picked by role or type)
+  const mgr = continueManager();
+  if (!mgr) throw httpErr(409, 'No Continue manager configured: choose one in Settings -> Routing (or set CONTINUE_MANAGER), or configure a Continue workflow.');
   const { last, goal } = continueGoal(b.messages);
-  return { mode: 'manager', manager: mgr.id, goal, input: last, maxSteps: 6, rules: continueRules(), title: 'Continue: ' + last.slice(0, 120) };
+  return { mode: 'manager', manager: mgr.id, goal, input: last, maxSteps: managerMaxSteps(), rules: managerRules(), title: 'Continue: ' + last.slice(0, 120) };
 }
 
+// auxiliary request? -> { aux: bool, why } from the request shape and the configured rules only (see auxRouting)
+function auxRoute(b, req, { agent, lastTxt }) {
+  const cfg = state.settings.auxRouting || {};
+  const forced = String(req.headers['x-crew-route'] || b.crew_route || '').trim().toLowerCase();
+  if (forced === 'team') return { aux: false, why: 'X-Crew-Route: team' };
+  if (forced === 'auxiliary') return { aux: true, why: 'X-Crew-Route: auxiliary' };
+  if (agent) return { aux: false, why: 'the request carries tools' }; // a request that carries tools is real editor work
+  const max = Number(b.max_tokens ?? b.max_completion_tokens), lim = Number(cfg.maxTokens) || 0;
+  const pats = Array.isArray(cfg.patterns) ? cfg.patterns : [];
+  if (!lim && !pats.length) return { aux: false, why: 'auxiliary routing is off (Settings -> Routing: no max_tokens limit, no patterns)' };
+  if (lim > 0 && Number.isFinite(max) && max > 0 && max <= lim) return { aux: true, why: `no tools and max_tokens ${max} <= ${lim}` };
+  for (const src of pats) {
+    let re; try { re = new RegExp(src, 'i'); } catch { continue; }
+    if (re.test(lastTxt)) return { aux: true, why: `matches the configured pattern /${src}/` };
+  }
+  return { aux: false, why: `no rule matched (max_tokens ${Number.isFinite(max) ? max : 'not set'}${lim ? `, limit ${lim}` : ''}, ${pats.length} pattern(s))` };
+}
+// what the client sent (kept on the run, so a run shows the request it answered; no message text, no keys)
+function clientRequestInfo(b, reqModel, msgs, tools, route) {
+  const roles = {}; for (const m of msgs) if (m && m.role) roles[m.role] = (roles[m.role] || 0) + 1;
+  const max = b.max_tokens ?? b.max_completion_tokens;
+  return { model: reqModel, route, messages: msgs.length, roles, tools: tools.length, ...(b.tool_choice ? { toolChoice: typeof b.tool_choice === 'string' ? b.tool_choice : 'object' } : {}),
+    ...(max != null ? { maxTokens: max } : {}), stream: !!b.stream };
+}
 async function oaiChat(req, res) {
   const b = await readBody(req);
   const reqModel = String(b.model || OAI_MODEL);
@@ -1714,7 +2211,7 @@ async function oaiChat(req, res) {
   const agent = tools.length > 0;
   const msgs = Array.isArray(b.messages) ? b.messages : [];
   const lastRole = msgs.length ? msgs[msgs.length - 1].role : '';
-  const key = turnKey(lastUserText(msgs)); // also validates there is a user message
+  lastUserText(msgs); // validates there is a user message
   // Agent follow-up (last message is a tool result): skip the team, reuse its cached result.
   const conv = analyzeConversation(msgs);
   // a compacted chat (no user turn) is a fresh request, not a tool follow-up, unless it ends with a tool result
@@ -1722,28 +2219,55 @@ async function oaiChat(req, res) {
   let run = null, done = Promise.resolve(), notionNoteText = '', direct = null;
   // a bare "Save Notion cache" (confirmation) is answered by the panel itself - no team run
   const lastTxt = lastUserText(msgs);
+  // this conversation's turn: first message + current request (the request text alone collides across chats)
+  const sKey = turnKey(wf.conversationKey(reqModel, msgs) + '\n' + lastTxt), key = sKey;
   if (!followUp && SAVE_NOTION_RE.test(lastTxt) && lastTxt.replace(SAVE_NOTION_RE, '').replace(/[\s.!,،؛:]|please|plz|yes|ok|بله|آره|لطفا|لطفاً/gi, '').length < 4) {
     const notion = await notionContext(msgs);
     direct = notion.items.length ? notionNote(notion.items).replace(/^\n\n---\n/, '') : 'Nothing to save: no Notion report has been fetched yet in this session.';
   }
-  if (!followUp && direct === null) {
+  // auxiliary request (configured shape / patterns): one direct answer, never the team (no workflow, no context)
+  const aux = !followUp && direct === null ? auxRoute(b, req, { agent, lastTxt }) : { aux: false };
+  if (aux.aux) {
+    const ae = findEmp((state.settings.auxRouting || {}).employee);
+    if (!ae || !textCapable(ae)) return send(res, 409, { error: { type: 'auxiliary_not_routed', message: `Auxiliary request (${aux.why}) was not run: ` +
+      'no employee is configured for auxiliary requests (Settings -> Routing -> Auxiliary requests). It was not sent to the workflow.' } });
+    const projectRef = String(b.project || req.headers['x-crew-project'] || '').trim();
+    ({ run, done } = startRun({ mode: 'single', employee: ae.id, input: continueGoal(msgs).goal, project: projectRef, useMemory: false, noContext: true, auxiliary: true,
+      title: `Continue · auxiliary: ${lastTxt.slice(0, 100)}` }, 'continue'));
+    run.clientRequest = { ...clientRequestInfo(b, reqModel, msgs, tools, 'auxiliary'), why: aux.why, employee: ae.id };
+  }
+  if (!followUp && direct === null && !aux.aux) {
     // project: only an explicit one (header X-Crew-Project or body.project, id or name); else Default - never the panel's open project
     const projectRef = String(b.project || req.headers['x-crew-project'] || '').trim();
     const params = teamParams(b, reqModel, projectRef);
     params.project = projectRef;
-    // live Notion report for any project named in the user's request -> prepended to the team's context
-    const notion = await notionContext(msgs);
+    // external context policy (workflow + X-Crew-Context header + "Sync Notion"), then the live Notion report for any
+    // project named in the request and the project's attached external files, each with its freshness / completeness
+    const policy = runContextPolicy(params, { req, text: lastTxt });
+    const notion = await notionContext(msgs, policy);
     params.projectNames = projectNames(msgs); params.refreshStructure = REFRESH_STRUCT_RE.test(lastTxt);
-        // workflow: Notion goes only to step 1 (see modeWorkflow); manager: prepended to the manager's goal
-    if (notion.text) { if (params.mode === 'manager') params.goal = notion.text + params.goal; else if (params.mode === 'workflow') params.context = notion.text; else params.input = notion.text + params.input; }
-    if (agent && params.mode === 'workflow') params.clientTools = { messages: msgs, tools, tool_choice: b.tool_choice };
-    ({ run, done } = startRun(params, 'continue'));
-    for (const it of notion.items) {
-      if (it.status === 'cache') sysMsg(run, 'sys_notion_cache', { name: it.name, at: String(it.fetchedAt || '').slice(0, 16).replace('T', ' '), src: it.source });
-      else if (it.status === 'new' || it.status === 'pending') sysMsg(run, 'sys_notion_ask', { name: it.name, summary: it.summary });
-      else sysMsg(run, 'sys_notion_' + it.status, { name: it.name, src: it.source, at: String(it.fetchedAt || '').slice(0, 16).replace('T', ' ') });
+    const files = await prepareRunFiles(params, 'continue', policy);
+    const documents = [...notion.items.map(it => ({ name: it.name, kind: 'notion', freshness: it.freshness, completeness: it.completeness, detail: it.detail || '',
+      fetchedAt: it.fetchedAt || '', error: it.error || '', required: !!it.required, ...(docId(it.meta) ? { id: docId(it.meta) } : {}), ...(it.report ? { chars: it.report.trim().length } : {}) })), ...files.docs];
+    // required context that cannot be provided: the run does not start on a stale / cut / missing copy
+    const blockers = wf.contextBlockers(documents, policy);
+    if (blockers.length) { direct = contextBlockedText(blockers, policy); reqLog(`[context] ${reqModel}: run not started - ${blockers.map(x => `${x.name}: ${x.reason}`).join('; ')}`, true); }
+    else {
+      params.contextDocs = notion.docs; params.contextInfo = { policy, documents };
+      // workflow: Notion goes to every step (lib/workflow-engine.js); manager: prepended to the manager's goal
+      if (notion.text) { if (params.mode === 'manager') params.goal = notion.text + params.goal; else if (params.mode === 'workflow') params.context = notion.text; else params.input = notion.text + params.input; }
+      if (agent && params.mode === 'workflow') params.clientTools = { messages: msgs, tools, tool_choice: b.tool_choice };
+      if (agent && params.mode !== 'workflow' && !toolExecutor()) throw httpErr(409, 'No tool executor configured: choose one in Settings -> Routing, or use a workflow with a >_ tool step.');
+      ({ run, done } = startRun(params, 'continue'));
+      run.clientRequest = { ...clientRequestInfo(b, reqModel, msgs, tools, params.mode === 'workflow' ? 'workflow' : params.mode), ...(params.chain ? { chainId: params.chain } : {}), ...(aux.why ? { notAuxiliary: aux.why } : {}) };
+      log(`[route] ${reqModel}: tools=${tools.length} max_tokens=${b.max_tokens ?? b.max_completion_tokens ?? '-'} stream=${!!b.stream} -> ${run.clientRequest.route}${aux.why ? ` (not auxiliary: ${aux.why})` : ''}`);
+      for (const it of notion.items) {
+        if (it.status === 'cache') sysMsg(run, 'sys_notion_cache', { name: it.name, at: String(it.fetchedAt || '').slice(0, 16).replace('T', ' '), src: it.source });
+        else if (it.status === 'new' || it.status === 'pending') sysMsg(run, 'sys_notion_ask', { name: it.name, summary: it.summary });
+        else if (it.status !== 'unavailable') sysMsg(run, 'sys_notion_' + it.status, { name: it.name, src: it.source, at: String(it.fetchedAt || '').slice(0, 16).replace('T', ' ') });
+      }
+      notionNoteText = notionNote(notion.items);
     }
-    notionNoteText = notionNote(notion.items);
   }
   const agentCtrl = new AbortController();
   const id = 'chatcmpl-' + crypto.randomBytes(12).toString('hex'); const created = Math.floor(Date.now() / 1000);
@@ -1759,38 +2283,87 @@ async function oaiChat(req, res) {
   }
   // ---- produce { content, tool_calls, error } ----
   let out = { content: '', tool_calls: [], error: '' };
+  // Continue + tools without a client-tool workflow: the configured tool executor applies the team's answer, round by round
+  const executorTurn = async (entry) => {
+    const ex = toolExecutor();
+    if (!ex) { out.error = 'No tool executor configured: choose one in Settings -> Routing, or use a workflow with a >_ tool step.'; return; }
+    try {
+      const a = await clientToolTurn(null, ex, { messages: msgs, tools, tool_choice: b.tool_choice }, entry.text, { signal: agentCtrl.signal });
+      const lim = toolRoundLimit(null);
+      if (a.tool_calls.length && (entry.rounds || 0) >= lim) { out.content = (a.content ? a.content + '\n\n---\n' : '') + `Stopped: the tool executor reached the tool round limit (${lim}); its next tool calls were not sent.`; return; }
+      if (a.tool_calls.length) entry.rounds = (entry.rounds || 0) + 1;
+      out.content = a.content; out.tool_calls = a.tool_calls;
+    } catch (e) { out.error = e.code === 'stopped' ? 'stopped' : `tool executor: ${e.message}`; }
+  };
   await done;
-  const sKey = turnKey(reqModel + '\n' + lastTxt);
   if (direct !== null) out.content = direct;
   else if (run && run.status !== 'done') out.error = run.error || run.status;
   else if (run && run.toolResult) { // chain with a tool step: its own answer / tool_calls
     out.content = run.toolResult.content; out.tool_calls = run.toolResult.tool_calls;
-    if (run.toolSession) saveToolSession(sKey, { ...run.toolSession, runId: run.id });
+    if (run.toolSession) toolSessions.register(run.toolSession, out.tool_calls, sKey);
   }
-  else if (followUp && (toolSessions.has(sKey) || /^chain:/i.test(reqModel) || parseChainCommand(lastTxt))) {
-    // tool results came back -> continue with the same tool step (no chain re-run)
-    let sess = toolSessions.get(sKey);
-    if (!sess) { // e.g. after a restart: the chain's tool step, without the earlier analysis
-      const ch = /^chain:/i.test(reqModel) ? findChain(reqModel.slice(6).trim()) : (parseChainCommand(lastTxt) || {}).chain;
-      const st = ch && ch.steps[toolStepIndex(ch.steps)]; if (st) sess = { empId: st.employeeId, context: '', runId: null };
-    }
+  else if (followUp) {
+    // tool results came back: continue exactly the tool step they belong to (no chain re-run). A session that is gone
+    // (server restart, idle timeout) is an error - never a guess at the step, never a silent re-run.
+    const sess = toolSessions.lookup(msgs, sKey), cached = !sess && teamCache.get(key);
     const emp = sess && findEmp(sess.empId);
-    if (!emp) out.error = 'tool step employee not found';
-    else {
+    if (sess && !emp) out.error = 'tool step employee not found';
+    else if (sess) {
       const prevRun = sess.runId ? allRuns().find(r => r.id === sess.runId) : null;
-      try { const r = await clientToolTurn(prevRun, emp, { messages: msgs, tools, tool_choice: b.tool_choice }, sess.context, { label: '↻ tool results', signal: agentCtrl.signal });
-        out.content = r.content; out.tool_calls = r.tool_calls; saveToolSession(sKey, sess); }
-      catch (e) { out.error = e.code === 'stopped' ? 'stopped' : `tool step: ${e.message}`; }
+      toolSessions.recordResults(sess, msgs); // what the editor actually executed (ok / error + the result, redacted)
+      // the same input policy as the step's first call (wf.stepMessages), so continuations see what the first call saw
+      const ct = { messages: wf.stepMessages(msgs, sess.msgStart, sess.steps[sess.index]), tools, tool_choice: b.tool_choice };
+      try {
+        const r = await clientToolTurn(prevRun, emp, ct, sess.context, { label: '↻ tool results', signal: agentCtrl.signal });
+        const lim = toolRoundLimit(sess.steps[sess.index]);
+        if (r.tool_calls.length && (sess.rounds || 1) >= lim) { // round limit: the calls are not sent, the workflow stops
+          const reason = `step ${sess.index + 1} (${emp.name}) reached its tool round limit (${lim}); its next tool calls were not sent`;
+          wf.stopToolStage(sess.report, sess.index, reason);
+          reqLog(`[tools] ${reason}`, true);
+          out.content = (String(r.content || '').trim() ? r.content + '\n\n---\n' : '') + `Workflow stopped: ${reason}.`;
+          syncWorkflowRuns(sess, { final: out.content }); saveHistory();
+        } else if (r.tool_calls.length) {
+          sess.rounds = (sess.rounds || 1) + 1;
+          out.content = r.content; out.tool_calls = r.tool_calls;
+          toolSessions.register(sess, r.tool_calls, sKey);
+          for (const c of r.tool_calls) sess.report.tools.push({ stage: sess.index + 1, source: 'client', id: c.id, name: c.function.name, status: 'requested', detail: wf.redactSecrets(c.function.arguments || '').slice(0, 300) });
+        } else { // the tool step is finished: the workflow goes on with the configured steps after it
+          const d = wf.completeToolStage({ report: sess.report, index: sess.index, total: sess.steps.length, text: r.content, step: sess.steps[sess.index] });
+          const outputs = sess.outputs || []; outputs[sess.index] = { name: emp.name, text: r.content };
+          let final = r.content, cont = null;
+          if (d.action === 'next') {
+            // later steps keep the editor's tools: a later >_ step can request its own tool calls (multi-round, same run id)
+            cont = startRun({ mode: 'workflow', steps: sess.steps, input: sess.input, request: sess.request, context: sess.extContext, project: sess.projectId,
+              title: `${sess.title} (continued after step ${sess.index + 1})`, clientTools: { messages: msgs, tools, tool_choice: b.tool_choice },
+              resume: { ...sess, outputs, prev: r.content, prevName: emp.name } }, 'continue');
+            await cont.done;
+            if (cont.run.status !== 'done') out.error = cont.run.error || cont.run.status;
+            else if (cont.run.toolSession) { // a later step asked the editor for tools
+              out.content = [r.content, cont.run.toolResult.content].filter(x => String(x || '').trim()).join('\n\n---\n\n');
+              out.tool_calls = cont.run.toolResult.tool_calls;
+              toolSessions.register(cont.run.toolSession, out.tool_calls, sKey);
+            }
+            else final = out.content = [r.content, cont.run.output].filter(x => String(x || '').trim()).join('\n\n---\n\n');
+          } else {
+            wf.finishReport(sess.report, { status: d.workflowStatus, reason: d.reason });
+            final = out.content = r.content + (d.workflowStatus === 'complete' ? '' : `\n\n---\nWorkflow stopped after step ${sess.index + 1} (${d.workflowStatus}): ${d.reason}`);
+          }
+          syncWorkflowRuns(sess, { cont: cont && cont.run, final: out.error ? null : out.tool_calls.length ? null : final, error: out.error });
+          saveHistory();
+        }
+      }
+      catch (e) {
+        out.error = e.code === 'stopped' ? 'stopped' : `tool step: ${e.message}`;
+        failToolStage(sess, out.error); syncWorkflowRuns(sess, { error: out.error }); saveHistory();
+      }
     }
+    else if (cached) await executorTurn(cached);
+    else out.error = SESSION_EXPIRED;
   }
   else {
-    let teamText = run ? (run.output || '') : ((teamCache.get(key) || {}).text || '');
-    if (run && agent) cacheTeam(key, teamText);
-    if (!agent) out.content = teamText;
-    else {
-      try { const a = await agentToolStep({ messages: msgs, tools, teamText, signal: agentCtrl.signal }); out.content = a.content; out.tool_calls = a.tool_calls; }
-      catch (e) { out.error = e.code === 'stopped' ? 'stopped' : `agent step: ${e.message}`; }
-    }
+    const teamText = run ? (run.output || '') : '';
+    if (!agent || aux.aux) out.content = teamText; // an auxiliary answer is plain text, never applied with tools
+    else { cacheTeam(key, teamText); await executorTurn(teamCache.get(key)); }
   }
   finished = true; if (ka) clearInterval(ka);
   if (notionNoteText && !out.error && !out.tool_calls.length) out.content = (out.content || '') + notionNoteText;
@@ -1903,17 +2476,48 @@ async function handleExtract(req, res) {
 // ---- active chat files: attached once, sent with EVERY later panel message (single + workflow)
 // until the chat is cleared or the file is removed from the bar. Persisted across restarts.
 // Per project (each project keeps its own files while you switch between projects).
-const sessionMeta = (P = cur()) => P.sessionFiles.map(({ text, data, ...m }) => m);
+const sessionMeta = (P = cur()) => P.sessionFiles.map(({ text, data, ...m }) => ({ ...m, ...fileInfo({ text, data, ...m }),
+  ...(m.source === 'external' ? (({ completeness, detail, fetchedAt }) => ({ completeness, completenessDetail: detail, fetchedAtSource: fetchedAt }))(externalFileInfo({ text, ...m })) : {}) }));
+// how an active chat file is shown and downloaded, from its stored content only (any file name, any source):
+//   preview  'json' (valid JSON text, shown formatted), 'text', 'image' (stored image bytes) or 'none' (download only)
+//   mime     what the download is served as; downloadName: the file name the download gets
+//   extracted: the stored content is text extracted from the uploaded file (e.g. .docx), not its original bytes
+const TEXT_MIME = { '.json': 'application/json', '.md': 'text/markdown', '.txt': 'text/plain', '.csv': 'text/csv' };
+const EXTRACTED_EXT = new Set(['.docx']);
+// available: false = the entry is listed but its content was never stored (nothing can be shown or downloaded)
+function fileInfo(f) {
+  if (f.kind === 'image') {
+    const has = typeof f.data === 'string' && f.data.length > 0, ok = has && Object.values(IMAGE_EXT).includes(f.mime);
+    return { mime: ok ? f.mime : 'application/octet-stream', preview: ok ? 'image' : 'none', downloadName: f.name, extracted: false, available: has };
+  }
+  if (typeof f.text !== 'string') return { mime: 'text/plain', preview: 'none', downloadName: f.name, extracted: false, available: false };
+  const ext = path.extname(String(f.name || '')).toLowerCase(), text = String(f.text ?? '');
+  const extracted = EXTRACTED_EXT.has(ext);
+  let preview = /[\x00-\x08\x0e-\x1f]/.test(text) ? 'none' : 'text';
+  if (preview === 'text' && (ext === '.json' || /^\s*[[{]/.test(text))) { try { JSON.parse(text); preview = 'json'; } catch {} }
+  return { mime: extracted ? 'text/plain' : (TEXT_MIME[ext] || 'text/plain'), preview, downloadName: extracted ? f.name + '.txt' : f.name, extracted, available: true };
+}
+// the stored content of one active chat file - exactly what runs receive (attachBlock: f.text; image runs: f.data)
+function sessionFileOf(projectRef, id) {
+  const P = projectRef ? findProj(projectRef) : cur(); if (!P) throw httpErr(404, 'Project not found');
+  const file = proj(P.id).sessionFiles.find(x => x.id === id);
+  if (!file) throw httpErr(404, 'File not found in this project (it was removed or replaced by a newer version)');
+  if (!fileInfo(file).available) throw httpErr(410, `The content of "${file.name}" was not stored, so it cannot be shown or downloaded. Remove it and attach it again.`);
+  return { P, file };
+}
+// Content-Disposition with an ASCII fallback and the exact UTF-8 name (RFC 6266 / 5987)
+const dispositionOf = (type, name) => `${type}; filename="${String(name).replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 function sessionChanged(P = cur()) { writeJson(P.paths.files, P.sessionFiles); broadcast('session.files', { projectId: P.id, files: sessionMeta(P) }); }
 function addSessionFile(attId, P = cur()) {
   const a = attachments.get(String(attId)); if (!a) throw httpErr(410, 'Attached file expired — please attach it again');
   P.sessionFiles = P.sessionFiles.filter(f => f.name !== a.name); // same name -> newer version replaces it
-  P.sessionFiles.push({ id: String(attId), kind: a.kind || 'text', name: a.name, size: a.size, chars: a.chars, truncated: a.truncated, text: a.text, ...(a.kind === 'image' ? { mime: a.mime, data: a.data, url: a.url } : {}), at: Date.now() });
+  P.sessionFiles.push({ id: String(attId), kind: a.kind || 'text', source: 'upload', name: a.name, size: a.size, chars: a.chars, truncated: a.truncated, text: a.text, ...(a.kind === 'image' ? { mime: a.mime, data: a.data, url: a.url } : {}), at: Date.now() });
   sessionChanged(P);
 }
 // text pushed straight into a project's active chat files (n8n "attach_file", the panel's "Attach as JSON").
 // content: string, or any JSON value (pretty-printed). replace=false keeps an existing file of that name (409).
-function putSessionText(P, { filename, content, replace = true }) {
+// source: 'api' (API / automation callers, the panel's JSON attach) or 'external' (pulled external context); origin: free text from the caller
+function putSessionText(P, { filename, content, replace = true }, { source = 'api', origin = '' } = {}) {
   const name = path.basename(String(filename || '').replace(/\\/g, '/')).replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 120);
   if (!name || name === '.' || name === '..') throw httpErr(400, 'filename required');
   if (content === undefined || content === null) throw httpErr(400, 'content required');
@@ -1924,16 +2528,24 @@ function putSessionText(P, { filename, content, replace = true }) {
   const size = Buffer.byteLength(text), chars = text.length, truncated = chars > ATTACH_MAX_CHARS;
   if (truncated) text = text.slice(0, ATTACH_MAX_CHARS) + `\n\n[… truncated: first ${ATTACH_MAX_CHARS} of ${chars} characters]`;
   P.sessionFiles = P.sessionFiles.filter(f => f.name !== name);
-  const f = { id: uid('att'), kind: 'text', name, size, chars, truncated, text, at: Date.now() };
+  const f = { id: uid('att'), kind: 'text', source, ...(origin ? { origin: String(origin).slice(0, 80) } : {}), name, size, chars, truncated, text, at: Date.now() };
   P.sessionFiles.push(f); sessionChanged(P);
   return { id: f.id, name, size, chars, truncated, replaced: !!old };
 }
 // prepend attached files to the user's text (the format every employee sees)
 function attachBlock(ids, extra = []) {
-  const files = [...extra, ...(Array.isArray(ids) ? ids : []).map(id => attachments.get(String(id))).filter(Boolean)].filter(f => f.kind !== 'image'); // images -> Image Generator only
+  // images -> Image Generator only; an entry whose content was never stored is not sent (startRun names it in the run)
+  const files = [...extra, ...(Array.isArray(ids) ? ids : []).map(id => attachments.get(String(id))).filter(Boolean)].filter(f => f.kind !== 'image' && typeof f.text === 'string');
   if (!files.length) return { files, text: '' };
   const esc = (v) => String(v).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]);
-  return { files, text: `<project_context>\n${PROJECT_CONTEXT_NOTE}\n\n` + files.map(f => `<attached_file name="${esc(f.name)}">\n${f.text}\n</attached_file>`).join('\n\n') + '\n</project_context>\n\n' };
+  // an external-context file (Notion -> Attach) whose source reports a cut is marked and carries a warning; its content is unchanged
+  const block = (f) => {
+    const x = f.source === 'external' || f.completeness ? externalFileInfo(f) : null, c = f.completeness || (x && x.completeness) || '';
+    const warn = c === 'incomplete' ? `ATTACHMENT WARNING - INCOMPLETE: the source of this file reports that its content is cut${x && x.detail ? ` (${x.detail})` : ''}. ` +
+      'Information that is not shown may still exist at the source; do not treat its absence as evidence.\n' : '';
+    return `<attached_file name="${esc(f.name)}"${c === 'incomplete' ? ' source_completeness="incomplete"' : ''}>\n${warn}${f.text}\n</attached_file>`;
+  };
+  return { files, text: `<project_context>\n${PROJECT_CONTEXT_NOTE}\n\n` + files.map(block).join('\n\n') + '\n</project_context>\n\n' };
 }
 // the header every run step sees in front of attached / active chat files (any file name, any mode)
 const PROJECT_CONTEXT_NOTE = 'The files below are attached to this project. Treat them as authoritative project context, together with the user\'s request: ' +
@@ -2030,7 +2642,7 @@ async function testEmployee(emp) {
     return ok(`${v} · ${emp.model || 'default model'}`);
   } catch (e) {
     const msg = e.name === 'TimeoutError' ? 'timeout (no answer)' : (e.cause && e.cause.code) ? `${e.message} (${e.cause.code})` : e.message;
-    return { status: e.status === 429 || /\b429\b|rate.?limit|too many requests|quota|resource.?exhausted/i.test(msg) ? 'rate_limited' : 'error', ms: ms(), detail: String(msg).slice(0, 300) };
+    return { status: e.status === 429 || /\b429\b|rate.?limit|too many requests|quota|resource.?exhausted/i.test(msg) ? 'rate_limited' : 'error', ms: ms(), detail: redactKeys(msg, parseKeys(emp.type === 'provider' ? (resolveProvider(emp.providerId) || {}).apiKey : empKeys(emp))).slice(0, 300) };
   }
 }
 function publicEmp(e) {
@@ -2068,6 +2680,12 @@ function cleanEmp(b, old = {}) {
     else if (Array.isArray(b.fallback) && b.fallback.length) out.fallback = [...new Set(b.fallback.map(String))].filter(id => id !== old.id && state.employees.some(e => e.id === id)).slice(0, 20);
     else delete out.fallback;
     if (Array.isArray(out.fallback) && !out.fallback.length) delete out.fallback;
+  }
+  // capability overrides: { native_tool_calling, agent_tools } true / false; null / '' / absent key = detected
+  if (b.caps !== undefined) {
+    const c = {};
+    for (const k of ['native_tool_calling', 'agent_tools']) if (b.caps && typeof b.caps[k] === 'boolean') c[k] = b.caps[k];
+    if (Object.keys(c).length) out.caps = c; else delete out.caps;
   }
   return out;
 }
@@ -2152,6 +2770,7 @@ const server = http.createServer(async (req, res) => {
         const map = { employee: 'single', single: 'single', workflow: 'workflow', chain: 'workflow', manager: 'manager', debate: 'debate' };
         const mode = map[action]; if (!mode) throw httpErr(400, 'action must be one of: employee, workflow, manager, debate, attach_file');
         const params = { ...b, mode, employee: b.employee || b.employeeId || b.employeeName, chain: b.chain || b.chainId, manager: b.manager || b.managerId, input: b.input ?? b.text ?? b.prompt };
+        delete params.contextDocs; delete params.contextInfo; // set by the server only
         if (mode === 'manager') params.goal = b.goal || params.input;
         if (mode === 'workflow' && !params.chain) throw httpErr(400, 'chain (id or name) required');
         const { run, done } = startRun(params, 'n8n');
@@ -2194,13 +2813,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (M === 'POST' && p === '/api/providers/models') { // unsaved form: models for the entered URL / key
       const P = draftProvider(await readBody(req));
-      try { return send(res, 200, { models: await CONNECTORS.provider.listModels({ provider: P }) }); } catch (e) { return send(res, 200, { models: [], error: e.message }); }
+      return send(res, 200, await discoverModels(CONNECTORS.provider, { provider: P }, true)); // an explicit button: always asks
     }
     if (M === 'POST' && p === '/api/providers/test') return send(res, 200, await testProvider(draftProvider(await readBody(req))));
     { const pm = p.match(/^\/api\/providers\/([\w-]+)(\/models|\/test)?$/);
       if (pm) {
         const i = state.providers.findIndex(x => x.id === pm[1]); if (i < 0) throw httpErr(404, 'provider not found');
-        if (M === 'GET' && pm[2] === '/models') { try { return send(res, 200, { models: await CONNECTORS.provider.listModels({ provider: resolveProvider(pm[1]) }) }); } catch (e) { return send(res, 200, { models: [], error: e.message }); } }
+        if (M === 'GET' && pm[2] === '/models') return send(res, 200, await discoverModels(CONNECTORS.provider, { provider: resolveProvider(pm[1]) }, url.searchParams.get('refresh') === '1'));
         if (M === 'POST' && pm[2] === '/test') return send(res, 200, await testProvider(resolveProvider(pm[1])));
         if (M === 'PUT' && !pm[2]) {
           const b = await readBody(req), pv = cleanProvider(b, state.providers[i]); state.providers[i] = pv;
@@ -2213,17 +2832,24 @@ const server = http.createServer(async (req, res) => {
           provKeys.del(pm[1]); const [gone] = state.providers.splice(i, 1); saveState(); broadcast('state', {}); log(`provider removed: ${gone.name}`); return send(res, 200, { ok: true });
         }
       } }
-    if (M === 'GET' && p === '/api/models') {
-      const c = CONNECTORS[url.searchParams.get('type')]; if (!c) throw httpErr(400, 'Unknown type');
-      if (c.type === 'provider') { const P = resolveProvider(url.searchParams.get('provider')); if (!P) return send(res, 200, { models: [], error: 'Choose a provider' });
-        try { return send(res, 200, { models: await c.listModels({ provider: P }) }); } catch (e) { return send(res, 200, { models: [], error: e.message }); } }
-      const bu = (url.searchParams.get('baseUrl') || '').trim();
-      if (bu && !/^https?:\/\//i.test(bu)) return send(res, 200, { models: [], error: 'Base URL must start with http:// or https://' });
-      // keys for the model list: newly typed ones (X-Provider-Key header) or the stored ones of ?emp=<id>
-      const se = findEmp(url.searchParams.get('emp') || ''); let hk = String(req.headers['x-provider-key'] || ''); try { hk = decodeURIComponent(hk); } catch {}
-      const ak = (hk ? mergeKeys(hk, se && se.apiKey) : (se ? se.apiKey || '' : '')) || (isNvidiaUrl(bu) ? ENV.NVIDIA_API_KEY || '' : '');
-      try { return send(res, 200, { models: await c.listModels({ settings: state.settings, baseUrl: bu, apiKey: ak }) }); }
-      catch (e) { return send(res, 200, { models: [], error: e.message, errorKey: e.code || '' }); }
+    // models of an employee form. GET: cached list (?refresh=1 asks the provider again); POST .../verify: one tiny
+    // generation request per key for { model }, the only proof that a key may run it
+    if ((M === 'GET' && p === '/api/models') || (M === 'POST' && p === '/api/models/verify')) {
+      const b = M === 'POST' ? await readBody(req) : Object.fromEntries(url.searchParams);
+      const c = CONNECTORS[b.type]; if (!c) throw httpErr(400, 'Unknown type');
+      const ctx = { settings: state.settings };
+      if (c.type === 'provider') { ctx.provider = resolveProvider(b.provider); if (!ctx.provider) return send(res, 200, { models: [], error: 'Choose a provider' }); }
+      else {
+        const bu = String(b.baseUrl || '').trim();
+        if (bu && !/^https?:\/\//i.test(bu)) return send(res, 200, { models: [], error: 'Base URL must start with http:// or https://' });
+        // keys for the model list: newly typed ones (X-Provider-Key header) or the stored ones of emp=<id>
+        const se = findEmp(b.emp || ''); let hk = String(req.headers['x-provider-key'] || ''); try { hk = decodeURIComponent(hk); } catch {}
+        ctx.baseUrl = bu; ctx.apiKey = (hk ? mergeKeys(hk, se && se.apiKey) : (se ? se.apiKey || '' : '')) || (isNvidiaUrl(bu) ? ENV.NVIDIA_API_KEY || '' : '');
+      }
+      if (M === 'GET') return send(res, 200, await discoverModels(c, ctx, b.refresh === '1'));
+      const model = String(b.model || '').trim(), spec = c.discovery && c.discovery(ctx);
+      if (!model || !spec || spec.canVerify === false || (spec.aliases || []).includes(model)) throw httpErr(400, 'Access to this model cannot be verified');
+      return send(res, 200, await discovery.verify(spec, model));
     }
     if (M === 'POST' && p === '/api/employees') { const e = { id: uid('emp'), status: 'idle', note: '', ...cleanEmp(await readBody(req)) }; state.employees.push(e); saveState(); broadcast('state', {}); return send(res, 200, publicEmp(e)); }
     let m;
@@ -2242,27 +2868,26 @@ const server = http.createServer(async (req, res) => {
     }
     if (M === 'POST' && p === '/api/chains') {
       const b = await readBody(req); const name = String(b.name || '').trim(); if (!name) throw httpErr(400, 'Name required');
-      const steps = (b.steps || []).filter(s => s.employeeId).map(s => ({ employeeId: s.employeeId, instruction: String(s.instruction || ''), ...(s.useClientTools ? { useClientTools: true } : {}) }));
+      const steps = (b.steps || []).filter(s => s.employeeId).map(s => ({ employeeId: s.employeeId, instruction: String(s.instruction || ''), ...(s.useClientTools ? { useClientTools: true } : {}), ...wf.cleanStepOptions(s) }));
       let ch = b.id && state.chains.find(c => c.id === b.id);
       if (ch) { Object.assign(ch, { name, steps }); delete ch.template; } else { ch = { id: uid('chain'), name, steps }; state.chains.push(ch); }
+      // the workflow's external-context policy: kept when the caller does not send the field (older panels / API callers)
+      if (b.contextPolicy !== undefined) { const cp = wf.cleanContextPolicy(b.contextPolicy); if (cp) ch.contextPolicy = cp; else delete ch.contextPolicy; }
       saveState(); broadcast('state', {}); return send(res, 200, ch);
     }
     if (M === 'POST' && p === '/api/chains/import') {
-      // { name, steps: [{ employeeName | employee | employeeId, instruction }] } - same name replaces the existing chain
-      const b = await readBody(req);
-      const name = String(b.name || '').trim(); if (!name) throw httpErr(400, 'JSON needs a "name"');
-      if (!Array.isArray(b.steps) || !b.steps.length) throw httpErr(400, 'JSON needs a non-empty "steps" array');
-      const missing = [];
-      const steps = b.steps.map((s, i) => {
-        const ref = s && (s.employeeName || s.employee || s.employeeId);
-        const emp = findEmp(ref);
-        if (!emp) missing.push(`step ${i + 1}: "${ref ?? ''}"`);
-        return { employeeId: emp ? emp.id : '', instruction: String((s && s.instruction) || ''), ...(s && s.useClientTools ? { useClientTools: true } : {}) };
-      });
-      if (missing.length) throw httpErr(400, `Employee not found → ${missing.join(', ')}. Available: ${state.employees.map(e => e.name).join(', ')}`);
-      let ch = state.chains.find(c => c.name.toLowerCase() === name.toLowerCase());
-      if (ch) ch.steps = steps; else { ch = { id: uid('chain'), name, steps }; state.chains.push(ch); }
-      saveState(); broadcast('state', {}); return send(res, 200, ch);
+      // a workflow JSON (the export format, or the older { name, steps: [{ employeeName | employee | employeeId, instruction }] })
+      // -> saved; the same name replaces the existing chain. Fields that cannot be kept are returned as warnings.
+      const r = importChainDoc(await readBody(req));
+      return send(res, 200, { ...r.chain, warnings: r.warnings });
+    }
+    if ((m = p.match(/^\/api\/chains\/([\w-]+)\/export$/)) && M === 'GET') {
+      const ch = state.chains.find(c => c.id === m[1]); if (!ch) throw httpErr(404, 'Chain not found');
+      const doc = exportChainDoc(ch), body = Buffer.from(JSON.stringify(doc, null, 2) + '\n', 'utf8');
+      const fname = (String(ch.name).replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 80) || 'workflow') + '.workflow.json';
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+        ...(url.searchParams.get('download') === '1' ? { 'Content-Disposition': dispositionOf('attachment', fname) } : {}) });
+      return res.end(body);
     }
     if ((m = p.match(/^\/api\/chains\/([\w-]+)$/)) && M === 'DELETE') { state.chains = state.chains.filter(c => c.id !== m[1]); saveState(); broadcast('state', {}); return send(res, 200, { ok: true }); }
     if (M === 'PUT' && p === '/api/settings') {
@@ -2271,7 +2896,26 @@ const server = http.createServer(async (req, res) => {
       for (const k of ['lang', 'ollamaUrl', 'webhookUrl']) if (typeof b[k] === 'string') state.settings[k] = b[k].trim();
       if (state.settings.lang !== oldLang) relocalizeBlankMemories(state.settings.lang);
       if (typeof b.globalPrompt === 'string') { if (b.globalPrompt.length > 20000) throw httpErr(400, 'Global prompt is too long (max 20000 chars)'); state.settings.globalPrompt = b.globalPrompt.trim(); }
-      for (const k of ['useMemory', 'autoMemory', 'localFallback', 'webhookLegacyFailed', 'notionOff']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
+      for (const k of ['useMemory', 'autoMemory', 'localFallback', 'autoFallback', 'webhookLegacyFailed', 'notionOff']) if (typeof b[k] === 'boolean') state.settings[k] = b[k];
+      // routing: employees / workflows by id ('' = not configured); an unknown id is refused, never replaced
+      const idOf = (k, ok) => { if (typeof b[k] !== 'string') return; const v = b[k].trim(); if (v && !ok(v)) throw httpErr(400, `${k}: not found`); state.settings[k] = v; };
+      idOf('toolExecutor', (v) => canToolTurn(state.employees.find(e => e.id === v)));
+      idOf('continueManager', (v) => state.employees.some(e => e.id === v && textCapable(e)));
+      idOf('continueChain', (v) => v === 'manager' || state.chains.some(c => c.id === v));
+      if (typeof b.managerRules === 'string') { if (b.managerRules.length > 20000) throw httpErr(400, 'Manager rules are too long (max 20000 chars)'); state.settings.managerRules = b.managerRules.trim(); }
+      const int = (k, lo, hi) => { if (b[k] === undefined) return; const n = Number(b[k]); if (!Number.isInteger(n) || n < lo || n > hi) throw httpErr(400, `${k}: ${lo}-${hi}`); state.settings[k] = n; };
+      int('managerMaxSteps', 1, 20); int('maxToolRounds', 1, 200);
+      if (b.auxRouting && typeof b.auxRouting === 'object') { // auxiliary requests (see DEFAULT_SETTINGS.auxRouting)
+        const x = b.auxRouting, cur = { ...DEFAULT_SETTINGS.auxRouting, ...(state.settings.auxRouting || {}) };
+        if (typeof x.employee === 'string') { const v = x.employee.trim(); if (v && !state.employees.some(e => e.id === v && textCapable(e))) throw httpErr(400, 'auxRouting.employee: not found'); cur.employee = v; }
+        if (x.maxTokens !== undefined) { const n = Number(x.maxTokens); if (!Number.isInteger(n) || n < 0 || n > 4096) throw httpErr(400, 'auxRouting.maxTokens: 0-4096'); cur.maxTokens = n; }
+        if (x.patterns !== undefined) {
+          const list = (Array.isArray(x.patterns) ? x.patterns : String(x.patterns).split('\n')).map(v => String(v).trim()).filter(Boolean).slice(0, 20);
+          for (const v of list) { if (v.length > 300) throw httpErr(400, 'auxRouting.patterns: max 300 chars each'); try { new RegExp(v, 'i'); } catch { throw httpErr(400, `auxRouting.patterns: invalid regular expression: ${v}`); } }
+          cur.patterns = list;
+        }
+        state.settings.auxRouting = cur;
+      }
       if (Array.isArray(b.webhookEvents)) state.settings.webhookEvents = WEBHOOK_EVENTS.filter(e => b.webhookEvents.includes(e));
       if (Array.isArray(b.fallbackOrder)) state.settings.fallbackOrder = [...new Set(b.fallbackOrder.map(String))].filter(id => state.employees.some(e => e.id === id)).slice(0, 20);
       let newSecret; // signing secret: "generate" -> new random secret (returned once), "" -> signing off
@@ -2281,7 +2925,7 @@ const server = http.createServer(async (req, res) => {
         if (v !== (ENV.WEBHOOK_SECRET || '')) { setVar('WEBHOOK_SECRET', v); log(`webhook signing ${v ? 'secret set' : 'turned off'}`); }
       }
       res.newWebhookSecret = newSecret;
-      if (b.summarizer && CONNECTORS[b.summarizer.type]) state.settings.summarizer = { type: b.summarizer.type, model: String(b.summarizer.model || '') };
+      if (b.summarizer && (b.summarizer.type === '' || CONNECTORS[b.summarizer.type])) state.settings.summarizer = { type: b.summarizer.type, model: b.summarizer.type ? String(b.summarizer.model || '') : '' };
       if (b.redetect) state.settings.bins = detectBins();
       if (typeof b.repoDirs === 'string') { // "Name=/abs/path" per line -> NOTION_REPO_DIRS in .env
         const pairs = parseRepoDirs(b.repoDirs);
@@ -2307,7 +2951,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (M === 'POST' && p === '/api/extract') return await handleExtract(req, res);
     if (p === '/api/session-files') {
-      if (M === 'GET') return send(res, 200, { files: sessionMeta() });
+      if (M === 'GET') { const ref = url.searchParams.get('project'), P = ref ? findProj(ref) : cur(); if (!P) throw httpErr(404, 'Project not found');
+        return send(res, 200, { projectId: P.id, files: sessionMeta(proj(P.id)) }); }
       if (M === 'POST') { const b = await readBody(req); // projectId: the project the upload started in (a switch mid-upload must not move it)
         const P = b.projectId ? findProj(b.projectId) : cur(); if (!P) throw httpErr(404, 'Project not found');
         const Q = proj(P.id);
@@ -2315,9 +2960,32 @@ const server = http.createServer(async (req, res) => {
         addSessionFile(b.id, Q); return send(res, 200, { projectId: Q.id, files: sessionMeta(Q) }); }
       if (M === 'DELETE') { cur().sessionFiles = []; sessionChanged(); return send(res, 200, { files: [] }); }
     }
+    // one active chat file: metadata + its stored content (preview), or the content itself (download / inline image).
+    // Same access as the rest of /api (session or API key); the file must belong to the given project (default: the open one).
+    { const fm = p.match(/^\/api\/session-files\/([\w-]+)(\/content)?$/);
+      if (fm && M === 'GET') {
+        const { P, file } = sessionFileOf(url.searchParams.get('project'), fm[1]);
+        const info = fileInfo(file), { text, data, ...meta } = file;
+        if (!fm[2]) return send(res, 200, { projectId: P.id, file: { ...meta, ...info }, content: file.kind === 'image' ? null : String(text ?? '') });
+        const body = file.kind === 'image' ? Buffer.from(String(data || ''), 'base64') : Buffer.from(String(text ?? ''), 'utf8');
+        const inline = url.searchParams.get('download') !== '1' && info.preview === 'image';
+        res.writeHead(200, { 'Content-Type': info.mime + (file.kind === 'image' ? '' : '; charset=utf-8'), 'Content-Length': body.length,
+          'Content-Disposition': dispositionOf(inline ? 'inline' : 'attachment', info.downloadName), 'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'no-store' });
+        return res.end(body);
+      } }
     { const sm = p.match(/^\/api\/session-files\/([\w-]+)$/);
       if (sm && M === 'DELETE') { const P = cur(); P.sessionFiles = P.sessionFiles.filter(f => f.id !== sm[1]); sessionChanged(P); return send(res, 200, { files: sessionMeta() }); } } // await: errors must reach the catch below
-    if (M === 'POST' && p === '/api/run') { const { run } = startRun(await readBody(req), 'panel'); return send(res, 200, { runId: run.id }); }
+    if (M === 'POST' && p === '/api/run') {
+      const b = await readBody(req); delete b.contextDocs; delete b.contextInfo; // set by the server only
+      // the workflow's context policy (the editor sends it with the steps) -> the project's attached external files
+      const policy = runContextPolicy(b, { text: b.input });
+      const files = await prepareRunFiles(b, 'panel', policy);
+      const blockers = wf.contextBlockers(files.docs, policy);
+      if (blockers.length) throw httpErr(409, contextBlockedText(blockers, policy));
+      if (files.docs.length || policy.freshness !== 'cache' || policy.requireComplete || policy.maxAgeHours) b.contextInfo = { policy, documents: files.docs };
+      const { run } = startRun(b, 'panel'); return send(res, 200, { runId: run.id });
+    }
     if (M === 'POST' && p === '/api/stop') {
       const b = await readBody(req); let n = 0;
       for (const r of active.values()) if (!b.runId || r.id === b.runId) { r.ctrl.abort(); n++; }
@@ -2349,19 +3017,20 @@ const server = http.createServer(async (req, res) => {
       const name = String(b.name || '').trim().slice(0, 120);
       const r = await notionPull(name, b.notionId ? String(b.notionId).slice(0, 200) : '');
       const file = putSessionText(proj(P.id), { filename: b.filename || 'notion-context.json', replace: b.replace !== false,
-        content: { source: r.source, name: name || undefined, fetchedAt: new Date().toISOString(), data: r.data } });
-      log(`notion attach -> ${P.name}/${file.name} (${r.source}, ${file.chars} chars)`);
-      return send(res, 200, { projectId: P.id, source: r.source, file, files: sessionMeta(proj(P.id)) });
+        content: { source: r.source, name: name || undefined, ...(b.notionId ? { notionId: String(b.notionId).slice(0, 200) } : {}), fetchedAt: new Date().toISOString(), data: r.data } }, { source: 'external', origin: r.source });
+      const info = externalFileInfo(proj(P.id).sessionFiles.find(f => f.name === file.name) || {});
+      log(`notion attach -> ${P.name}/${file.name} (${r.source}, ${file.chars} chars, ${info.completeness}${info.detail ? ': ' + info.detail : ''})`);
+      return send(res, 200, { projectId: P.id, source: r.source, file: { ...file, completeness: info.completeness, detail: info.detail }, files: sessionMeta(proj(P.id)) });
     }
     if (p === '/api/notion-cache' && M === 'GET') return send(res, 200, { items: listNotionCache(), repoFile: path.relative(ROOT, REPO_NOTION_FILE) });
     if (M === 'POST' && (p === '/api/notion-cache/save' || p === '/api/notion-cache/sync')) {
       const name = String((await readBody(req)).name || '').trim(); if (!name) throw httpErr(400, 'name required');
       if (p.endsWith('/save')) {
-        const pd = notionPending.get(name.toLowerCase()); if (!pd) { if (readNotionCache(name)) return send(res, 200, { ok: true, already: true }); throw httpErr(404, 'Nothing fetched for this project yet — ask about it again'); }
-        return send(res, 200, { ok: true, written: writeNotionCache(pd.name, pd.report, pd.fetchedAt) });
+        const pd = notionPending.get(pk(name)); if (!pd) { if (readNotionCache(name)) return send(res, 200, { ok: true, already: true }); throw httpErr(404, 'Nothing fetched for this project yet — ask about it again'); }
+        return send(res, 200, { ok: true, written: writeNotionCache(pd.name, pd, pd.fetchedAt), completeness: pd.completeness || 'unknown' });
       }
-      const r = await fetchNotionReport(name, { force: true }); if (!r) throw httpErr(502, 'Notion (n8n) did not return a report for this project');
-      return send(res, 200, { ok: true, written: writeNotionCache(name, r) });
+      const r = await fetchNotionReport(name, { force: true }); if (!r.report) throw httpErr(502, `Notion (n8n) did not return a report for this project${r.error ? ': ' + r.error : ''}`);
+      return send(res, 200, { ok: true, written: writeNotionCache(name, r), completeness: r.completeness, detail: wf.completenessDetail(r.meta) });
     }
     if (M === 'GET' && p === '/api/structure') return send(res, 200, { project: projReg.active, items: listStructures() });
     if (M === 'GET' && p === '/api/structure/view') { const r = readStructure(String(url.searchParams.get('name') || '')); if (!r) throw httpErr(404, 'No snapshot'); const { index, ...rest } = r.data; return send(res, 200, rest); }
@@ -2462,6 +3131,7 @@ server.listen(PORT, HOST, () => {
   log(`CrewProxy panel on ${HOST}:${PORT} → ${baseUrl()}${LOCAL_ONLY ? ' (local only; set HOST=0.0.0.0 for LAN access)' : ''}`);
   if (ADMIN_GENERATED) log(`\n==================================================\n  First boot: web UI password generated\n  ADMIN_PASSWORD=${ENV.ADMIN_PASSWORD}\n  (stored in ${ADMIN_WHERE}; set ADMIN_PASSWORD in .env and restart to change it)\n==================================================`);
   log(`data: ${DATA_DIR} · agents work in: ${WORKDIR}`);
+  { const leak = instructionSources(isolatedDir()); log(`client-workspace runs work in: ${ISOLATED_DIR}${leak.length ? ` — WARNING: instructions would load from ${leak.join(', ')} (set CLIENT_ISOLATED_DIR)` : ''}`); }
   log('bins', JSON.stringify(state.settings.bins));
   const w = costWarnings(); if (w.length) log('WARNING: paid API keys found in environment:', w.join(', '));
 });
