@@ -347,3 +347,13 @@ The Docker image runs as a non-root user with all capabilities dropped and `no-n
 ## License
 
 [MIT](LICENSE) © 2026 Masoud Naji
+
+## Design Principles
+
+CrewProxy is designed around flexibility and user control.
+
+- Fully configurable workflows, agents, models, and execution order.
+- Provider-independent orchestration with no mandatory AI service.
+- Optional external integrations and customizable starter templates.
+- Explicit control over routing, fallback behavior, and tool execution.
+- Self-hosted architecture with local data ownership.
