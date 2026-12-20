@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const structure = require('./lib/structure');
 const { execFile } = require('child_process');
 const { CONNECTORS, detectBins, runCli, STEP_TIMEOUT_MS, OLLAMA_STALL_MS: DEF_STALL, OLLAMA_MAX_MS: DEF_MAX, parseKeys, withKeys, ollamaBase, postNoTimeout, childEnv, keyCtx, outcomeOf, redactKeys } = require('./lib/connectors');
-const { ADAPTERS, adapterOf, connOf, catalog } = require('./lib/providers');
+const { ADAPTERS, adapterOf, connOf, catalog, SAMPLING_RANGES, samplingValue, samplingOf } = require('./lib/providers');
 const { createKeyStore } = require('./lib/providers/store');
 const { createDiscovery, classify } = require('./lib/providers/discovery');
 const workspace = require('./lib/workspace');
@@ -233,7 +233,9 @@ const isApiEmp = (e) => e.type === 'ollama' || e.type === 'provider';           
 const isLocalEmp = (e) => (e.type === 'ollama' && !e.baseUrl) || (e.type === 'provider' && !!(resolveProvider(e.providerId) || {}).local);
 const isCloudApiEmp = (e) => (e.type === 'ollama' && !!e.baseUrl) || (e.type === 'provider' && !isLocalEmp(e));
 // what a connector needs to run this employee
-const empConn = (emp) => ({ model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), provider: emp.type === 'provider' ? resolveProvider(emp.providerId) : undefined });
+// sampling (temperature / penalties) reaches only HTTP models; agent CLIs have no such flag, so it is never passed to them
+const empConn = (emp) => ({ model: emp.model, baseUrl: emp.baseUrl, apiKey: empKeys(emp), provider: emp.type === 'provider' ? resolveProvider(emp.providerId) : undefined,
+  ...(isApiEmp(emp) ? { sampling: samplingOf(emp) } : {}) });
 for (const e of state.employees) { if (e.status === 'working') e.status = 'idle'; }
 const saveState = () => writeJson(STATE_FILE, state);
 saveState();
@@ -817,7 +819,9 @@ async function modeWorkflow(run, { steps, input, context, request, clientTools, 
   const isTool = (i) => !!clientTools && isToolStepOf(steps, i) && canToolTurn(findEmp(steps[i].employeeId || steps[i].employee));
   const flaggedNoTools = (i) => !!clientTools && isToolStepOf(steps, i) && !isTool(i);
   const ws = run.workspace || { path: null, source: 'none', local: false };
-  const empOf = (s, i) => { const e = findEmp(s.employeeId || s.employee); if (!e) throw new Error(`Step ${i + 1}: employee not found`); return e; };
+  // a step's own temperature overrides the employee's for this step only (backups keep their own settings)
+  const empOf = (s, i) => { const e = findEmp(s.employeeId || s.employee); if (!e) throw new Error(`Step ${i + 1}: employee not found`);
+    const t = wf.cleanStepOptions(s).temperature; return t === undefined ? e : { ...e, temperature: t }; };
   steps.forEach(empOf); // fail before the first step, not halfway
   const original = input ? String(input) : '';
   const startLen = clientTools && Array.isArray(clientTools.messages) ? clientTools.messages.length : 0;
@@ -1325,7 +1329,7 @@ async function nativeToolCall(emp, { messages, tools, tool_choice }, context, si
     // head (run header, request) and tail (this step's task) are kept; only the middle of a very long context is trimmed
     context ? `TEAM CONTEXT (analysis from the earlier chain steps — apply it with the tools):\n${context}` : '',
     editorSys ? `EDITOR SYSTEM PROMPT:\n${editorSys}` : ''].filter(Boolean).join('\n\n');
-  const bodyObj = { model: emp.model, messages: [{ role: 'system', content: sys }, ...oaiMessages(messages)], tools, ...(tool_choice ? { tool_choice } : {}), stream: false, temperature: 0.2 };
+  const bodyObj = { model: emp.model, messages: [{ role: 'system', content: sys }, ...oaiMessages(messages)], tools, ...(tool_choice ? { tool_choice } : {}), stream: false, temperature: 0.2, ...samplingOf(emp) };
   const body = JSON.stringify(bodyObj);
   const once = async (key) => {
     const sig = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(OLLAMA_MAX_MS)]);
@@ -2674,6 +2678,12 @@ function cleanEmp(b, old = {}) {
     const pid = String(b.providerId ?? old.providerId ?? ''); if (!findProvider(pid)) throw httpErr(400, 'Choose a provider');
     out.providerId = pid;
   } else delete out.providerId;
+  // optional sampling settings (API employees only; empty = the provider's default). Agent CLIs ignore them: dropped, no error
+  for (const [k, [lo, hi]] of Object.entries(SAMPLING_RANGES)) {
+    const v = isApiEmp({ type }) ? samplingValue(k, b[k] !== undefined ? b[k] : old[k]) : undefined;
+    if (Number.isNaN(v)) throw httpErr(400, `${k} must be a number from ${lo} to ${hi}`);
+    if (v === undefined) delete out[k]; else out[k] = v;
+  }
   // backups: undefined = keep, 'auto' / null = automatic, 'none' = never, [ids] = this order
   if (b.fallback !== undefined) {
     if (b.fallback === 'none') out.fallback = 'none';

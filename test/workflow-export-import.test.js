@@ -67,7 +67,7 @@ test.after(() => { if (srv) srv.kill(); if (mock) mock.close(); fs.rmSync(base, 
 
 const FULL_STEPS = () => [
   { employeeId: A.id, instruction: 'Plan it.\n\nLine 2 with "quotes", <tags> and متن فارسی.', attachments: ['*.md', 'spec.json'], context: ['external'], input: 'request', memory: true },
-  { employeeId: B.id, instruction: 'Build it.', useClientTools: true, requires: ['tools', 'local_workspace'], onMissing: 'skip', maxToolRounds: 12, history: 'all', attachments: 'all', context: 'all', memory: false },
+  { employeeId: B.id, instruction: 'Build it.', useClientTools: true, requires: ['tools', 'local_workspace'], onMissing: 'skip', maxToolRounds: 12, temperature: 0.4, history: 'all', attachments: 'all', context: 'all', memory: false },
   { employeeId: A.id, instruction: 'Review.', history: 'none', attachments: 'none', context: 'none' },
   { employeeId: B.id, instruction: '' },
 ];
@@ -118,9 +118,9 @@ test('import validation: unsupported schema / version are refused, values it can
   assert.strictEqual((await req('POST', '/api/chains/import', { schema: 'other.thing', name: 'V', steps: [step] })).status, 400);
   assert.strictEqual((await req('POST', '/api/chains/import', [step])).status, 400);
   assert.strictEqual((await req('POST', '/api/chains/import', { name: 'V', steps: [] })).status, 400);
-  const r = await ok('POST', '/api/chains/import', { schemaVersion: 1, name: 'Warned', steps: [{ ...step, history: 'everything', memory: 'yes', maxToolRounds: 500, attachments: ['ok.md', ''], colour: 'red' }] });
+  const r = await ok('POST', '/api/chains/import', { schemaVersion: 1, name: 'Warned', steps: [{ ...step, history: 'everything', memory: 'yes', maxToolRounds: 500, temperature: 3, attachments: ['ok.md', ''], colour: 'red' }] });
   assert.deepStrictEqual(r.steps, [{ employeeId: B.id, instruction: 'x', attachments: ['ok.md'] }]);
-  for (const k of ['history', 'memory', 'maxToolRounds', 'attachments', 'unknown field "colour"']) assert.ok(r.warnings.some(w => w.includes(k)), `warning about ${k}: ${r.warnings.join(' | ')}`);
+  for (const k of ['history', 'memory', 'maxToolRounds', 'temperature', 'attachments', 'unknown field "colour"']) assert.ok(r.warnings.some(w => w.includes(k)), `warning about ${k}: ${r.warnings.join(' | ')}`);
 });
 
 test('export needs auth and an existing workflow', async () => {

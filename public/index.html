@@ -1056,6 +1056,14 @@ NOTION_PROJECTS=My App,other-repo   # optional</pre><p class="hint" data-i18n="n
   <input type="text" id="empModelCustom" class="mono" data-i18n-ph="ph_custom_model" style="margin-top:4px;display:none">
   <div class="hint" id="modelHint" role="status"></div>
   <div class="hint" id="modelAccess" role="status"></div>
+  <div id="sampBox" style="display:none">
+    <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
+      <div><label for="empTemp"><span data-i18n="samp_temp"></span> <span class="hint" data-i18n="optional"></span></label><input type="number" id="empTemp" min="0" max="2" step="0.05" data-i18n-ph="ph_samp_def"></div>
+      <div><label for="empFreq">frequency_penalty</label><input type="number" id="empFreq" min="-2" max="2" step="0.1" data-i18n-ph="ph_samp_def"></div>
+      <div><label for="empPres">presence_penalty</label><input type="number" id="empPres" min="-2" max="2" step="0.1" data-i18n-ph="ph_samp_def"></div>
+    </div>
+    <div class="hint" data-i18n="samp_hint"></div>
+  </div>
   <div class="grid2">
     <div><label data-i18n="step3_name"></label><input type="text" id="empName"></div>
     <div><label data-i18n="role"></label><input type="text" id="empRole" data-i18n-ph="ph_role"></div>
@@ -1120,7 +1128,7 @@ fa: {
   wf_f_in:'ورودی اصلی', wf_f_hist:'خروجی مراحل قبل', wf_f_att:'فایل‌های پیوست', wf_f_ctx:'سندهای کانتکست', wf_f_mem:'حافظهٔ پروژه',
   wf_f_ct:'ابزارهای Client (Continue / VS Code)', wf_ct_lbl:'ابزارهای VS Code به این مرحله داده شود (وقتی زنجیره از Continue با tools صدا زده شود)', wf_ct_auto:'هیچ مرحله‌ای علامت نخورده، پس این مرحله (آخرین مرحله) به‌طور پیش‌فرض ابزارها را می‌گیرد.',
   wf_f_req:'اجرای واقعی ابزار', wf_req_none:'لازم نیست', wf_req_block:'لازم است — وگرنه توقف زنجیره', wf_req_skip:'لازم است — وگرنه رد شدن از این مرحله', wf_req_continue:'لازم است — وگرنه ادامه با هشدار',
-  wf_f_rounds:'سقف دورهای ابزار', wf_rounds_ph:'پیش‌فرض سراسری ({n})', wf_rounds_t:'تعداد دورهای tool-call که این مرحله می‌تواند بخواهد (۱ تا ۲۰۰). خالی = تنظیم سراسری.', wf_rounds_s:'{n} دور ابزار',
+  wf_f_rounds:'سقف دورهای ابزار', wf_rounds_ph:'پیش‌فرض سراسری ({n})', wf_rounds_t:'تعداد دورهای tool-call که این مرحله می‌تواند بخواهد (۱ تا ۲۰۰). خالی = تنظیم سراسری.', wf_f_temp:'Temperature', wf_temp_ph:'کارمند ({v})', wf_temp_t:'Temperature نمونه‌برداری برای این مرحله (۰ تا ۲). خالی = تنظیم خود کارمند. فقط کارمندهای Ollama / OpenAI-compatible / Provider از آن استفاده می‌کنند؛ CLIها نادیده می‌گیرند.', wf_temp_s:'temperature {v}', samp_temp:'Temperature', ph_samp_def:'پیش‌فرض provider', samp_hint:'اختیاری، خالی = پیش‌فرض provider. Temperature از ۰ تا ۲ (Anthropic حداکثر ۱ می‌پذیرد)؛ penaltyها از −۲ تا ۲ و فقط برای APIهای OpenAI-compatible و Ollama فرستاده می‌شوند.', wf_rounds_s:'{n} دور ابزار',
   wf_b_on:'ابزار', wf_b_auto:'ابزار (پیش‌فرض)', wf_b_off:'فقط متن', wf_bt_on:'این مرحله وقتی زنجیره از Continue با tools صدا زده شود ابزارهای VS Code را می‌گیرد', wf_bt_auto:'هیچ مرحله‌ای علامت نخورده، پس آخرین مرحله ابزارها را می‌گیرد', wf_bt_off:'مرحلهٔ متنی: ابزار Client نمی‌گیرد',
   wf_b_req:'نیاز به ابزار · {m}', wf_m_block:'توقف', wf_m_skip:'رد شدن', wf_m_continue:'هشدار',
   wf_up:'بالا بردن', wf_down:'پایین بردن', wf_dup:'تکثیر مرحله', wf_del:'حذف مرحله', wf_expand1:'باز کردن مرحله', wf_collapse1:'بستن مرحله',
@@ -1185,7 +1193,7 @@ en: {
   wf_f_in:'Original input', wf_f_hist:'Earlier stage outputs', wf_f_att:'Attached files', wf_f_ctx:'Context documents', wf_f_mem:'Project memory',
   wf_f_ct:'Client tools (Continue / VS Code)', wf_ct_lbl:'Give this stage the VS Code tools (when the chain is called from Continue with tools)', wf_ct_auto:'No stage is flagged, so this stage (the last one) gets the tools by default.',
   wf_f_req:'Real tool execution', wf_req_none:'Not required', wf_req_block:'Required — else stop the chain', wf_req_skip:'Required — else skip this stage', wf_req_continue:'Required — else continue with a warning',
-  wf_f_rounds:'Max tool rounds', wf_rounds_ph:'Global default ({n})', wf_rounds_t:'Tool-call rounds this stage may request (1–200). Empty = the global setting.', wf_rounds_s:'{n} tool rounds',
+  wf_f_rounds:'Max tool rounds', wf_rounds_ph:'Global default ({n})', wf_rounds_t:'Tool-call rounds this stage may request (1–200). Empty = the global setting.', wf_rounds_s:'{n} tool rounds', wf_f_temp:'Temperature', wf_temp_ph:'Employee ({v})', wf_temp_t:'Sampling temperature for this stage (0–2). Empty = the employee\'s setting. Only Ollama / OpenAI-compatible / provider employees use it; agent CLIs ignore it.', wf_temp_s:'temperature {v}', samp_temp:'Temperature', ph_samp_def:'provider default', samp_hint:'Optional, empty = the provider\'s default. Temperature 0–2 (Anthropic caps it at 1); penalties −2–2, sent only to OpenAI-compatible APIs and Ollama.',
   wf_b_on:'Tools', wf_b_auto:'Tools (default)', wf_b_off:'Text only', wf_bt_on:'This stage gets the VS Code tools when the chain is called from Continue with tools', wf_bt_auto:'No stage is flagged, so the last stage gets the tools', wf_bt_off:'Text-only stage: no client tools',
   wf_b_req:'Needs tools · {m}', wf_m_block:'stop', wf_m_skip:'skip', wf_m_continue:'warn',
   wf_up:'Move up', wf_down:'Move down', wf_dup:'Duplicate stage', wf_del:'Remove stage', wf_expand1:'Expand stage', wf_collapse1:'Collapse stage',
@@ -1520,7 +1528,7 @@ $('#dB').onchange = () => $('#dB').dataset.touched = 1;
 
 // ---------- workflow editor: one collapsible card per stage ----------
 // Every control writes the same step fields as before (employeeId, instruction, useClientTools, input, history,
-// attachments, context, memory, requires / onMissing, maxToolRounds); fields without a control (name, ...) are kept
+// attachments, context, memory, requires / onMissing, maxToolRounds, temperature); fields without a control (name, ...) are kept
 // untouched. Which cards / sections are open is view state only (stUi), never saved or sent.
 let steps = [{ employeeId:'', instruction:'' }];
 const stUi = new WeakMap();
@@ -1622,7 +1630,11 @@ function renderSteps() {
     rn.placeholder = tf('wf_rounds_ph', { n: (S.settings && S.settings.maxToolRounds) || 20 });
     rn.onchange = () => { const n = parseInt(rn.value, 10); if (!rn.value.trim() || !Number.isFinite(n)) { delete s.maxToolRounds; rn.value = ''; }
       else { s.maxToolRounds = Math.max(1, Math.min(200, n)); rn.value = s.maxToolRounds; } paint(); save(); };
-    ex.g.append(ctF, wfField('wf_f_req', rs, 'so_req_title'), wfField('wf_f_rounds', rn, 'wf_rounds_t'));
+    // temperature override for this stage (empty = the employee's own setting; only HTTP models use it)
+    const tp = el('input'); tp.type = 'number'; tp.min = 0; tp.max = 2; tp.step = 0.05; tp.value = typeof s.temperature === 'number' ? s.temperature : '';
+    tp.onchange = () => { const n = parseFloat(tp.value); if (!tp.value.trim() || !Number.isFinite(n)) { delete s.temperature; tp.value = ''; }
+      else { s.temperature = Math.max(0, Math.min(2, n)); tp.value = s.temperature; } paint(); save(); };
+    ex.g.append(ctF, wfField('wf_f_req', rs, 'so_req_title'), wfField('wf_f_rounds', rn, 'wf_rounds_t'), wfField('wf_f_temp', tp, 'wf_temp_t'));
     body.append(er, pw, io.d, ex.d);
     card.append(head, pv, body);
     // ---- open / close + painting ----
@@ -1655,6 +1667,8 @@ function renderSteps() {
       if (s.useClientTools) x.push(t('wf_b_on'));
       if (needsTools(s)) x.push(t('wf_req_' + (s.onMissing || 'block')));
       if (s.maxToolRounds) x.push(tf('wf_rounds_s', { n: s.maxToolRounds }));
+      if (typeof s.temperature === 'number') x.push(tf('wf_temp_s', { v: s.temperature }));
+      tp.placeholder = tf('wf_temp_ph', { v: e && typeof e.temperature === 'number' ? e.temperature : t('ph_samp_def') });
       ex.ss.textContent = x.length ? x.join(' · ') : t('wf_defaults'); ex.ss.classList.toggle('set', x.length > 0);
       paintPrompt();
     };
@@ -2330,6 +2344,7 @@ function openEmp(e) {
   $('#empBaseUrl').value = (e && e.baseUrl) || '';
   $('#empKeys').value = (e && e.apiKey) || '';
   $('#empSys').value = (e && e.systemPrompt) || '';
+  for (const [id, k] of SAMP_FIELDS) $('#' + id).value = e && typeof e[k] === 'number' ? e[k] : '';
   fillProvSelect(e && e.providerId);
   // backups (fallback order)
   const fm = $('#empFbMode'); fillSelect(fm, [['auto', t('fb_mode_auto')], ['custom', t('fb_mode_custom')], ['none', t('fb_mode_none')]], false);
@@ -2342,6 +2357,9 @@ function openEmp(e) {
   for (const ty of S.types) { const b = el('button', ty.type===dlgType?'on':'', ty.label); b.onclick = () => { dlgType = ty.type; $$('#typeBtns button').forEach(x=>x.classList.toggle('on', x===b)); empCapsFill(editing && editing.type === dlgType ? editing : null); loadModels(); }; tb.append(b); }
   $('#empModal').classList.add('on'); loadModels(e ? e.model : undefined);
 }
+// optional sampling (HTTP models only; empty = the provider's default). Agent CLIs have no such flag
+const SAMP_FIELDS = [['empTemp', 'temperature'], ['empFreq', 'frequencyPenalty'], ['empPres', 'presencePenalty']];
+const sampType = () => dlgType === 'ollama' || dlgType === 'provider';
 // tool calling: detected from the employee's type / provider unless overridden here (caps.native_tool_calling for API
 // models, caps.agent_tools for agent CLIs)
 const capKey = () => (dlgType === 'ollama' || dlgType === 'provider' ? 'native_tool_calling' : 'agent_tools');
@@ -2388,6 +2406,7 @@ async function loadModels(current, refresh) {
     modelInfo = null; fillSelect(sel, current ? [[current, current]] : [], false); cus.style.display = 'none'; $('#modelAccess').textContent = ''; $('#modelRefresh').style.display = $('#modelVerify').style.display = 'none';
   }
   $('#baseUrlBox').style.display = dlgType === 'ollama' ? 'block' : 'none';
+  $('#sampBox').style.display = sampType() ? 'block' : 'none';
   $('#provBox').style.display = dlgType === 'provider' ? 'block' : 'none';
   if (dlgType === 'provider') { const pv = (S.providers || []).find(x => x.id === $('#empProv').value);
     $('#provHint').textContent = !(S.providers || []).length ? t('prov_none') : pv ? `${pv.presetLabel} · ${pv.baseUrl}${pv.caps && pv.caps.tools ? ' · tools' : ''}${pv.local ? ' · ' + t('fb_local_tag') : ''}` : ''; }
@@ -2540,7 +2559,8 @@ $('#empSave').onclick = async () => {
   const fbMode = $('#empFbMode').value, fbList = empFb ? empFb.get() : [];
   const body = { type: dlgType, model, name: $('#empName').value.trim(), fallback: fbMode === 'none' ? 'none' : fbMode === 'custom' && fbList.length ? fbList : 'auto',
     ...(dlgType === 'provider' ? { providerId: $('#empProv').value } : {}), role: $('#empRole').value.trim(), baseUrl: dlgType === 'ollama' ? $('#empBaseUrl').value.trim() : '', systemPrompt: $('#empSys').value,
-    caps: $('#empCaps').value && dlgType !== 'gemini-image' ? { [capKey()]: $('#empCaps').value === 'on' } : null, ...((dlgType === 'gemini' || dlgType === 'ollama' || dlgType === 'gemini-image') ? { apiKey: $('#empKeys').value } : {}) };
+    caps: $('#empCaps').value && dlgType !== 'gemini-image' ? { [capKey()]: $('#empCaps').value === 'on' } : null,
+    ...(sampType() ? Object.fromEntries(SAMP_FIELDS.map(([id, k]) => [k, $('#' + id).value.trim()])) : {}), ...((dlgType === 'gemini' || dlgType === 'ollama' || dlgType === 'gemini-image') ? { apiKey: $('#empKeys').value } : {}) };
   if (!body.name) return toast(t('step3_name'));
   try { await api(editing ? '/api/employees/' + editing.id : '/api/employees', { method: editing ? 'PUT' : 'POST', body }); $('#empModal').classList.remove('on'); }
   catch (e) { toast(e.message); }
@@ -2726,7 +2746,7 @@ function applyUi(u) {
   for (const id of UI_IDS) { const e = $('#' + id); if (!e) continue;
     if (e.tagName === 'SELECT') { e.value = u[id] && [...e.options].some(o => o.value === u[id]) ? u[id] : (e.options[0] ? e.options[0].value : ''); }
     else e.value = u[id] ?? (e.type === 'number' ? e.defaultValue : ''); }
-  steps = Array.isArray(u.steps) && u.steps.length ? u.steps.map(s => ({ employeeId: s.employeeId || '', instruction: s.instruction || '', ...(s.useClientTools ? { useClientTools: true } : {}), ...(s.history === 'all' ? { history: 'all' } : {}), ...(Array.isArray(s.requires) && s.requires.length ? { requires: s.requires } : {}), ...(s.onMissing ? { onMissing: s.onMissing } : {}), ...(typeof s.memory === 'boolean' ? { memory: s.memory } : {}), ...(s.maxToolRounds ? { maxToolRounds: s.maxToolRounds } : {}) })) : [{ employeeId:'', instruction:'' }];
+  steps = Array.isArray(u.steps) && u.steps.length ? u.steps.map(s => ({ employeeId: s.employeeId || '', instruction: s.instruction || '', ...(s.useClientTools ? { useClientTools: true } : {}), ...(s.history === 'all' ? { history: 'all' } : {}), ...(Array.isArray(s.requires) && s.requires.length ? { requires: s.requires } : {}), ...(s.onMissing ? { onMissing: s.onMissing } : {}), ...(typeof s.memory === 'boolean' ? { memory: s.memory } : {}), ...(s.maxToolRounds ? { maxToolRounds: s.maxToolRounds } : {}), ...(typeof s.temperature === 'number' ? { temperature: s.temperature } : {}) })) : [{ employeeId:'', instruction:'' }];
   setWfPolicy(u.contextPolicy);
   renderSteps();
   setModeTab(u.mode);

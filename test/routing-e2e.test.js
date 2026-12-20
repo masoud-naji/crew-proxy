@@ -31,7 +31,7 @@ function mockBackend() {
       const j = JSON.parse(body || '{}'), model = j.model;
       if (req.url === '/api/chat') { // Ollama-style text (also the JSON tool answer of an employee without native tool calling)
         const prompt = j.messages.map(m => m.content).join('\n');
-        seen.calls.push({ kind: 'text', model, prompt });
+        seen.calls.push({ kind: 'text', model, prompt, options: j.options, temperature: j.temperature });
         if (model === 'quota') return json(429, { error: 'rate limit reached' });
         let out = textOut(model);
         if (model === 'mgr') out = '{"action":"finish","final":"MGR-FINAL: the plan is ready"}';
@@ -43,7 +43,7 @@ function mockBackend() {
       if (/\/(v1|pv1)\/chat\/completions$/.test(req.url)) {
         if (j.stream) { // provider text step (SSE)
           const prompt = j.messages.map(m => m.content).join('\n');
-          seen.calls.push({ kind: 'text', model, prompt, url: req.url });
+          seen.calls.push({ kind: 'text', model, prompt, url: req.url, temperature: j.temperature, frequency_penalty: j.frequency_penalty, presence_penalty: j.presence_penalty });
           res.writeHead(200, { 'Content-Type': 'text/event-stream' });
           res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: textOut(model) } }] })}\n\n`);
           res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`); return res.end('data: [DONE]\n\n');
@@ -131,6 +131,38 @@ test('capability overrides are saved per employee and validated', async () => {
   assert.deepStrictEqual(x.caps, { agent_tools: true }, 'only known keys with boolean values survive');
 });
 
+test('sampling: temperature / penalties are optional, validated, sent only when set; a step can override; CLIs ignore them', async () => {
+  // not set = nothing sent (the provider's default)
+  await chain('samp0', [{ employeeId: E.A.id }]);
+  let n = seen.calls.length;
+  await chat({ model: 'chain:samp0', messages: [{ role: 'user', content: 'samp0 request' }] });
+  let c = callsSince(n)[0];
+  assert.deepStrictEqual(c.options, { num_ctx: c.options.num_ctx }, 'no sampling keys in Ollama options');
+  // employee setting (Ollama native: inside options; strings from the form are accepted)
+  const S = await api('POST', '/api/employees', { type: 'ollama', baseUrl: M + '/v1', model: 'samp-o', name: 'SO', temperature: '0.3', frequencyPenalty: '' });
+  assert.strictEqual(S.temperature, 0.3); assert.strictEqual('frequencyPenalty' in S, false, 'empty = not stored');
+  await chain('samp1', [{ employeeId: S.id }, { employeeId: S.id, temperature: 1.4 }]);
+  n = seen.calls.length;
+  await chat({ model: 'chain:samp1', messages: [{ role: 'user', content: 'samp1 request' }] });
+  c = callsSince(n);
+  assert.deepStrictEqual(c.map(x => x.options.temperature), [0.3, 1.4], 'step 2 overrides the employee temperature');
+  // provider (OpenAI-compatible): top-level wire names
+  await api('PUT', '/api/employees/' + E.PV.id, { temperature: 0.7, presencePenalty: -0.5 });
+  await chain('samp2', [{ employeeId: E.PV.id }]);
+  n = seen.calls.length;
+  await chat({ model: 'chain:samp2', messages: [{ role: 'user', content: 'samp2 request' }] });
+  c = callsSince(n)[0];
+  assert.deepStrictEqual([c.temperature, c.presence_penalty, c.frequency_penalty], [0.7, -0.5, undefined]);
+  // clearing returns to the provider default; invalid values are refused
+  const cleared = await api('PUT', '/api/employees/' + E.PV.id, { temperature: '', presencePenalty: null });
+  assert.strictEqual('temperature' in cleared, false); assert.strictEqual('presencePenalty' in cleared, false);
+  await assert.rejects(api('PUT', '/api/employees/' + S.id, { temperature: 2.5 }), /400/);
+  await assert.rejects(api('PUT', '/api/employees/' + S.id, { temperature: 'hot' }), /400/);
+  // an agent CLI employee: accepted without error, not stored
+  const C = await api('POST', '/api/employees', { type: 'claude', name: 'CLI', temperature: 0.5 });
+  assert.strictEqual('temperature' in C, false);
+  await api('DELETE', '/api/employees/' + C.id); await api('DELETE', '/api/employees/' + S.id);
+});
 test('different providers and tool steps at arbitrary positions: provider tool step first, text step, API tool step last', async () => {
   await chain('mixed', [{ employeeId: E.PV.id, useClientTools: true }, { employeeId: E.A.id }, { employeeId: E.T2.id, useClientTools: true }]);
   const n = seen.calls.length;
