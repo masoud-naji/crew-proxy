@@ -169,10 +169,18 @@ async function discoverModels(c, ctx, refresh) {
   return spec ? discovery.discover(spec, { refresh }) : { models: c.staticModels(), discovery: { supported: false } };
 }
 const findProvider = (id) => state.providers.find(p => p.id === id) || null;
+// A preset change involving a fixed endpoint starts with fresh connection settings and keys.
+const resetConnection = (old, preset) => old?.preset && old.preset !== preset &&
+  (catalog.preset(old.preset).fixedEndpoint || catalog.preset(preset).fixedEndpoint);
+function checkEndpoint(pre, baseUrl, auth) {
+  if (pre.fixedEndpoint && ((baseUrl && baseUrl !== pre.baseUrl) || (auth && auth.type !== pre.auth.type)))
+    throw httpErr(400, pre.label + ': fixed endpoint and auth required');
+}
 // plain key only inside the server: stored key, else the preset's .env variable (e.g. NVIDIA_API_KEY)
 function resolveProvider(id, draft) {
   const p = draft || findProvider(id); if (!p) return null;
   const pre = catalog.preset(p.preset);
+  checkEndpoint(pre, p.baseUrl, p.auth);
   const key = draft ? draft.apiKey : provKeys.get(p.id);
   return { id: p.id, name: p.name || pre.label, preset: pre.id, adapter: pre.adapter, baseUrl: p.baseUrl || pre.baseUrl, auth: p.auth || pre.auth,
     local: !!pre.local, caps: pre.caps, apiKey: key || (pre.envKey ? ENV[pre.envKey] || '' : '') };
@@ -193,19 +201,22 @@ function cleanProvider(b, old = {}) {
   const pre = catalog.PRESETS.find(x => x.id === (b.preset || old.preset)); if (!pre) throw httpErr(400, 'Unknown provider preset');
   const name = String(b.name ?? old.name ?? '').trim().slice(0, 60) || pre.label;
   if (state.providers.some(p => p.id !== old.id && p.name.toLowerCase() === name.toLowerCase())) throw httpErr(400, `A provider named "${name}" already exists`);
-  const bu = String(b.baseUrl ?? old.baseUrl ?? '').trim().replace(/\/+$/, '');
+  const previous = resetConnection(old, pre.id) ? {} : old;
+  const bu = String(b.baseUrl ?? previous.baseUrl ?? '').trim().replace(/\/+$/, '');
   if (bu && !/^https?:\/\/[^\s/]+/i.test(bu)) throw httpErr(400, 'Base URL must start with http:// or https://');
   if (!bu && !pre.baseUrl) throw httpErr(400, 'Base URL required');
   const out = { id: old.id || uid('prov'), name, preset: pre.id, createdAt: old.createdAt || now() };
   if (bu && bu !== pre.baseUrl) out.baseUrl = bu;
-  const auth = cleanAuth(b.auth !== undefined ? b.auth : old.auth);
+  const auth = cleanAuth(b.auth !== undefined ? b.auth : previous.auth);
+  checkEndpoint(pre, bu, auth);
   if (auth && JSON.stringify(auth) !== JSON.stringify(pre.auth)) out.auth = auth;
   return out;
 }
 // an unsaved provider form (Settings / wizard): list models / test before saving; masked keys reuse the stored key
 function draftProvider(b) {
   const pre = catalog.PRESETS.find(x => x.id === b.preset); if (!pre) throw httpErr(400, 'Unknown provider preset');
-  const stored = b.id ? provKeys.get(b.id) : '';
+  const old = findProvider(b.id);
+  const stored = old && !resetConnection(old, pre.id) ? provKeys.get(old.id) : '';
   const bu = String(b.baseUrl || '').trim().replace(/\/+$/, '');
   if (bu && !/^https?:\/\/[^\s/]+/i.test(bu)) throw httpErr(400, 'Base URL must start with http:// or https://');
   return resolveProvider(null, { id: b.id || 'draft', name: b.name || pre.label, preset: pre.id, baseUrl: bu || pre.baseUrl, auth: cleanAuth(b.auth),
@@ -2832,8 +2843,10 @@ const server = http.createServer(async (req, res) => {
         if (M === 'GET' && pm[2] === '/models') return send(res, 200, await discoverModels(CONNECTORS.provider, { provider: resolveProvider(pm[1]) }, url.searchParams.get('refresh') === '1'));
         if (M === 'POST' && pm[2] === '/test') return send(res, 200, await testProvider(resolveProvider(pm[1])));
         if (M === 'PUT' && !pm[2]) {
-          const b = await readBody(req), pv = cleanProvider(b, state.providers[i]); state.providers[i] = pv;
-          if (typeof b.apiKey === 'string') provKeys.set(pv.id, mergeKeys(b.apiKey, provKeys.get(pv.id)));
+          const b = await readBody(req), old = state.providers[i], pv = cleanProvider(b, old);
+          if (resetConnection(old, pv.preset)) provKeys.set(pv.id, mergeKeys(typeof b.apiKey === 'string' ? b.apiKey : '', ''));
+          else if (typeof b.apiKey === 'string') provKeys.set(pv.id, mergeKeys(b.apiKey, provKeys.get(pv.id)));
+          state.providers[i] = pv;
           saveState(); broadcast('state', {}); log(`provider updated: ${pv.name}`); return send(res, 200, publicProvider(pv));
         }
         if (M === 'DELETE' && !pm[2]) {

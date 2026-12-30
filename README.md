@@ -115,6 +115,7 @@ All settings are optional; see [`.env.example`](.env.example) for the full, comm
 | `WEBHOOK_SECRET` | - | HMAC-SHA256 signing of outbound webhooks (see below) |
 | `PROVIDER_KEY_SECRET` | generated | Encrypts `DATA_DIR/provider-keys.json` - keep it with your backups |
 | `GROQ_API_KEY`, `OPENAI_PROVIDER_KEY`, `ANTHROPIC_PROVIDER_KEY`, `OPENROUTER_API_KEY`, `TOGETHER_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY` | - | Fallback key for a provider of that type without its own key |
+| `CHEAPER_INFERENCE_API_KEY`, `FREEAI_API_KEY` | - | Fallback keys for Cheaper Inference and FreeAI respectively |
 | `ANTHROPIC_MAX_TOKENS` | `8192` | Max answer length for Anthropic API employees |
 | `NOTION_PROJECT_URL`, `N8N_AUTOMATION_HEADER`, `N8N_AUTOMATION_TOKEN`, `NOTION_PROJECTS` | - | Optional Notion project reports via an n8n webhook |
 | `STEP_TIMEOUT_MIN`, `OLLAMA_STALL_SEC`, `OLLAMA_MAX_MIN`, `OLLAMA_NUM_CTX` | `30`, `120`, `45`, `16384` | Limits |
@@ -129,9 +130,14 @@ Data layout (`DATA_DIR`): `state.json` (employees, workflows, settings - with `s
 
 | Free / Local | Cloud / Paid |
 |---|---|
-| Ollama, LM Studio, vLLM, llama.cpp server, Groq, Google Gemini API | OpenAI, Anthropic API, OpenRouter, NVIDIA NIM, Together AI, Mistral, DeepSeek, Custom OpenAI-compatible |
+| Ollama, LM Studio, vLLM, llama.cpp server, Groq, Google Gemini API, FreeAI | OpenAI, Anthropic API, OpenRouter, NVIDIA NIM, Together AI, Mistral, DeepSeek, Cheaper Inference, Custom OpenAI-compatible |
 
-Each preset defines the base URL, the auth style (`Authorization: Bearer`, a header such as `x-api-key`, or a `?key=` parameter - overridable per provider), its capabilities (tools, vision, streaming, models endpoint) and how to list models. Keys are stored encrypted (AES-256-GCM) in `DATA_DIR/provider-keys.json` and only ever shown masked (`••••abcd`).
+For a streaming workflow with tools, add a separate connection for each gateway. Both require a key, use a fixed URL and authenticate with Bearer tokens. Switching to or from either preset resets the URL, authentication and key fields. Use **Custom OpenAI-compatible** for a different endpoint.
+
+- [Cheaper Inference](https://www.cheaperinference.com/api-reference) lists streaming text models with tool support that advertise Chat Completions. Requests can incur charges.
+- [FreeAI](https://www.freeai.com/docs) lists the available Auto routes (`auto/chat:free`, `auto/coding:free`, `auto/reasoning:free`). The underlying model can change. Use non-sensitive inputs and files because [some upstream providers may train on requests](https://www.freeai.com/privacy).
+
+Each preset defines the base URL, the auth style (`Authorization: Bearer`, a header such as `x-api-key`, or a `?key=` parameter), its capabilities (tools, vision, streaming, models endpoint) and how to list models. Keys are stored encrypted (AES-256-GCM) in `DATA_DIR/provider-keys.json` and only ever shown masked (`••••abcd`).
 
 An employee of type **Provider (API)** chooses a provider and one of its models from a dropdown. The older employee types (Claude / Codex / Gemini CLI, *Ollama / OpenAI-compatible* with a Base URL and keys) keep working unchanged.
 
