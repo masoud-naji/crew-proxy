@@ -2486,7 +2486,7 @@ function orderEditor(box, ids, { selfId, onChange } = {}) {
 }
 
 // ---------- providers (Settings -> Providers) ----------
-let pvEditing = null, pvAfter = null;
+let pvEditing = null, pvAfter = null, pvFixed = false;
 const presetOf = (id) => (S.providerCatalog || []).find(p => p.id === id) || {};
 const capsText = (c = {}) => [c.tools ? 'tools' : '', c.vision ? 'vision' : '', c.stream ? 'stream' : ''].filter(Boolean).join(' · ');
 function renderProviders() {
@@ -2528,17 +2528,29 @@ function syncPreset(fill) {
   const x = presetOf($('#pvPreset').value);
   if (fill) { $('#pvBase').value = x.baseUrl || ''; $('#pvName').value = x.label || ''; }
   $('#pvBase').placeholder = x.baseUrl || 'https://api.example.com/v1';
+  pvFixed = !!x.fixedEndpoint;
+  $('#pvBase').readOnly = $('#pvAuth').disabled = $('#pvAuthName').disabled = pvFixed;
   $('#pvKeyOpt').textContent = x.needsKey ? '' : t('optional');
   $('#pvPresetHint').textContent = [x.group === 'free' ? t('prov_g_free') : t('prov_g_paid'), x.local ? t('fb_local_tag') : '', capsText(x.caps), x.keyUrl || ''].filter(Boolean).join(' · ');
   $('#pvKeyHint').textContent = (x.envKey ? tf('prov_envkey', { k: x.envKey }) + ' ' : '') + (/••••/.test($('#pvKey').value) ? t('keys_saved') : '') ;
 }
-$('#pvPreset').onchange = () => syncPreset(!pvEditing);
+$('#pvPreset').onchange = () => {
+  const next = presetOf($('#pvPreset').value);
+  if (pvFixed || next.fixedEndpoint) {
+    $('#pvBase').value = next.baseUrl || '';
+    $('#pvKey').value = $('#pvAuth').value = $('#pvAuthName').value = '';
+    $('#pvModels').textContent = $('#pvRes').textContent = '';
+  }
+  syncPreset(!pvEditing);
+};
 const pvBody = () => { const a = $('#pvAuth').value, n = $('#pvAuthName').value.trim();
   return { id: pvEditing ? pvEditing.id : undefined, preset: $('#pvPreset').value, name: $('#pvName').value.trim(), baseUrl: $('#pvBase').value.trim(), apiKey: $('#pvKey').value,
     auth: a ? { type: a, header: n, param: n } : null }; };
 $('#pvFetch').onclick = async () => {
   $('#pvRes').textContent = t('loading'); const box = $('#pvModels'); box.textContent = '';
-  const r = await api('/api/providers/models', { method: 'POST', body: pvBody() }).catch(e => ({ models: [], error: e.message }));
+  const body = pvBody();
+  const r = await api('/api/providers/models', { method: 'POST', body }).catch(e => ({ models: [], error: e.message }));
+  if (body.preset !== $('#pvPreset').value) return;
   $('#pvRes').textContent = r.error ? '✗ ' + r.error : [tf('models_found', { n: r.models.length, list: '' }).replace(/[:：]\s*$/, ''), ...keyErrors(r)].join(' · ');
   for (const m of r.models.slice(0, 300)) { const c = el('span', null, m.value); c.title = m.label; box.append(c); }
 };
